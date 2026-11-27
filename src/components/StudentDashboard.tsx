@@ -281,21 +281,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
               <span>{item.label}</span>
             </button>
           ))}
+          <div className="pt-2 mt-2 border-t border-[#E5E0D8]">
+            <button
+              type="button"
+              onClick={() => void onSignOut()}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
         </nav>
 
-        <div className="pt-4 border-t border-[#E5E0D8] space-y-3">
+        <div className="pt-4 border-t border-[#E5E0D8]">
           <div className="text-xs">
             <p className="font-semibold text-[#1C1917] truncate">{profile.displayName}</p>
             <p className="text-[#5C564F] truncate">{profile.instrument}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => void onSignOut()}
-            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Cerrar sesión
-          </button>
         </div>
       </aside>
 
@@ -344,11 +346,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
             ))}
             <button
               type="button"
-              onClick={() => void onSignOut()}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-700"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                void onSignOut();
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              Cerrar sesión
+              <span>Cerrar sesión</span>
             </button>
           </div>
         )}
