@@ -125,7 +125,7 @@ export const NoticeBell: React.FC<NoticeBellProps> = ({ uid, role, branchId, onM
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-[#E5E0D8] rounded-xl shadow-lg z-50 overflow-hidden">
+        <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 bg-white border border-[#E5E0D8] rounded-xl shadow-lg z-50 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5E0D8] bg-[#FAF8F4]">
             <div>
               <h3 className="text-sm font-semibold text-[#1C1917]">Campana de avisos</h3>

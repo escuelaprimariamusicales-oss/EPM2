@@ -249,7 +249,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex">
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex overflow-x-clip">
       {/* Sidebar */}
       <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-[#E5E0D8] p-5 shrink-0">
         <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#E5E0D8]">
@@ -303,7 +303,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-[#E5E0D8] px-6 py-3.5 flex items-center justify-between gap-4">
+        <header className="bg-white border-b border-[#E5E0D8] px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -358,7 +358,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           </div>
         )}
 
-        <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6 min-w-0">
           {feedback && (
             <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl px-4 py-3 text-sm flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -549,7 +549,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           )}
 
           {activeTab === 'reportes' && (
-            <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-5">
+            <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5">
               <div>
                 <h2 className="text-xl font-serif font-semibold">Reportes mensuales de desempeño</h2>
                 <p className="text-xs text-[#5C564F]">
@@ -565,15 +565,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
                   {reports.map((rep) => (
                     <div
                       key={rep.id}
-                      className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-5 space-y-3"
+                      className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-4 sm:p-5 space-y-3"
                     >
-                      <div className="flex items-baseline justify-between">
+                      <div className="flex items-baseline justify-between gap-2">
                         <p className="text-sm font-semibold">{rep.instrument}</p>
-                        <span className="text-xs font-mono tabular-nums text-[#9F1239]">
+                        <span className="text-xs font-mono tabular-nums text-[#9F1239] shrink-0">
                           {rep.monthKey}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                         <div>
                           <p className="text-[#5C564F]">Técnica</p>
                           <p className="font-mono tabular-nums font-semibold text-sm">

@@ -169,25 +169,27 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col justify-center items-center p-6">
-      <div className="max-w-lg w-full bg-white border border-[#E5E0D8] rounded-2xl p-8">
-        <div className="flex items-center justify-between gap-4 pb-6 mb-6 border-b border-[#E5E0D8]">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col justify-center items-center p-4 sm:p-6 overflow-x-clip">
+      <div className="max-w-lg w-full bg-white border border-[#E5E0D8] rounded-2xl p-5 sm:p-8">
+        <div className="flex items-center justify-between gap-3 pb-5 sm:pb-6 mb-5 sm:mb-6 border-b border-[#E5E0D8]">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
               alt="Logo EPM"
-              className="w-10 h-10 object-contain"
+              className="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0"
               referrerPolicy="no-referrer"
             />
-            <div>
-              <h1 className="text-lg font-serif font-semibold">Activación con código</h1>
-              <p className="text-xs text-[#5C564F]">{firebaseUser.email}</p>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-serif font-semibold truncate">
+                Activación con código
+              </h1>
+              <p className="text-xs text-[#5C564F] truncate">{firebaseUser.email}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => void onSignOut()}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C564F] hover:text-[#1C1917] cursor-pointer shrink-0"
           >
             <LogOut className="w-4 h-4" />
             Salir
@@ -323,7 +325,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
               </div>
             )}
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setValidatedInvite(null)}
@@ -334,7 +336,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
               <button
                 type="submit"
                 disabled={activating}
-                className="flex-1 py-2.5 px-4 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
+                className="sm:flex-1 py-2.5 px-4 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {activating ? 'Activando cuenta...' : 'Completar registro'}
               </button>

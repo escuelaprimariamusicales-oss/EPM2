@@ -90,8 +90,8 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
   return (
     <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
       {/* Week Header Bar */}
-      <div className="px-6 py-4 border-b border-[#E5E0D8] bg-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8] bg-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
           <h3 className="text-base font-semibold text-[#1C1917]">
             Horario general · Lunes a Viernes (08:00 – 16:00)
           </h3>
@@ -100,7 +100,7 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onWeekChange(shiftWeekKey(weekKey, -1))}

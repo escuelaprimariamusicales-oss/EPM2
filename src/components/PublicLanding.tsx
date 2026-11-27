@@ -240,21 +240,21 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col">
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col overflow-x-clip">
       {/* Top Bar Contract: 3 zones separated cleanly */}
       <header className="sticky top-0 z-40 bg-[#FAF8F4]/95 backdrop-blur-sm border-b border-[#E5E0D8]">
-        <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-8">
           <a
             href="#inicio"
-            className="flex items-center gap-3 whitespace-nowrap shrink-0 text-lg font-serif font-semibold tracking-tight text-[#1C1917]"
+            className="flex items-center gap-2 sm:gap-3 min-w-0 text-sm sm:text-lg font-serif font-semibold tracking-tight text-[#1C1917]"
           >
             <img
               src={siteConfig.logoUrl || DEFAULT_SITE_CONFIG.logoUrl}
               alt={`Logo ${siteConfig.brandName}`}
-              className="w-9 h-9 object-contain"
+              className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
               referrerPolicy="no-referrer"
             />
-            <span>{siteConfig.brandName}</span>
+            <span className="truncate">{siteConfig.brandName}</span>
           </a>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5C564F]">
@@ -292,12 +292,26 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 setRoleModalOpen(true);
               }}
               disabled={signingIn}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-[11px] sm:text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {signingIn ? 'Conectando...' : siteConfig.loginButtonText}
             </button>
           </div>
         </div>
+        <nav className="md:hidden border-t border-[#E5E0D8]/70 px-4 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar text-xs font-medium text-[#5C564F]">
+          <a href="#oferta" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+            {siteConfig.navOfferLabel}
+          </a>
+          <a href="#instalaciones" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+            {siteConfig.navFacilitiesLabel}
+          </a>
+          <a href="#sucursales" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+            {siteConfig.navBranchesLabel}
+          </a>
+          <a href="#preinscripcion" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+            {siteConfig.navPreEnrollLabel}
+          </a>
+        </nav>
       </header>
 
       {authError && (
@@ -309,54 +323,54 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       )}
 
       {/* Hero + Institutional Photo Slideshow */}
-      <section id="inicio" className="max-w-7xl mx-auto w-full px-6 pt-12 pb-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-          <div className="lg:col-span-5 flex flex-col justify-between py-2">
+      <section id="inicio" className="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-8 sm:pt-12 pb-12 sm:pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+          <div className="lg:col-span-5 flex flex-col justify-between py-1 sm:py-2 min-w-0">
             <div>
               {siteConfig.heroEyebrow && (
-                <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-4">
+                <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-3 sm:mb-4">
                   {siteConfig.heroEyebrow}
                 </p>
               )}
-              <h1 className="text-4xl lg:text-5xl font-serif font-semibold text-[#1C1917] leading-[1.1] mb-6">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-semibold text-[#1C1917] leading-[1.1] mb-4 sm:mb-6">
                 {siteConfig.heroTitle}
               </h1>
-              <p className="text-base text-[#5C564F] leading-relaxed mb-8 max-w-xl">
+              <p className="text-sm sm:text-base text-[#5C564F] leading-relaxed mb-6 sm:mb-8 max-w-xl">
                 {siteConfig.heroSubtitle}
               </p>
 
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
                 <a
                   href="#preinscripcion"
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] transition-colors whitespace-nowrap shrink-0"
                 >
                   {siteConfig.heroPrimaryCta}
                   <ArrowRight className="w-4 h-4" />
                 </a>
                 <a
                   href="#oferta"
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-[#1C1917] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-[#1C1917] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] transition-colors whitespace-nowrap shrink-0"
                 >
                   {siteConfig.heroSecondaryCta}
                 </a>
               </div>
             </div>
 
-            <div className="mt-10 pt-6 border-t border-[#E5E0D8] grid grid-cols-3 gap-4">
+            <div className="mt-8 sm:mt-10 pt-6 border-t border-[#E5E0D8] grid grid-cols-3 gap-2 sm:gap-4">
               {siteConfig.heroStats.map((stat, idx) => (
-                <div key={idx}>
-                  <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">
+                <div key={idx} className="min-w-0">
+                  <p className="text-lg sm:text-2xl font-serif font-semibold text-[#1C1917] tabular-nums break-words">
                     {stat.value}
                   </p>
-                  <p className="text-xs text-[#5C564F] mt-1">{stat.label}</p>
+                  <p className="text-[11px] sm:text-xs text-[#5C564F] mt-1 leading-snug break-words">{stat.label}</p>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Interactive Institutional Slideshow */}
-          <div id="instalaciones" className="lg:col-span-7 flex flex-col">
-            <div className="relative w-full h-full min-h-[340px] lg:min-h-[440px] rounded-2xl overflow-hidden border border-[#E5E0D8] bg-[#EBE6DF]">
+          <div id="instalaciones" className="lg:col-span-7 flex flex-col min-w-0">
+            <div className="relative w-full h-full min-h-[300px] sm:min-h-[380px] lg:min-h-[440px] rounded-2xl overflow-hidden border border-[#E5E0D8] bg-[#EBE6DF]">
               {!imgErrors[currentSlide.id] ? (
                 <img
                   src={currentSlide.imageUrl}
@@ -376,15 +390,15 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
 
-              <div className="absolute bottom-0 inset-x-0 p-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div className="max-w-lg">
-                  <p className="text-xs text-white/80 mb-1">
+              <div className="absolute bottom-0 inset-x-0 p-4 sm:p-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+                <div className="max-w-lg min-w-0">
+                  <p className="text-[11px] sm:text-xs text-white/80 mb-1">
                     {currentSlide.location} · Fotografía {safeSlideIdx + 1} de {activeSlides.length}
                   </p>
-                  <h2 className="text-xl sm:text-2xl font-serif font-semibold text-white">
+                  <h2 className="text-lg sm:text-2xl font-serif font-semibold text-white">
                     {currentSlide.title}
                   </h2>
-                  <p className="text-xs sm:text-sm text-white/85 mt-1 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-white/85 mt-1 leading-relaxed line-clamp-3 sm:line-clamp-none">
                     {currentSlide.caption}
                   </p>
                 </div>
@@ -449,16 +463,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       </section>
 
       {/* Academic Offerings Section */}
-      <section id="oferta" className="border-t border-[#E5E0D8] bg-white py-16">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+      <section id="oferta" className="border-t border-[#E5E0D8] bg-white py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
             <div>
               {siteConfig.offerEyebrow && (
                 <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
                   {siteConfig.offerEyebrow}
                 </p>
               )}
-              <h2 className="text-3xl font-serif font-semibold text-[#1C1917]">
+              <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1C1917]">
                 {siteConfig.offerTitle}
               </h2>
             </div>
@@ -467,19 +481,19 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             {displayedPrograms.map((program) => {
               const isExpanded = expandedOfferId === program.id;
               return (
                 <article
                   key={program.id}
-                  className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-6 flex flex-col justify-between"
+                  className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-5 sm:p-6 flex flex-col justify-between min-w-0"
                 >
                   <div>
                     <p className="text-xs text-[#5C564F] mb-2">
                       {program.instrument} · Nivel {program.level} · {program.ageRange}
                     </p>
-                    <h3 className="text-xl font-serif font-semibold text-[#1C1917] mb-2">
+                    <h3 className="text-lg sm:text-xl font-serif font-semibold text-[#1C1917] mb-2">
                       {program.title}
                     </h3>
                     <p className="text-sm text-[#5C564F] leading-relaxed mb-4">
@@ -506,21 +520,21 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     )}
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-[#E5E0D8] flex items-center justify-between gap-4">
+                  <div className="mt-5 pt-4 border-t border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                     <button
                       type="button"
                       onClick={() =>
                         setExpandedOfferId(isExpanded ? null : program.id)
                       }
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] hover:text-[#9F1239] cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] hover:text-[#9F1239] cursor-pointer"
                     >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      {isExpanded ? 'Ocultar plan de estudios' : 'Ver plan de estudios'}
+                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isExpanded ? 'Ocultar plan de estudios' : 'Ver plan de estudios'}</span>
                     </button>
                     <a
                       href="#preinscripcion"
                       onClick={() => setInstrument(program.instrument)}
-                      className="text-xs font-semibold text-[#9F1239] hover:underline whitespace-nowrap shrink-0"
+                      className="text-xs font-semibold text-[#9F1239] hover:underline"
                     >
                       Preinscribirse en {program.instrument}
                     </a>
@@ -533,10 +547,10 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       </section>
 
       {/* Branches & Pre-enrollment Split */}
-      <section className="py-16 max-w-7xl mx-auto w-full px-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+      <section className="py-12 sm:py-16 max-w-7xl mx-auto w-full px-4 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Active Branches Directory */}
-          <div id="sucursales" className="lg:col-span-5">
+          <div id="sucursales" className="lg:col-span-5 min-w-0">
             {siteConfig.branchesEyebrow && (
               <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
                 {siteConfig.branchesEyebrow}
@@ -593,7 +607,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
           </div>
 
           {/* Simple Pre-Enrollment Form */}
-          <div id="preinscripcion" className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-2xl p-8">
+          <div id="preinscripcion" className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-2xl p-5 sm:p-8 min-w-0">
             {siteConfig.preEnrollEyebrow && (
               <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
                 {siteConfig.preEnrollEyebrow}
@@ -783,7 +797,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 <button
                   type="submit"
                   disabled={submitting || branches.length === 0}
-                  className="px-6 py-2.5 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {submitting ? 'Enviando solicitud...' : siteConfig.preEnrollButtonText}
                 </button>
@@ -794,9 +808,9 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       </section>
 
       <footer className="mt-auto border-t border-[#E5E0D8] bg-white py-8">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C564F]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C564F] text-center sm:text-left">
           <p>© {new Date().getFullYear()} {siteConfig.footerText}</p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
             <a href="#oferta" className="hover:text-[#1C1917]">
               {siteConfig.navOfferLabel}
             </a>
@@ -812,8 +826,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
       {/* Pre-Google Role Selection Modal */}
       {roleModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E5E0D8] rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white border border-[#E5E0D8] rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-8 shadow-xl">
             <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#E5E0D8]">
               <div>
                 <p className="text-xs text-[#5C564F]">Paso previo a Google</p>
