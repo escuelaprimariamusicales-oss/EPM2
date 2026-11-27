@@ -15,6 +15,7 @@
         "isActive": { "type": "boolean" },
         "partnerName": { "type": "string", "maxLength": 100 },
         "deductOperatingCosts": { "type": "boolean" },
+        "operatingCostsMode": { "type": "string", "enum": ["monthly", "daily"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

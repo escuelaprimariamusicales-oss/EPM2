@@ -7,6 +7,7 @@ import {
   Calendar,
   ClipboardCheck,
   Copy,
+  FileDown,
   Globe,
   ImagePlus,
   KeyRound,
@@ -67,6 +68,7 @@ import {
   formatCurrencyUSD,
   generateBranchInviteCode,
   getCurrentMonthKey,
+  getMondayOfWeekKey,
   getTodayDateStr,
   getWeekKey,
   matchesPeriodFilter,
@@ -74,6 +76,7 @@ import {
   sanitizeId,
   timestampToDateStr,
 } from '../lib/scheduleUtils';
+import { exportFundDistributionPdf } from '../lib/pdfExport';
 import { NoticeBell } from './NoticeBell';
 import { ScheduleGrid } from './ScheduleGrid';
 
@@ -133,7 +136,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   const [fundWeek, setFundWeek] = useState<string>(() => getWeekKey());
   const [fundMonth, setFundMonth] = useState<string>(() => getCurrentMonthKey());
   const [fundYear, setFundYear] = useState<string>(() => getTodayDateStr().slice(0, 4));
+  const [fundRangeStart, setFundRangeStart] = useState<string>(() => `${getCurrentMonthKey()}-01`);
+  const [fundRangeEnd, setFundRangeEnd] = useState<string>(() => getTodayDateStr());
   const [fundChartBranchId, setFundChartBranchId] = useState<string>('all');
+  const [showFundPdfPanel, setShowFundPdfPanel] = useState(false);
+  const [pdfBranchId, setPdfBranchId] = useState<string>('all');
+  const [pdfDateMode, setPdfDateMode] = useState<'single' | 'range'>('range');
+  const [pdfSingleDate, setPdfSingleDate] = useState<string>(() => getTodayDateStr());
+  const [pdfStartDate, setPdfStartDate] = useState<string>(() => `${getCurrentMonthKey()}-01`);
+  const [pdfEndDate, setPdfEndDate] = useState<string>(() => getTodayDateStr());
   const [partnerDrafts, setPartnerDrafts] = useState<Record<string, string>>({});
 
   // Editar Web (Public Landing Config)
@@ -540,15 +551,44 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     setErrorMsg(null);
     setFeedback(null);
     const nextVal = !branch.deductOperatingCosts;
+    const effectiveMode: 'monthly' | 'daily' = branch.operatingCostsMode || 'monthly';
     try {
       await updateDoc(doc(db, 'branches', branch.id), {
         deductOperatingCosts: nextVal,
+        ...(nextVal ? { operatingCostsMode: effectiveMode } : {}),
         updatedAt: serverTimestamp(),
       });
       setFeedback(
         nextVal
-          ? `Costos operativos ($800.00 USD) activados para ${branch.name}.`
+          ? `Costos operativos (${
+              effectiveMode === 'daily' ? 'equivalente diario' : '$800.00 USD mensuales'
+            }) activados para ${branch.name}.`
           : `Costos operativos desactivados para ${branch.name}.`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `branches/${branch.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleChangeOperatingCostsMode = async (
+    branch: Branch,
+    mode: 'monthly' | 'daily'
+  ) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await updateDoc(doc(db, 'branches', branch.id), {
+        deductOperatingCosts: true,
+        operatingCostsMode: mode,
+        updatedAt: serverTimestamp(),
+      });
+      setFeedback(
+        mode === 'daily'
+          ? `Costos operativos configurados en equivalente diario para ${branch.name}.`
+          : `Costos operativos configurados en monto mensual completo ($800.00 USD) para ${branch.name}.`
       );
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `branches/${branch.id}`);
@@ -2816,7 +2856,27 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               week: fundWeek,
               month: fundMonth,
               year: fundYear,
+              rangeStart: fundRangeStart,
+              rangeEnd: fundRangeEnd,
             };
+
+            const refMonthKey =
+              fundPeriodMode === 'day' && /^\d{4}-\d{2}/.test(fundDay)
+                ? fundDay.slice(0, 7)
+                : fundPeriodMode === 'month' && /^\d{4}-\d{2}$/.test(fundMonth)
+                ? fundMonth
+                : fundPeriodMode === 'range' && /^\d{4}-\d{2}/.test(fundRangeStart)
+                ? fundRangeStart.slice(0, 7)
+                : fundPeriodMode === 'week' && /^\d{4}-W\d{2}$/.test(fundWeek)
+                ? (() => {
+                    const d = getMondayOfWeekKey(fundWeek);
+                    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+                  })()
+                : getCurrentMonthKey();
+            const [refYearNum, refMonthNum] = refMonthKey.split('-').map(Number);
+            const daysInMonth =
+              refYearNum && refMonthNum ? new Date(refYearNum, refMonthNum, 0).getDate() : 30;
+            const dailyOperatingCost = Math.round((800 / daysInMonth) * 100) / 100;
 
             const branchFundRows = branches.map((branch) => {
               const bIncomes = dailyIncome.filter(
@@ -2835,7 +2895,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 .reduce((sum, i) => sum + Number(i.amount || 0), 0);
               const grossIncome = tuitionIncome + enrollmentIncome + otherIncome;
               const operatingCostsApplied = Boolean(branch.deductOperatingCosts);
-              const operatingCostsAmount = operatingCostsApplied ? 800 : 0;
+              const operatingCostsMode: 'monthly' | 'daily' =
+                branch.operatingCostsMode === 'daily' ? 'daily' : 'monthly';
+              const operatingCostsAmount = operatingCostsApplied
+                ? operatingCostsMode === 'daily'
+                  ? dailyOperatingCost
+                  : 800
+                : 0;
               const partnerName = (branch.partnerName || '').trim();
               const hasPartner = partnerName.length > 0;
               const partnerTuitionShare = hasPartner ? tuitionIncome * 0.35 : 0;
@@ -2850,6 +2916,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 otherIncome,
                 grossIncome,
                 operatingCostsApplied,
+                operatingCostsMode,
                 operatingCostsAmount,
                 partnerName,
                 hasPartner,
@@ -2919,7 +2986,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       Fondo general EPM · Distribución y socios por sucursal
                     </h2>
                     <p className="text-xs text-[#5C564F] mt-0.5">
-                      Controla los costos operativos ($800.00 USD por sucursal), participación de socios (35% colegiaturas · 50% matrículas) y fondo neto del Administrador General.
+                      Controla los costos operativos ($800.00 USD mensuales o su equivalente diario por sucursal), participación de socios (35% colegiaturas · 50% matrículas) y fondo neto del Administrador General.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 max-w-full">
@@ -2931,6 +2998,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           { key: 'week', label: 'Semana' },
                           { key: 'month', label: 'Mes' },
                           { key: 'year', label: 'Año' },
+                          { key: 'range', label: 'Rango' },
                         ] as const
                       ).map((opt) => (
                         <button
@@ -2981,6 +3049,25 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         className="w-24 px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
                       />
                     )}
+                    {fundPeriodMode === 'range' && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="date"
+                          value={fundRangeStart}
+                          onChange={(e) => setFundRangeStart(e.target.value)}
+                          aria-label="Fecha inicial"
+                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        />
+                        <span className="text-xs text-[#5C564F]">a</span>
+                        <input
+                          type="date"
+                          value={fundRangeEnd}
+                          onChange={(e) => setFundRangeEnd(e.target.value)}
+                          aria-label="Fecha final"
+                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -2999,19 +3086,202 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             Costos operativos vs. Socio vs. Administrador General
                           </p>
                         </div>
-                        <select
-                          value={fundChartBranchId}
-                          onChange={(e) => setFundChartBranchId(e.target.value)}
-                          className="w-full sm:w-auto max-w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
-                        >
-                          <option value="all">Consolidado todas las sucursales</option>
-                          {branches.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.name}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                          <select
+                            value={fundChartBranchId}
+                            onChange={(e) => setFundChartBranchId(e.target.value)}
+                            className="flex-1 sm:flex-initial sm:w-auto max-w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                          >
+                            <option value="all">Consolidado todas las sucursales</option>
+                            {branches.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!showFundPdfPanel) {
+                                setPdfBranchId(fundChartBranchId);
+                                if (fundPeriodMode === 'day') {
+                                  setPdfDateMode('single');
+                                  setPdfSingleDate(fundDay);
+                                } else if (fundPeriodMode === 'range') {
+                                  setPdfDateMode('range');
+                                  setPdfStartDate(fundRangeStart);
+                                  setPdfEndDate(fundRangeEnd);
+                                } else if (fundPeriodMode === 'month' && /^\d{4}-\d{2}$/.test(fundMonth)) {
+                                  const [yy, mm] = fundMonth.split('-').map(Number);
+                                  const lastD = new Date(yy, mm, 0).getDate();
+                                  setPdfDateMode('range');
+                                  setPdfStartDate(`${fundMonth}-01`);
+                                  setPdfEndDate(`${fundMonth}-${String(lastD).padStart(2, '0')}`);
+                                } else if (fundPeriodMode === 'week' && /^\d{4}-W\d{2}$/.test(fundWeek)) {
+                                  const mon = getMondayOfWeekKey(fundWeek);
+                                  const sun = new Date(mon);
+                                  sun.setUTCDate(mon.getUTCDate() + 6);
+                                  const fmtIso = (d: Date) =>
+                                    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+                                  setPdfDateMode('range');
+                                  setPdfStartDate(fmtIso(mon));
+                                  setPdfEndDate(fmtIso(sun));
+                                } else if (fundPeriodMode === 'year' && /^\d{4}$/.test(fundYear)) {
+                                  setPdfDateMode('range');
+                                  setPdfStartDate(`${fundYear}-01-01`);
+                                  setPdfEndDate(`${fundYear}-12-31`);
+                                } else {
+                                  setPdfDateMode('range');
+                                  setPdfStartDate(`${getCurrentMonthKey()}-01`);
+                                  setPdfEndDate(getTodayDateStr());
+                                }
+                              }
+                              setShowFundPdfPanel((v) => !v);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black transition-colors cursor-pointer shrink-0"
+                          >
+                            <FileDown className="w-3.5 h-3.5" />
+                            Exportar PDF
+                          </button>
+                        </div>
                       </div>
+
+                      {showFundPdfPanel && (
+                        <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3.5 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-[#1C1917]">
+                              Exportar reporte PDF por sede y fecha
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setShowFundPdfPanel(false)}
+                              className="text-xs text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+                            >
+                              Cerrar
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                Sede a exportar
+                              </label>
+                              <select
+                                value={pdfBranchId}
+                                onChange={(e) => setPdfBranchId(e.target.value)}
+                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                              >
+                                <option value="all">Todas las sucursales (consolidado)</option>
+                                {branches.map((b) => (
+                                  <option key={b.id} value={b.id}>
+                                    {b.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                Tipo de período
+                              </label>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setPdfDateMode('single')}
+                                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                                    pdfDateMode === 'single'
+                                      ? 'bg-[#9F1239] text-white border-[#9F1239]'
+                                      : 'bg-white text-[#1C1917] border-[#E5E0D8]'
+                                  }`}
+                                >
+                                  Fecha única
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPdfDateMode('range')}
+                                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                                    pdfDateMode === 'range'
+                                      ? 'bg-[#9F1239] text-white border-[#9F1239]'
+                                      : 'bg-white text-[#1C1917] border-[#E5E0D8]'
+                                  }`}
+                                >
+                                  Rango de fechas
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          {pdfDateMode === 'single' ? (
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                Fecha del reporte
+                              </label>
+                              <input
+                                type="date"
+                                value={pdfSingleDate}
+                                onChange={(e) => setPdfSingleDate(e.target.value)}
+                                className="w-full sm:w-auto px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                              />
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                  Desde
+                                </label>
+                                <input
+                                  type="date"
+                                  value={pdfStartDate}
+                                  onChange={(e) => setPdfStartDate(e.target.value)}
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                  Hasta
+                                </label>
+                                <input
+                                  type="date"
+                                  value={pdfEndDate}
+                                  onChange={(e) => setPdfEndDate(e.target.value)}
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                try {
+                                  const fileName = exportFundDistributionPdf({
+                                    branches,
+                                    dailyIncome,
+                                    branchId: pdfBranchId,
+                                    dateMode: pdfDateMode,
+                                    singleDate: pdfSingleDate,
+                                    startDate: pdfStartDate,
+                                    endDate: pdfEndDate,
+                                  });
+                                  setFeedback(`PDF descargado: ${fileName}`);
+                                  setErrorMsg(null);
+                                } catch (err) {
+                                  setErrorMsg(
+                                    err instanceof Error
+                                      ? `Error al generar PDF: ${err.message}`
+                                      : 'No se pudo generar el archivo PDF.'
+                                  );
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] transition-colors cursor-pointer"
+                            >
+                              <FileDown className="w-3.5 h-3.5" />
+                              Descargar PDF
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="flex flex-col sm:flex-row items-center gap-6">
                         {/* SVG Donut Chart */}
@@ -3148,7 +3418,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         </div>
                         {chartAdminRaw < 0 && (
                           <p className="text-[11px] text-[#9F1239]">
-                            Nota: Los costos operativos fijados en $800.00 USD superan el ingreso actual disponible en este período ({formatCurrencyUSD(chartAdminRaw)}).
+                            Nota: Los costos operativos aplicados ({formatCurrencyUSD(chartOp)}) superan el ingreso actual disponible en este período ({formatCurrencyUSD(chartAdminRaw)}).
                           </p>
                         )}
                       </div>
@@ -3161,7 +3431,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           Ingresos por sucursal, costos operativos y socio
                         </h3>
                         <p className="text-xs text-[#5C564F] mt-0.5">
-                          Activa la deducción de $800.00 USD de costos operativos y asigna el socio de cada sede.
+                          Activa la deducción de costos operativos (mensual $800.00 USD o equivalente diario) y asigna el socio de cada sede.
                         </p>
                       </div>
 
@@ -3217,21 +3487,84 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   </div>
                                 </div>
 
-                                {/* Operating Cost Toggle ($800) */}
-                                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg px-3.5 py-2.5">
-                                  <label className="inline-flex items-center gap-2.5 text-xs font-medium text-[#1C1917] cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      disabled={busy}
-                                      checked={row.operatingCostsApplied}
-                                      onChange={() => void handleToggleOperatingCosts(row.branch)}
-                                      className="w-4 h-4 accent-[#9F1239] rounded cursor-pointer"
-                                    />
-                                    <span>Restar costos operativos ($800.00 USD)</span>
-                                  </label>
-                                  <span className="text-xs font-mono tabular-nums font-semibold text-[#334155]">
-                                    {row.operatingCostsApplied ? '-$800.00 USD' : '$0.00 USD'}
-                                  </span>
+                                {/* Operating Cost Toggle ($800 monthly or daily equivalent) */}
+                                <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg px-3.5 py-2.5 space-y-2.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <label className="inline-flex items-center gap-2.5 text-xs font-medium text-[#1C1917] cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        disabled={busy}
+                                        checked={row.operatingCostsApplied}
+                                        onChange={() => void handleToggleOperatingCosts(row.branch)}
+                                        className="w-4 h-4 accent-[#9F1239] rounded cursor-pointer"
+                                      />
+                                      <span>Restar costos operativos ($800.00 USD/mes)</span>
+                                    </label>
+                                    <span className="text-xs font-mono tabular-nums font-semibold text-[#334155]">
+                                      {row.operatingCostsApplied
+                                        ? `-${formatCurrencyUSD(row.operatingCostsAmount)}`
+                                        : '$0.00 USD'}
+                                    </span>
+                                  </div>
+                                  {row.operatingCostsApplied && (
+                                    <div className="pt-2 border-t border-[#E5E0D8] space-y-1.5">
+                                      <p className="text-[11px] text-[#5C564F]">
+                                        Elige cómo restar el costo operativo de esta sucursal:
+                                      </p>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() =>
+                                            void handleChangeOperatingCostsMode(row.branch, 'monthly')
+                                          }
+                                          className={`px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                                            row.operatingCostsMode === 'monthly'
+                                              ? 'bg-[#1C1917] text-white border-[#1C1917]'
+                                              : 'bg-white text-[#1C1917] border-[#E5E0D8] hover:border-[#9F1239]'
+                                          }`}
+                                        >
+                                          <span className="block text-xs font-semibold">
+                                            Todo el mes
+                                          </span>
+                                          <span
+                                            className={`block text-[11px] font-mono tabular-nums ${
+                                              row.operatingCostsMode === 'monthly'
+                                                ? 'text-white/80'
+                                                : 'text-[#5C564F]'
+                                            }`}
+                                          >
+                                            -$800.00 USD
+                                          </span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() =>
+                                            void handleChangeOperatingCostsMode(row.branch, 'daily')
+                                          }
+                                          className={`px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                                            row.operatingCostsMode === 'daily'
+                                              ? 'bg-[#9F1239] text-white border-[#9F1239]'
+                                              : 'bg-white text-[#1C1917] border-[#E5E0D8] hover:border-[#9F1239]'
+                                          }`}
+                                        >
+                                          <span className="block text-xs font-semibold">
+                                            Solo equivalente diario
+                                          </span>
+                                          <span
+                                            className={`block text-[11px] font-mono tabular-nums ${
+                                              row.operatingCostsMode === 'daily'
+                                                ? 'text-white/85'
+                                                : 'text-[#5C564F]'
+                                            }`}
+                                          >
+                                            -{formatCurrencyUSD(dailyOperatingCost)} (÷ {daysInMonth} días)
+                                          </span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
 
                                 {/* Partner Input per Branch */}
@@ -3318,7 +3651,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         </p>
                       </div>
                       <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 min-w-0">
-                        <p className="text-xs text-[#5C564F]">Costos operativos ($800 / sede)</p>
+                        <p className="text-xs text-[#5C564F]">Costos operativos aplicados</p>
                         <p className="text-xl sm:text-2xl font-serif font-semibold tabular-nums text-[#334155] mt-1 break-words">
                           {formatCurrencyUSD(totals.operatingCostsAmount)}
                         </p>
@@ -3373,9 +3706,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     {formatCurrencyUSD(row.grossIncome)}
                                   </td>
                                   <td className="py-3 px-4 text-right font-mono tabular-nums text-[#334155]">
-                                    {row.operatingCostsApplied
-                                      ? `-${formatCurrencyUSD(row.operatingCostsAmount)}`
-                                      : '$0.00 USD'}
+                                    {row.operatingCostsApplied ? (
+                                      <>
+                                        <span>-{formatCurrencyUSD(row.operatingCostsAmount)}</span>
+                                        <span className="block text-[10px] font-sans text-[#5C564F]">
+                                          {row.operatingCostsMode === 'daily'
+                                            ? `Diario (÷${daysInMonth}d)`
+                                            : 'Todo el mes'}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      '$0.00 USD'
+                                    )}
                                   </td>
                                   <td className="py-3 px-4 text-right font-mono tabular-nums text-[#B45309]">
                                     {formatCurrencyUSD(row.partnerAmount)}

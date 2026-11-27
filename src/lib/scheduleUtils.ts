@@ -22,7 +22,7 @@ export function getCurrentMonthKey(): string {
   return getTodayDateStr().slice(0, 7);
 }
 
-export type PeriodFilterMode = 'all' | 'day' | 'week' | 'month' | 'year';
+export type PeriodFilterMode = 'all' | 'day' | 'week' | 'month' | 'year' | 'range';
 
 export function getWeekKeyFromDateStr(dateStr: string): string {
   if (!dateStr || dateStr.length < 10) return '';
@@ -53,14 +53,26 @@ export function timestampToDateStr(ts: unknown): string {
 export function matchesPeriodFilter(
   dateStr: string,
   mode: PeriodFilterMode,
-  values: { day: string; week: string; month: string; year: string }
+  values: { day: string; week: string; month: string; year: string; rangeStart?: string; rangeEnd?: string }
 ): boolean {
   if (mode === 'all') return true;
   if (!dateStr) return false;
-  if (mode === 'day') return dateStr.slice(0, 10) === values.day;
+  const isoDate = dateStr.slice(0, 10);
+  if (mode === 'day') return isoDate === values.day;
   if (mode === 'week') return getWeekKeyFromDateStr(dateStr) === values.week;
   if (mode === 'month') return dateStr.slice(0, 7) === values.month;
   if (mode === 'year') return dateStr.slice(0, 4) === values.year;
+  if (mode === 'range') {
+    const start = values.rangeStart || '';
+    const end = values.rangeEnd || '';
+    if (start && end) {
+      const [lo, hi] = start <= end ? [start, end] : [end, start];
+      return isoDate >= lo && isoDate <= hi;
+    }
+    if (start) return isoDate >= start;
+    if (end) return isoDate <= end;
+    return true;
+  }
   return true;
 }
 

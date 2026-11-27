@@ -95,6 +95,7 @@ export interface Branch {
   isActive: boolean;
   partnerName?: string;
   deductOperatingCosts?: boolean;
+  operatingCostsMode?: 'monthly' | 'daily';
   createdAt?: unknown;
   updatedAt?: unknown;
 }

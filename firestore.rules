@@ -65,7 +65,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     function isValidBranch(data) {
       return data.keys().hasAll(['id', 'name', 'codePrefix', 'address', 'phone', 'adminName', 'adminUid', 'isActive', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'name', 'codePrefix', 'address', 'phone', 'adminName', 'adminUid', 'isActive', 'partnerName', 'deductOperatingCosts', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'codePrefix', 'address', 'phone', 'adminName', 'adminUid', 'isActive', 'partnerName', 'deductOperatingCosts', 'operatingCostsMode', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
         data.codePrefix is string && data.codePrefix.size() >= 2 && data.codePrefix.size() <= 16 && data.codePrefix.matches('^[A-Z0-9]+$') &&
@@ -76,6 +76,7 @@ service cloud.firestore {
         data.isActive is bool &&
         (!('partnerName' in data) || (data.partnerName is string && data.partnerName.size() <= 100)) &&
         (!('deductOperatingCosts' in data) || data.deductOperatingCosts is bool) &&
+        (!('operatingCostsMode' in data) || data.operatingCostsMode in ['monthly', 'daily']) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
