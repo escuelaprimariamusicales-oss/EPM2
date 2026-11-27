@@ -1,10 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Building2,
   BookOpen,
   Calendar,
   ClipboardCheck,
   Copy,
+  Globe,
+  ImagePlus,
   KeyRound,
   Landmark,
   LayoutDashboard,
@@ -12,6 +16,8 @@ import {
   Megaphone,
   Menu,
   Plus,
+  RotateCcw,
+  Save,
   Sparkles,
   Trash2,
   Users,
@@ -41,10 +47,13 @@ import {
   ClassLog,
   DailyIncome,
   DEFAULT_ACADEMIC_OFFERS,
+  DEFAULT_SITE_CONFIG,
+  InstitutionSlide,
   INSTRUMENTS_LIST,
   InvitationCode,
   Notice,
   PreEnrollment,
+  SiteLandingConfig,
   SlotConfig,
   StudentAttendance,
   StudyPlan,
@@ -53,6 +62,7 @@ import {
   WeekSchedule,
 } from '../types';
 import {
+  compressImageFileToDataUrl,
   formatCurrencyUSD,
   generateBranchInviteCode,
   getCurrentMonthKey,
@@ -79,7 +89,8 @@ type AdminTab =
   | 'horarios'
   | 'planes'
   | 'avisos'
-  | 'fondo';
+  | 'fondo'
+  | 'editar_web';
 
 export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   profile,
@@ -123,6 +134,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   const [fundYear, setFundYear] = useState<string>(() => getTodayDateStr().slice(0, 4));
   const [fundChartBranchId, setFundChartBranchId] = useState<string>('all');
   const [partnerDrafts, setPartnerDrafts] = useState<Record<string, string>>({});
+
+  // Editar Web (Public Landing Config)
+  const [webForm, setWebForm] = useState<SiteLandingConfig>(DEFAULT_SITE_CONFIG);
+  const [hasCustomWebConfig, setHasCustomWebConfig] = useState(false);
+  const [confirmResetWeb, setConfirmResetWeb] = useState(false);
 
   // Feedback & Delete Confirmations
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -269,6 +285,31 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           setAgendas(list);
         },
         (e) => handleFirestoreError(e, OperationType.LIST, 'admin_agendas')
+      ),
+      onSnapshot(
+        doc(db, 'site_config', 'landing'),
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data() as Partial<SiteLandingConfig>;
+            setHasCustomWebConfig(true);
+            setWebForm({
+              ...DEFAULT_SITE_CONFIG,
+              ...data,
+              heroStats:
+                Array.isArray(data.heroStats) && data.heroStats.length === 3
+                  ? data.heroStats
+                  : DEFAULT_SITE_CONFIG.heroStats,
+              slides:
+                Array.isArray(data.slides) && data.slides.length > 0
+                  ? data.slides
+                  : DEFAULT_SITE_CONFIG.slides,
+            });
+          } else {
+            setHasCustomWebConfig(false);
+            setWebForm(DEFAULT_SITE_CONFIG);
+          }
+        },
+        (e) => handleFirestoreError(e, OperationType.GET, 'site_config/landing')
       ),
     ];
     return () => unsubs.forEach((u) => u());
@@ -832,6 +873,170 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     }
   };
 
+  const handleUploadSiteLogo = async (file: File) => {
+    setErrorMsg(null);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 260, 0.78);
+      if (dataUrl.length > 145000) {
+        setErrorMsg('El logo es demasiado pesado. Selecciona una imagen más pequeña.');
+        return;
+      }
+      setWebForm((prev) => ({ ...prev, logoUrl: dataUrl }));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo procesar el logo.');
+    }
+  };
+
+  const handleUploadSlideImage = async (index: number, file: File) => {
+    setErrorMsg(null);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 760, 0.7);
+      setWebForm((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s, i) => (i === index ? { ...s, imageUrl: dataUrl } : s)),
+      }));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo procesar la fotografía.');
+    }
+  };
+
+  const handleSaveSiteConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+
+    const cleanSlides: InstitutionSlide[] = webForm.slides
+      .slice(0, 8)
+      .map((s, idx) => ({
+        id: sanitizeId(s.id || `slide_${idx + 1}_${Date.now()}`),
+        title: (s.title || `Instalación ${idx + 1}`).trim().slice(0, 100),
+        location: (s.location || 'Sede EPM').trim().slice(0, 80),
+        caption: (s.caption || '').trim().slice(0, 260),
+        imageUrl: (s.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl).trim().slice(0, 140000),
+      }))
+      .filter((s) => s.title.length >= 2);
+
+    if (cleanSlides.length === 0) {
+      setErrorMsg('Debes mantener al menos 1 fotografía en el carrusel de instalaciones.');
+      return;
+    }
+
+    const cleanStats = [0, 1, 2].map((i) => ({
+      value: (webForm.heroStats[i]?.value || DEFAULT_SITE_CONFIG.heroStats[i].value)
+        .trim()
+        .slice(0, 24),
+      label: (webForm.heroStats[i]?.label || DEFAULT_SITE_CONFIG.heroStats[i].label)
+        .trim()
+        .slice(0, 60),
+    }));
+
+    const payload = {
+      id: 'landing',
+      brandName:
+        (webForm.brandName || DEFAULT_SITE_CONFIG.brandName).trim().slice(0, 100) ||
+        DEFAULT_SITE_CONFIG.brandName,
+      logoUrl: (webForm.logoUrl || DEFAULT_SITE_CONFIG.logoUrl).trim().slice(0, 145000),
+      loginButtonText:
+        (webForm.loginButtonText || DEFAULT_SITE_CONFIG.loginButtonText).trim().slice(0, 60) ||
+        DEFAULT_SITE_CONFIG.loginButtonText,
+      navOfferLabel:
+        (webForm.navOfferLabel || DEFAULT_SITE_CONFIG.navOfferLabel).trim().slice(0, 40) ||
+        DEFAULT_SITE_CONFIG.navOfferLabel,
+      navFacilitiesLabel:
+        (webForm.navFacilitiesLabel || DEFAULT_SITE_CONFIG.navFacilitiesLabel)
+          .trim()
+          .slice(0, 40) || DEFAULT_SITE_CONFIG.navFacilitiesLabel,
+      navBranchesLabel:
+        (webForm.navBranchesLabel || DEFAULT_SITE_CONFIG.navBranchesLabel).trim().slice(0, 40) ||
+        DEFAULT_SITE_CONFIG.navBranchesLabel,
+      navPreEnrollLabel:
+        (webForm.navPreEnrollLabel || DEFAULT_SITE_CONFIG.navPreEnrollLabel)
+          .trim()
+          .slice(0, 40) || DEFAULT_SITE_CONFIG.navPreEnrollLabel,
+      heroEyebrow: webForm.heroEyebrow.trim().slice(0, 140),
+      heroTitle:
+        (webForm.heroTitle || DEFAULT_SITE_CONFIG.heroTitle).trim().slice(0, 200) ||
+        DEFAULT_SITE_CONFIG.heroTitle,
+      heroSubtitle: webForm.heroSubtitle.trim().slice(0, 600),
+      heroPrimaryCta:
+        (webForm.heroPrimaryCta || DEFAULT_SITE_CONFIG.heroPrimaryCta).trim().slice(0, 60) ||
+        DEFAULT_SITE_CONFIG.heroPrimaryCta,
+      heroSecondaryCta:
+        (webForm.heroSecondaryCta || DEFAULT_SITE_CONFIG.heroSecondaryCta)
+          .trim()
+          .slice(0, 60) || DEFAULT_SITE_CONFIG.heroSecondaryCta,
+      heroStats: cleanStats,
+      slides: cleanSlides,
+      offerEyebrow: webForm.offerEyebrow.trim().slice(0, 80),
+      offerTitle:
+        (webForm.offerTitle || DEFAULT_SITE_CONFIG.offerTitle).trim().slice(0, 120) ||
+        DEFAULT_SITE_CONFIG.offerTitle,
+      offerDescription: webForm.offerDescription.trim().slice(0, 400),
+      branchesEyebrow: webForm.branchesEyebrow.trim().slice(0, 80),
+      branchesTitle:
+        (webForm.branchesTitle || DEFAULT_SITE_CONFIG.branchesTitle).trim().slice(0, 120) ||
+        DEFAULT_SITE_CONFIG.branchesTitle,
+      branchesDescription: webForm.branchesDescription.trim().slice(0, 400),
+      branchScheduleLabel: webForm.branchScheduleLabel.trim().slice(0, 120),
+      preEnrollEyebrow: webForm.preEnrollEyebrow.trim().slice(0, 80),
+      preEnrollTitle:
+        (webForm.preEnrollTitle || DEFAULT_SITE_CONFIG.preEnrollTitle).trim().slice(0, 120) ||
+        DEFAULT_SITE_CONFIG.preEnrollTitle,
+      preEnrollDescription: webForm.preEnrollDescription.trim().slice(0, 400),
+      preEnrollButtonText:
+        (webForm.preEnrollButtonText || DEFAULT_SITE_CONFIG.preEnrollButtonText)
+          .trim()
+          .slice(0, 60) || DEFAULT_SITE_CONFIG.preEnrollButtonText,
+      morningShiftLabel:
+        (webForm.morningShiftLabel || DEFAULT_SITE_CONFIG.morningShiftLabel)
+          .trim()
+          .slice(0, 80) || DEFAULT_SITE_CONFIG.morningShiftLabel,
+      afternoonShiftLabel:
+        (webForm.afternoonShiftLabel || DEFAULT_SITE_CONFIG.afternoonShiftLabel)
+          .trim()
+          .slice(0, 80) || DEFAULT_SITE_CONFIG.afternoonShiftLabel,
+      footerText: webForm.footerText.trim().slice(0, 160),
+    };
+
+    const estimatedBytes = new Blob([JSON.stringify(payload)]).size;
+    if (estimatedBytes > 900000) {
+      setErrorMsg(
+        'Las imágenes cargadas superan el límite de almacenamiento web (900 KB). Reduce la cantidad o usa enlaces de imagen.'
+      );
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await setDoc(doc(db, 'site_config', 'landing'), {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+      setFeedback('Página web pública actualizada correctamente.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'site_config/landing');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetSiteConfig = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await deleteDoc(doc(db, 'site_config', 'landing'));
+      setWebForm(DEFAULT_SITE_CONFIG);
+      setHasCustomWebConfig(false);
+      setConfirmResetWeb(false);
+      setFeedback('La página web pública fue restaurada a los contenidos originales.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, 'site_config/landing');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const navItems: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
     { id: 'resumen', label: 'Resumen de Sucursal', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'observacion', label: 'Observación sucursales', icon: <ClipboardCheck className="w-4 h-4" /> },
@@ -841,6 +1046,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     { id: 'planes', label: 'Planes de estudio', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'avisos', label: 'Avisos y preinscripciones', icon: <Megaphone className="w-4 h-4" /> },
     { id: 'fondo', label: 'Fondo general EPM', icon: <Landmark className="w-4 h-4" /> },
+    { id: 'editar_web', label: 'Editar Web', icon: <Globe className="w-4 h-4" /> },
   ];
 
   return (
@@ -3168,6 +3374,754 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
             );
           })()}
+
+          {/* TAB 8: Editar Web */}
+          {activeTab === 'editar_web' && (
+            <form onSubmit={handleSaveSiteConfig} className="space-y-6">
+              {/* Top Action Bar */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-serif font-semibold">
+                    Editor de la Página Web Inicial (pública)
+                  </h2>
+                  <p className="text-xs text-[#5C564F] mt-0.5">
+                    Personaliza todos los textos, logo, galería de instalaciones, oferta académica y formulario visibles antes de iniciar sesión.{' '}
+                    <span className="font-medium text-[#1C1917]">
+                      Estado: {hasCustomWebConfig ? 'Configuración personalizada publicada' : 'Textos originales institucionales'}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {confirmResetWeb ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleResetSiteConfig()}
+                        className="px-3 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                      >
+                        Confirmar restauración
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmResetWeb(false)}
+                        className="px-3 py-2 text-xs border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmResetWeb(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#E5E0D8] bg-[#FAF8F4] text-[#1C1917] rounded-lg hover:bg-white cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Restaurar originales
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-60 cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {busy ? 'Guardando...' : 'Guardar cambios en la Web'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Section 1: Header & Brand */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-5">
+                <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+                  1. Encabezado, Marca y Menú Superior
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Nombre de la institución</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={webForm.brandName}
+                      onChange={(e) => setWebForm((p) => ({ ...p, brandName: e.target.value }))}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Texto del botón de acceso</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={60}
+                      value={webForm.loginButtonText}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, loginButtonText: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                {/* Logo preview + upload */}
+                <div className="flex flex-wrap items-center gap-4 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4">
+                  <img
+                    src={webForm.logoUrl || DEFAULT_SITE_CONFIG.logoUrl}
+                    alt="Vista previa logo"
+                    className="w-14 h-14 object-contain bg-white border border-[#E5E0D8] rounded-lg p-1.5 shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="flex-1 min-w-[220px] space-y-2">
+                    <label className="block text-xs font-medium">
+                      Logo institucional (URL o subir archivo)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={145000}
+                        value={webForm.logoUrl}
+                        onChange={(e) => setWebForm((p) => ({ ...p, logoUrl: e.target.value }))}
+                        placeholder="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
+                        className="flex-1 min-w-[180px] px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                      />
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer">
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        Subir logo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) void handleUploadSiteLogo(f);
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWebForm((p) => ({ ...p, logoUrl: DEFAULT_SITE_CONFIG.logoUrl }))
+                        }
+                        className="px-2.5 py-1.5 text-xs border border-[#E5E0D8] bg-white rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                      >
+                        Logo original
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Top Menu Labels */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Enlace 1 (Oferta)</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={40}
+                      value={webForm.navOfferLabel}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, navOfferLabel: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Enlace 2 (Galería)</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={40}
+                      value={webForm.navFacilitiesLabel}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, navFacilitiesLabel: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Enlace 3 (Sucursales)</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={40}
+                      value={webForm.navBranchesLabel}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, navBranchesLabel: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Enlace 4 (Preinscripción)</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={40}
+                      value={webForm.navPreEnrollLabel}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, navPreEnrollLabel: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Hero & Metrics */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-5">
+                <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+                  2. Portada Principal (Inicio) y Métricas Destacadas
+                </h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Etiqueta superior (subtítulo corto)</label>
+                    <input
+                      type="text"
+                      maxLength={140}
+                      value={webForm.heroEyebrow}
+                      onChange={(e) => setWebForm((p) => ({ ...p, heroEyebrow: e.target.value }))}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Título principal de portada</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={200}
+                      value={webForm.heroTitle}
+                      onChange={(e) => setWebForm((p) => ({ ...p, heroTitle: e.target.value }))}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Descripción de bienvenida</label>
+                    <textarea
+                      rows={3}
+                      maxLength={600}
+                      value={webForm.heroSubtitle}
+                      onChange={(e) => setWebForm((p) => ({ ...p, heroSubtitle: e.target.value }))}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Botón primario (Preinscripción)</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={webForm.heroPrimaryCta}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, heroPrimaryCta: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Botón secundario (Oferta)</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={webForm.heroSecondaryCta}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, heroSecondaryCta: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-2">3 Bloques de Métricas en Portada</p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {[0, 1, 2].map((idx) => (
+                      <div
+                        key={idx}
+                        className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3 space-y-2"
+                      >
+                        <input
+                          type="text"
+                          required
+                          maxLength={24}
+                          value={webForm.heroStats[idx]?.value || ''}
+                          onChange={(e) =>
+                            setWebForm((p) => {
+                              const nextStats = [...p.heroStats];
+                              nextStats[idx] = {
+                                value: e.target.value,
+                                label: nextStats[idx]?.label || '',
+                              };
+                              return { ...p, heroStats: nextStats };
+                            })
+                          }
+                          placeholder="Dato (ej. 2, 30 min, L-V)"
+                          className="w-full px-2.5 py-1.5 text-sm font-serif font-semibold bg-white border border-[#E5E0D8] rounded"
+                        />
+                        <input
+                          type="text"
+                          required
+                          maxLength={60}
+                          value={webForm.heroStats[idx]?.label || ''}
+                          onChange={(e) =>
+                            setWebForm((p) => {
+                              const nextStats = [...p.heroStats];
+                              nextStats[idx] = {
+                                value: nextStats[idx]?.value || '',
+                                label: e.target.value,
+                              };
+                              return { ...p, heroStats: nextStats };
+                            })
+                          }
+                          placeholder="Descripción corta"
+                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 3: Slideshow / Instalaciones */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E0D8] pb-3">
+                  <div>
+                    <h3 className="text-base font-serif font-semibold">
+                      3. Carrusel de Instalaciones y Fotografías ({webForm.slides.length}/8)
+                    </h3>
+                    <p className="text-xs text-[#5C564F]">
+                      Edita las fotografías, títulos y descripciones que rotan en la portada inicial.
+                    </p>
+                  </div>
+                  {webForm.slides.length < 8 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setWebForm((p) => ({
+                          ...p,
+                          slides: [
+                            ...p.slides,
+                            {
+                              id: `slide_${Date.now()}`,
+                              title: 'Nueva aula o actividad',
+                              location: 'Sede EPM',
+                              caption: 'Descripción de la fotografía institucional.',
+                              imageUrl: DEFAULT_SITE_CONFIG.slides[0].imageUrl,
+                            },
+                          ],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar fotografía
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4">
+                  {webForm.slides.map((slide, idx) => (
+                    <div
+                      key={slide.id || idx}
+                      className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-4 flex flex-col md:flex-row gap-4 items-start"
+                    >
+                      <div className="w-full md:w-44 shrink-0 space-y-2">
+                        <img
+                          src={slide.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl}
+                          alt={slide.title}
+                          className="w-full h-28 object-cover rounded-lg border border-[#E5E0D8] bg-white"
+                          referrerPolicy="no-referrer"
+                        />
+                        <label className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer">
+                          <ImagePlus className="w-3.5 h-3.5 text-[#9F1239]" />
+                          Subir foto
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleUploadSlideImage(idx, f);
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex-1 w-full space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-medium mb-0.5">
+                              Título de la diapositiva
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              maxLength={100}
+                              value={slide.title}
+                              onChange={(e) =>
+                                setWebForm((p) => ({
+                                  ...p,
+                                  slides: p.slides.map((item, i) =>
+                                    i === idx ? { ...item, title: e.target.value } : item
+                                  ),
+                                }))
+                              }
+                              className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium mb-0.5">
+                              Ubicación / etiqueta
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={slide.location}
+                              onChange={(e) =>
+                                setWebForm((p) => ({
+                                  ...p,
+                                  slides: p.slides.map((item, i) =>
+                                    i === idx ? { ...item, location: e.target.value } : item
+                                  ),
+                                }))
+                              }
+                              className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-medium mb-0.5">
+                            Descripción breve
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={260}
+                            value={slide.caption}
+                            onChange={(e) =>
+                              setWebForm((p) => ({
+                                ...p,
+                                slides: p.slides.map((item, i) =>
+                                  i === idx ? { ...item, caption: e.target.value } : item
+                                ),
+                              }))
+                            }
+                            className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            maxLength={140000}
+                            value={slide.imageUrl}
+                            onChange={(e) =>
+                              setWebForm((p) => ({
+                                ...p,
+                                slides: p.slides.map((item, i) =>
+                                  i === idx ? { ...item, imageUrl: e.target.value } : item
+                                ),
+                              }))
+                            }
+                            placeholder="Ruta o URL de la imagen"
+                            className="flex-1 min-w-[180px] px-3 py-1.5 text-[11px] font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              setWebForm((p) => {
+                                const next = [...p.slides];
+                                [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                return { ...p, slides: next };
+                              })
+                            }
+                            className="p-1.5 bg-white border border-[#E5E0D8] rounded-lg disabled:opacity-40 cursor-pointer"
+                            title="Subir orden"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === webForm.slides.length - 1}
+                            onClick={() =>
+                              setWebForm((p) => {
+                                const next = [...p.slides];
+                                [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                return { ...p, slides: next };
+                              })
+                            }
+                            className="p-1.5 bg-white border border-[#E5E0D8] rounded-lg disabled:opacity-40 cursor-pointer"
+                            title="Bajar orden"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          {webForm.slides.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setWebForm((p) => ({
+                                  ...p,
+                                  slides: p.slides.filter((_, i) => i !== idx),
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-[#9F1239] bg-white border border-[#E5E0D8] rounded-lg hover:bg-red-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Section 4: Oferta académica, Sucursales, Preinscripción y Pie de página */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Oferta Académica */}
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E5E0D8] pb-3">
+                    <h3 className="text-base font-serif font-semibold">4. Sección Oferta Académica</h3>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('planes')}
+                      className="text-xs text-[#9F1239] font-medium hover:underline cursor-pointer"
+                    >
+                      Editar programas en Planes de estudio →
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Etiqueta superior</label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={webForm.offerEyebrow}
+                      onChange={(e) => setWebForm((p) => ({ ...p, offerEyebrow: e.target.value }))}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Título de sección</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={120}
+                      value={webForm.offerTitle}
+                      onChange={(e) => setWebForm((p) => ({ ...p, offerTitle: e.target.value }))}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Descripción</label>
+                    <textarea
+                      rows={2}
+                      maxLength={400}
+                      value={webForm.offerDescription}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, offerDescription: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                {/* Sucursales y Horarios */}
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E5E0D8] pb-3">
+                    <h3 className="text-base font-serif font-semibold">
+                      5. Sección Sucursales y Horarios
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('sucursales')}
+                      className="text-xs text-[#9F1239] font-medium hover:underline cursor-pointer"
+                    >
+                      Editar sedes en Sucursales →
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Etiqueta superior</label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={webForm.branchesEyebrow}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, branchesEyebrow: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Título de sección</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={120}
+                      value={webForm.branchesTitle}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, branchesTitle: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Descripción general</label>
+                    <textarea
+                      rows={2}
+                      maxLength={400}
+                      value={webForm.branchesDescription}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, branchesDescription: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      Horario mostrado en tarjetas de sucursal
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={webForm.branchScheduleLabel}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, branchScheduleLabel: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                {/* Preinscripción */}
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4">
+                  <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+                    6. Sección Preinscripción
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Etiqueta superior</label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={webForm.preEnrollEyebrow}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, preEnrollEyebrow: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Texto del botón</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={webForm.preEnrollButtonText}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, preEnrollButtonText: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Título del formulario</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={120}
+                      value={webForm.preEnrollTitle}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, preEnrollTitle: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Instrucciones al visitante</label>
+                    <textarea
+                      rows={2}
+                      maxLength={400}
+                      value={webForm.preEnrollDescription}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, preEnrollDescription: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Etiqueta Turno Matutino</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={webForm.morningShiftLabel}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, morningShiftLabel: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Etiqueta Turno Vespertino</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={webForm.afternoonShiftLabel}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, afternoonShiftLabel: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pie de página */}
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4 flex flex-col justify-between">
+                  <div className="space-y-4">
+                    <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+                      7. Pie de Página (Footer)
+                    </h3>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        Texto institucional junto al año (© {new Date().getFullYear()})
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={webForm.footerText}
+                        onChange={(e) => setWebForm((p) => ({ ...p, footerText: e.target.value }))}
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                    <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3 text-xs text-[#5C564F]">
+                      Vista previa: © {new Date().getFullYear()} {webForm.footerText}
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E5E0D8] flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-60 cursor-pointer"
+                    >
+                      <Save className="w-4 h-4" />
+                      {busy ? 'Guardando...' : 'Publicar cambios en la Web'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          )}
         </main>
       </div>
     </div>

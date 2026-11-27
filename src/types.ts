@@ -419,3 +419,82 @@ export const DEFAULT_ACADEMIC_OFFERS = [
 ];
 
 export const GENERAL_ADMIN_EMAIL = 'escuelaprimariamusical.es@gmail.com';
+
+export interface HeroStatItem {
+  value: string;
+  label: string;
+}
+
+export interface SiteLandingConfig {
+  id: string;
+  brandName: string;
+  logoUrl: string;
+  loginButtonText: string;
+  navOfferLabel: string;
+  navFacilitiesLabel: string;
+  navBranchesLabel: string;
+  navPreEnrollLabel: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroPrimaryCta: string;
+  heroSecondaryCta: string;
+  heroStats: HeroStatItem[];
+  slides: InstitutionSlide[];
+  offerEyebrow: string;
+  offerTitle: string;
+  offerDescription: string;
+  branchesEyebrow: string;
+  branchesTitle: string;
+  branchesDescription: string;
+  branchScheduleLabel: string;
+  preEnrollEyebrow: string;
+  preEnrollTitle: string;
+  preEnrollDescription: string;
+  preEnrollButtonText: string;
+  morningShiftLabel: string;
+  afternoonShiftLabel: string;
+  footerText: string;
+  updatedAt?: unknown;
+}
+
+export const DEFAULT_SITE_CONFIG: SiteLandingConfig = {
+  id: 'landing',
+  brandName: 'Escuela Primaria Musical',
+  logoUrl: '/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png',
+  loginButtonText: 'Iniciar sesión con Google',
+  navOfferLabel: 'Oferta académica',
+  navFacilitiesLabel: 'Instalaciones',
+  navBranchesLabel: 'Sucursales',
+  navPreEnrollLabel: 'Preinscripción',
+  heroEyebrow: 'Educación Musical Infantil · Lunes a Viernes 08:00 – 16:00',
+  heroTitle: 'Formación musical con rigor humano y calidez de conservatorio',
+  heroSubtitle:
+    'Acompañamos el crecimiento musical en etapa primaria mediante sesiones de una hora con máximo dos alumnos por bloque, pausas pedagógicas de treinta minutos y seguimiento continuo de su plan de estudios.',
+  heroPrimaryCta: 'Solicitar preinscripción',
+  heroSecondaryCta: 'Explorar oferta académica',
+  heroStats: [
+    { value: '2', label: 'Cupos máx. por sesión' },
+    { value: '30 min', label: 'Pausa entre cada clase' },
+    { value: 'L–V', label: '08:00 a 16:00 horas' },
+  ],
+  slides: INSTITUTION_SLIDES,
+  offerEyebrow: 'Plan Institucional',
+  offerTitle: 'Oferta académica',
+  offerDescription:
+    'Programas diseñados para educación primaria con evaluaciones mensuales de desempeño y seguimiento por módulos.',
+  branchesEyebrow: 'Red Institucional',
+  branchesTitle: 'Sucursales y horarios',
+  branchesDescription:
+    'Cada sucursal opera con horarios estructurados de lunes a viernes de 08:00 a 16:00 horas, reservando de 12:00 a 13:30 para almuerzo institucional.',
+  branchScheduleLabel: 'Lunes a Viernes · 08:00 – 16:00',
+  preEnrollEyebrow: 'Primer paso para visitantes',
+  preEnrollTitle: 'Preinscripción sencilla',
+  preEnrollDescription:
+    'Envía los datos del aspirante. El equipo de la sucursal seleccionada se comunicará contigo y te entregará tu código de invitación institucional.',
+  preEnrollButtonText: 'Enviar preinscripción',
+  morningShiftLabel: 'Matutino (08:00 – 12:00)',
+  afternoonShiftLabel: 'Vespertino (13:30 – 16:00)',
+  footerText: 'Escuela Primaria Musical · Gestión Académica',
+};
+

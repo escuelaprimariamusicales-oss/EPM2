@@ -30,9 +30,10 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   Branch,
   DEFAULT_ACADEMIC_OFFERS,
+  DEFAULT_SITE_CONFIG,
   GENERAL_ADMIN_EMAIL,
-  INSTITUTION_SLIDES,
   INSTRUMENTS_LIST,
+  SiteLandingConfig,
   StudyPlan,
   UserRole,
 } from '../types';
@@ -59,6 +60,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
   const [branches, setBranches] = useState<Branch[]>([]);
   const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([]);
+  const [siteConfig, setSiteConfig] = useState<SiteLandingConfig>(DEFAULT_SITE_CONFIG);
   const [expandedOfferId, setExpandedOfferId] = useState<string | null>(null);
 
   // Pre-enrollment form state
@@ -75,13 +77,47 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
   const [submitFolio, setSubmitFolio] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const activeSlides =
+    siteConfig.slides && siteConfig.slides.length > 0
+      ? siteConfig.slides
+      : DEFAULT_SITE_CONFIG.slides;
+
   useEffect(() => {
-    if (!autoPlay) return;
+    if (!autoPlay || activeSlides.length <= 1) return;
     const id = window.setInterval(() => {
-      setSlideIndex((prev) => (prev + 1) % INSTITUTION_SLIDES.length);
+      setSlideIndex((prev) => (prev + 1) % activeSlides.length);
     }, 5500);
     return () => window.clearInterval(id);
-  }, [autoPlay]);
+  }, [autoPlay, activeSlides.length]);
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'site_config', 'landing'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as Partial<SiteLandingConfig>;
+          setSiteConfig({
+            ...DEFAULT_SITE_CONFIG,
+            ...data,
+            heroStats:
+              Array.isArray(data.heroStats) && data.heroStats.length === 3
+                ? data.heroStats
+                : DEFAULT_SITE_CONFIG.heroStats,
+            slides:
+              Array.isArray(data.slides) && data.slides.length > 0
+                ? data.slides
+                : DEFAULT_SITE_CONFIG.slides,
+          });
+        } else {
+          setSiteConfig(DEFAULT_SITE_CONFIG);
+        }
+      },
+      () => {
+        setSiteConfig(DEFAULT_SITE_CONFIG);
+      }
+    );
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     const q = query(collection(db, 'branches'), where('isActive', '==', true));
@@ -119,7 +155,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
     return () => unsub();
   }, []);
 
-  const currentSlide = INSTITUTION_SLIDES[slideIndex];
+  const safeSlideIdx = slideIndex % activeSlides.length;
+  const currentSlide = activeSlides[safeSlideIdx] || DEFAULT_SITE_CONFIG.slides[0];
 
   const displayedPrograms =
     studyPlans.length > 0
@@ -195,12 +232,12 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             className="flex items-center gap-3 whitespace-nowrap shrink-0 text-lg font-serif font-semibold tracking-tight text-[#1C1917]"
           >
             <img
-              src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
-              alt="Logo Escuela Primaria Musical"
+              src={siteConfig.logoUrl || DEFAULT_SITE_CONFIG.logoUrl}
+              alt={`Logo ${siteConfig.brandName}`}
               className="w-9 h-9 object-contain"
               referrerPolicy="no-referrer"
             />
-            <span>Escuela Primaria Musical</span>
+            <span>{siteConfig.brandName}</span>
           </a>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5C564F]">
@@ -208,25 +245,25 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               href="#oferta"
               className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
             >
-              Oferta académica
+              {siteConfig.navOfferLabel}
             </a>
             <a
               href="#instalaciones"
               className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
             >
-              Instalaciones
+              {siteConfig.navFacilitiesLabel}
             </a>
             <a
               href="#sucursales"
               className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
             >
-              Sucursales
+              {siteConfig.navBranchesLabel}
             </a>
             <a
               href="#preinscripcion"
               className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
             >
-              Preinscripción
+              {siteConfig.navPreEnrollLabel}
             </a>
           </nav>
 
@@ -240,7 +277,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               disabled={signingIn}
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {signingIn ? 'Conectando...' : 'Iniciar sesión con Google'}
+              {signingIn ? 'Conectando...' : siteConfig.loginButtonText}
             </button>
           </div>
         </div>
@@ -259,14 +296,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           <div className="lg:col-span-5 flex flex-col justify-between py-2">
             <div>
-              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-4">
-                Educación Musical Infantil · Lunes a Viernes 08:00 – 16:00
-              </p>
+              {siteConfig.heroEyebrow && (
+                <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-4">
+                  {siteConfig.heroEyebrow}
+                </p>
+              )}
               <h1 className="text-4xl lg:text-5xl font-serif font-semibold text-[#1C1917] leading-[1.1] mb-6">
-                Formación musical con rigor humano y calidez de conservatorio
+                {siteConfig.heroTitle}
               </h1>
               <p className="text-base text-[#5C564F] leading-relaxed mb-8 max-w-xl">
-                Acompañamos el crecimiento musical en etapa primaria mediante sesiones de una hora con máximo dos alumnos por bloque, pausas pedagógicas de treinta minutos y seguimiento continuo de su plan de estudios.
+                {siteConfig.heroSubtitle}
               </p>
 
               <div className="flex flex-wrap items-center gap-4">
@@ -274,31 +313,27 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   href="#preinscripcion"
                   className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Solicitar preinscripción
+                  {siteConfig.heroPrimaryCta}
                   <ArrowRight className="w-4 h-4" />
                 </a>
                 <a
                   href="#oferta"
                   className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-[#1C1917] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Explorar oferta académica
+                  {siteConfig.heroSecondaryCta}
                 </a>
               </div>
             </div>
 
             <div className="mt-10 pt-6 border-t border-[#E5E0D8] grid grid-cols-3 gap-4">
-              <div>
-                <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">2</p>
-                <p className="text-xs text-[#5C564F] mt-1">Cupos máx. por sesión</p>
-              </div>
-              <div>
-                <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">30 min</p>
-                <p className="text-xs text-[#5C564F] mt-1">Pausa entre cada clase</p>
-              </div>
-              <div>
-                <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">L–V</p>
-                <p className="text-xs text-[#5C564F] mt-1">08:00 a 16:00 horas</p>
-              </div>
+              {siteConfig.heroStats.map((stat, idx) => (
+                <div key={idx}>
+                  <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">
+                    {stat.value}
+                  </p>
+                  <p className="text-xs text-[#5C564F] mt-1">{stat.label}</p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -327,7 +362,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               <div className="absolute bottom-0 inset-x-0 p-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div className="max-w-lg">
                   <p className="text-xs text-white/80 mb-1">
-                    {currentSlide.location} · Fotografía {slideIndex + 1} de {INSTITUTION_SLIDES.length}
+                    {currentSlide.location} · Fotografía {safeSlideIdx + 1} de {activeSlides.length}
                   </p>
                   <h2 className="text-xl sm:text-2xl font-serif font-semibold text-white">
                     {currentSlide.title}
@@ -342,7 +377,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     type="button"
                     onClick={() =>
                       setSlideIndex((prev) =>
-                        (prev - 1 + INSTITUTION_SLIDES.length) % INSTITUTION_SLIDES.length
+                        (prev - 1 + activeSlides.length) % activeSlides.length
                       )
                     }
                     aria-label="Foto anterior"
@@ -361,7 +396,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      setSlideIndex((prev) => (prev + 1) % INSTITUTION_SLIDES.length)
+                      setSlideIndex((prev) => (prev + 1) % activeSlides.length)
                     }
                     aria-label="Siguiente foto"
                     className="w-9 h-9 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white flex items-center justify-center transition-colors cursor-pointer"
@@ -373,8 +408,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             </div>
 
             {/* Clean Slide Selector Strip */}
-            <div className="grid grid-cols-4 gap-2 mt-3">
-              {INSTITUTION_SLIDES.map((s, idx) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+              {activeSlides.map((s, idx) => (
                 <button
                   key={s.id}
                   type="button"
@@ -383,7 +418,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     setAutoPlay(false);
                   }}
                   className={`text-left px-3 py-2 rounded-lg border text-xs transition-colors cursor-pointer truncate ${
-                    idx === slideIndex
+                    idx === safeSlideIdx
                       ? 'bg-white border-[#9F1239] text-[#1C1917] font-semibold'
                       : 'bg-transparent border-[#E5E0D8] text-[#5C564F] hover:bg-white/70'
                   }`}
@@ -401,15 +436,17 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div>
-              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
-                Plan Institucional
-              </p>
+              {siteConfig.offerEyebrow && (
+                <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+                  {siteConfig.offerEyebrow}
+                </p>
+              )}
               <h2 className="text-3xl font-serif font-semibold text-[#1C1917]">
-                Oferta académica
+                {siteConfig.offerTitle}
               </h2>
             </div>
             <p className="text-sm text-[#5C564F] max-w-md">
-              Programas diseñados para educación primaria con evaluaciones mensuales de desempeño y seguimiento por módulos.
+              {siteConfig.offerDescription}
             </p>
           </div>
 
@@ -483,14 +520,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           {/* Active Branches Directory */}
           <div id="sucursales" className="lg:col-span-5">
-            <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
-              Red Institucional
-            </p>
+            {siteConfig.branchesEyebrow && (
+              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+                {siteConfig.branchesEyebrow}
+              </p>
+            )}
             <h2 className="text-3xl font-serif font-semibold text-[#1C1917] mb-3">
-              Sucursales y horarios
+              {siteConfig.branchesTitle}
             </h2>
             <p className="text-sm text-[#5C564F] leading-relaxed mb-6">
-              Cada sucursal opera con horarios estructurados de lunes a viernes de 08:00 a 16:00 horas, reservando de 12:00 a 13:30 para almuerzo institucional.
+              {siteConfig.branchesDescription}
             </p>
 
             {branches.length === 0 ? (
@@ -527,7 +566,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                       )}
                       <p className="flex items-center gap-2">
                         <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>Lunes a Viernes · 08:00 – 16:00</span>
+                        <span>{siteConfig.branchScheduleLabel}</span>
                       </p>
                     </div>
                   </div>
@@ -538,14 +577,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
           {/* Simple Pre-Enrollment Form */}
           <div id="preinscripcion" className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-2xl p-8">
-            <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
-              Primer paso para visitantes
-            </p>
+            {siteConfig.preEnrollEyebrow && (
+              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+                {siteConfig.preEnrollEyebrow}
+              </p>
+            )}
             <h2 className="text-3xl font-serif font-semibold text-[#1C1917] mb-2">
-              Preinscripción sencilla
+              {siteConfig.preEnrollTitle}
             </h2>
             <p className="text-sm text-[#5C564F] mb-6">
-              Envía los datos del aspirante. El equipo de la sucursal seleccionada se comunicará contigo y te entregará tu código de invitación institucional.
+              {siteConfig.preEnrollDescription}
             </p>
 
             {submitFolio && (
@@ -688,8 +729,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     onChange={(e) => setPreferredShift(e.target.value as 'morning' | 'afternoon')}
                     className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
                   >
-                    <option value="morning">Matutino (08:00 – 12:00)</option>
-                    <option value="afternoon">Vespertino (13:30 – 16:00)</option>
+                    <option value="morning">{siteConfig.morningShiftLabel}</option>
+                    <option value="afternoon">{siteConfig.afternoonShiftLabel}</option>
                   </select>
                 </div>
               </div>
@@ -727,7 +768,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   disabled={submitting || branches.length === 0}
                   className="px-6 py-2.5 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {submitting ? 'Enviando solicitud...' : 'Enviar preinscripción'}
+                  {submitting ? 'Enviando solicitud...' : siteConfig.preEnrollButtonText}
                 </button>
               </div>
             </form>
@@ -737,16 +778,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
       <footer className="mt-auto border-t border-[#E5E0D8] bg-white py-8">
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C564F]">
-          <p>© {new Date().getFullYear()} Escuela Primaria Musical · Gestión Académica</p>
+          <p>© {new Date().getFullYear()} {siteConfig.footerText}</p>
           <div className="flex items-center gap-6">
             <a href="#oferta" className="hover:text-[#1C1917]">
-              Oferta académica
+              {siteConfig.navOfferLabel}
             </a>
             <a href="#sucursales" className="hover:text-[#1C1917]">
-              Sucursales
+              {siteConfig.navBranchesLabel}
             </a>
             <a href="#preinscripcion" className="hover:text-[#1C1917]">
-              Preinscripción
+              {siteConfig.navPreEnrollLabel}
             </a>
           </div>
         </div>

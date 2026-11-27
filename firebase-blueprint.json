@@ -337,6 +337,53 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "branchId", "branchName", "branchAdminUid", "studentUid", "studentName", "monthKey", "instrument", "technicalScore", "rhythmReadingScore", "attendanceRate", "repertoireSummary", "observations", "createdByUid", "createdAt"]
+    },
+    "SiteLandingConfig": {
+      "title": "SiteLandingConfig",
+      "description": "Configuración editable de la página web pública inicial.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "logoUrl": { "type": "string", "maxLength": 150000 },
+        "loginButtonText": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "navOfferLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "navFacilitiesLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "navBranchesLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "navPreEnrollLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "heroEyebrow": { "type": "string", "maxLength": 140 },
+        "heroTitle": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "heroSubtitle": { "type": "string", "maxLength": 600 },
+        "heroPrimaryCta": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "heroSecondaryCta": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "heroStats": { "type": "array" },
+        "slides": { "type": "array" },
+        "offerEyebrow": { "type": "string", "maxLength": 80 },
+        "offerTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "offerDescription": { "type": "string", "maxLength": 400 },
+        "branchesEyebrow": { "type": "string", "maxLength": 80 },
+        "branchesTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "branchesDescription": { "type": "string", "maxLength": 400 },
+        "branchScheduleLabel": { "type": "string", "maxLength": 120 },
+        "preEnrollEyebrow": { "type": "string", "maxLength": 80 },
+        "preEnrollTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "preEnrollDescription": { "type": "string", "maxLength": 400 },
+        "preEnrollButtonText": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "morningShiftLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "afternoonShiftLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "footerText": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "brandName", "logoUrl", "loginButtonText",
+        "navOfferLabel", "navFacilitiesLabel", "navBranchesLabel", "navPreEnrollLabel",
+        "heroEyebrow", "heroTitle", "heroSubtitle", "heroPrimaryCta", "heroSecondaryCta",
+        "heroStats", "slides",
+        "offerEyebrow", "offerTitle", "offerDescription",
+        "branchesEyebrow", "branchesTitle", "branchesDescription", "branchScheduleLabel",
+        "preEnrollEyebrow", "preEnrollTitle", "preEnrollDescription", "preEnrollButtonText",
+        "morningShiftLabel", "afternoonShiftLabel", "footerText", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -357,6 +404,7 @@
     "/class_logs/{logId}": { "schema": { "$ref": "#/entities/ClassLog" }, "description": "Bitácora diaria de clases y contenido" },
     "/admin_agendas/{agendaId}": { "schema": { "$ref": "#/entities/AdminAgenda" }, "description": "Agenda diaria asignada a administradores de sucursal" },
     "/student_progress/{studentUid}": { "schema": { "$ref": "#/entities/StudentProgress" }, "description": "Avance de plan de estudio por alumno" },
-    "/monthly_reports/{reportId}": { "schema": { "$ref": "#/entities/MonthlyReport" }, "description": "Reportes mensuales de desempeño" }
+    "/monthly_reports/{reportId}": { "schema": { "$ref": "#/entities/MonthlyReport" }, "description": "Reportes mensuales de desempeño" },
+    "/site_config/{configId}": { "schema": { "$ref": "#/entities/SiteLandingConfig" }, "description": "Configuración pública editable de la portada web" }
   }
 }

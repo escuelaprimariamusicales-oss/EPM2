@@ -348,6 +348,59 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'id', 'brandName', 'logoUrl', 'loginButtonText',
+          'navOfferLabel', 'navFacilitiesLabel', 'navBranchesLabel', 'navPreEnrollLabel',
+          'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta',
+          'heroStats', 'slides',
+          'offerEyebrow', 'offerTitle', 'offerDescription',
+          'branchesEyebrow', 'branchesTitle', 'branchesDescription', 'branchScheduleLabel',
+          'preEnrollEyebrow', 'preEnrollTitle', 'preEnrollDescription', 'preEnrollButtonText',
+          'morningShiftLabel', 'afternoonShiftLabel', 'footerText', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'brandName', 'logoUrl', 'loginButtonText',
+          'navOfferLabel', 'navFacilitiesLabel', 'navBranchesLabel', 'navPreEnrollLabel',
+          'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta',
+          'heroStats', 'slides',
+          'offerEyebrow', 'offerTitle', 'offerDescription',
+          'branchesEyebrow', 'branchesTitle', 'branchesDescription', 'branchScheduleLabel',
+          'preEnrollEyebrow', 'preEnrollTitle', 'preEnrollDescription', 'preEnrollButtonText',
+          'morningShiftLabel', 'afternoonShiftLabel', 'footerText', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.brandName is string && data.brandName.size() >= 2 && data.brandName.size() <= 100 &&
+        data.logoUrl is string && data.logoUrl.size() <= 150000 &&
+        data.loginButtonText is string && data.loginButtonText.size() >= 2 && data.loginButtonText.size() <= 60 &&
+        data.navOfferLabel is string && data.navOfferLabel.size() >= 1 && data.navOfferLabel.size() <= 40 &&
+        data.navFacilitiesLabel is string && data.navFacilitiesLabel.size() >= 1 && data.navFacilitiesLabel.size() <= 40 &&
+        data.navBranchesLabel is string && data.navBranchesLabel.size() >= 1 && data.navBranchesLabel.size() <= 40 &&
+        data.navPreEnrollLabel is string && data.navPreEnrollLabel.size() >= 1 && data.navPreEnrollLabel.size() <= 40 &&
+        data.heroEyebrow is string && data.heroEyebrow.size() <= 140 &&
+        data.heroTitle is string && data.heroTitle.size() >= 2 && data.heroTitle.size() <= 200 &&
+        data.heroSubtitle is string && data.heroSubtitle.size() <= 600 &&
+        data.heroPrimaryCta is string && data.heroPrimaryCta.size() >= 1 && data.heroPrimaryCta.size() <= 60 &&
+        data.heroSecondaryCta is string && data.heroSecondaryCta.size() >= 1 && data.heroSecondaryCta.size() <= 60 &&
+        data.heroStats is list && data.heroStats.size() == 3 && data.heroStats[0] is map &&
+        data.slides is list && data.slides.size() >= 1 && data.slides.size() <= 8 && data.slides[0] is map &&
+        data.offerEyebrow is string && data.offerEyebrow.size() <= 80 &&
+        data.offerTitle is string && data.offerTitle.size() >= 2 && data.offerTitle.size() <= 120 &&
+        data.offerDescription is string && data.offerDescription.size() <= 400 &&
+        data.branchesEyebrow is string && data.branchesEyebrow.size() <= 80 &&
+        data.branchesTitle is string && data.branchesTitle.size() >= 2 && data.branchesTitle.size() <= 120 &&
+        data.branchesDescription is string && data.branchesDescription.size() <= 400 &&
+        data.branchScheduleLabel is string && data.branchScheduleLabel.size() <= 120 &&
+        data.preEnrollEyebrow is string && data.preEnrollEyebrow.size() <= 80 &&
+        data.preEnrollTitle is string && data.preEnrollTitle.size() >= 2 && data.preEnrollTitle.size() <= 120 &&
+        data.preEnrollDescription is string && data.preEnrollDescription.size() <= 400 &&
+        data.preEnrollButtonText is string && data.preEnrollButtonText.size() >= 1 && data.preEnrollButtonText.size() <= 60 &&
+        data.morningShiftLabel is string && data.morningShiftLabel.size() >= 2 && data.morningShiftLabel.size() <= 80 &&
+        data.afternoonShiftLabel is string && data.afternoonShiftLabel.size() >= 2 && data.afternoonShiftLabel.size() <= 80 &&
+        data.footerText is string && data.footerText.size() <= 160 &&
+        data.updatedAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Collection Match Rules
     // ---------------------------------------------------------
@@ -823,6 +876,17 @@ service cloud.firestore {
           )
         );
       allow delete: if isGeneralAdmin() && isValidId(reportId);
+    }
+
+    // 15. Public Landing Site Config
+    match /site_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'landing';
+      allow list: if false;
+      allow create, update: if isGeneralAdmin() && isValidId(configId) && configId == 'landing' &&
+        isValidSiteConfig(incoming()) &&
+        incoming().id == configId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isGeneralAdmin() && isValidId(configId);
     }
   }
 }
