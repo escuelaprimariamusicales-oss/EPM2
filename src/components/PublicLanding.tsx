@@ -107,6 +107,10 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               Array.isArray(data.slides) && data.slides.length > 0
                 ? data.slides
                 : DEFAULT_SITE_CONFIG.slides,
+            academicOffers:
+              Array.isArray(data.academicOffers) && data.academicOffers.length > 0
+                ? data.academicOffers
+                : undefined,
           });
         } else {
           setSiteConfig(DEFAULT_SITE_CONFIG);
@@ -159,13 +163,26 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
   const currentSlide = activeSlides[safeSlideIdx] || DEFAULT_SITE_CONFIG.slides[0];
 
   const displayedPrograms =
-    studyPlans.length > 0
-      ? studyPlans
-      : DEFAULT_ACADEMIC_OFFERS.map((p) => ({
+    Array.isArray(siteConfig.academicOffers) && siteConfig.academicOffers.length > 0
+      ? siteConfig.academicOffers.map((p) => ({
           ...p,
           isActive: true,
           createdByUid: 'institutional',
-        }));
+        }))
+      : studyPlans.length > 0
+        ? studyPlans
+        : DEFAULT_ACADEMIC_OFFERS.map((p) => ({
+            ...p,
+            isActive: true,
+            createdByUid: 'institutional',
+          }));
+
+  const availableInstruments = Array.from(
+    new Set([
+      ...INSTRUMENTS_LIST,
+      ...displayedPrograms.map((p) => p.instrument).filter(Boolean),
+    ])
+  );
 
   const handlePreEnrollSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -713,7 +730,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     onChange={(e) => setInstrument(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
                   >
-                    {INSTRUMENTS_LIST.map((inst) => (
+                    {availableInstruments.map((inst) => (
                       <option key={inst} value={inst}>
                         {inst}
                       </option>

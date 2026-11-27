@@ -364,7 +364,7 @@ service cloud.firestore {
           'navOfferLabel', 'navFacilitiesLabel', 'navBranchesLabel', 'navPreEnrollLabel',
           'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta',
           'heroStats', 'slides',
-          'offerEyebrow', 'offerTitle', 'offerDescription',
+          'offerEyebrow', 'offerTitle', 'offerDescription', 'academicOffers',
           'branchesEyebrow', 'branchesTitle', 'branchesDescription', 'branchScheduleLabel',
           'preEnrollEyebrow', 'preEnrollTitle', 'preEnrollDescription', 'preEnrollButtonText',
           'morningShiftLabel', 'afternoonShiftLabel', 'footerText', 'updatedAt'
@@ -387,6 +387,7 @@ service cloud.firestore {
         data.offerEyebrow is string && data.offerEyebrow.size() <= 80 &&
         data.offerTitle is string && data.offerTitle.size() >= 2 && data.offerTitle.size() <= 120 &&
         data.offerDescription is string && data.offerDescription.size() <= 400 &&
+        (!('academicOffers' in data) || (data.academicOffers is list && data.academicOffers.size() >= 1 && data.academicOffers.size() <= 12 && data.academicOffers[0] is map)) &&
         data.branchesEyebrow is string && data.branchesEyebrow.size() <= 80 &&
         data.branchesTitle is string && data.branchesTitle.size() >= 2 && data.branchesTitle.size() <= 120 &&
         data.branchesDescription is string && data.branchesDescription.size() <= 400 &&

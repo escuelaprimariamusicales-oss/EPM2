@@ -363,7 +363,17 @@ export const INSTRUMENTS_LIST = [
   'Iniciación Musical',
 ];
 
-export const DEFAULT_ACADEMIC_OFFERS = [
+export interface AcademicOfferItem {
+  id: string;
+  instrument: string;
+  title: string;
+  level: 'Iniciación' | 'Básico' | 'Intermedio' | 'Avanzado';
+  ageRange: string;
+  description: string;
+  modules: StudyPlanModule[];
+}
+
+export const DEFAULT_ACADEMIC_OFFERS: AcademicOfferItem[] = [
   {
     id: 'offer-iniciacion',
     instrument: 'Iniciación Musical',
@@ -444,6 +454,7 @@ export interface SiteLandingConfig {
   offerEyebrow: string;
   offerTitle: string;
   offerDescription: string;
+  academicOffers?: AcademicOfferItem[];
   branchesEyebrow: string;
   branchesTitle: string;
   branchesDescription: string;
@@ -483,6 +494,7 @@ export const DEFAULT_SITE_CONFIG: SiteLandingConfig = {
   offerTitle: 'Oferta académica',
   offerDescription:
     'Programas diseñados para educación primaria con evaluaciones mensuales de desempeño y seguimiento por módulos.',
+  academicOffers: DEFAULT_ACADEMIC_OFFERS,
   branchesEyebrow: 'Red Institucional',
   branchesTitle: 'Sucursales y horarios',
   branchesDescription:

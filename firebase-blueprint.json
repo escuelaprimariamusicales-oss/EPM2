@@ -361,6 +361,7 @@
         "offerEyebrow": { "type": "string", "maxLength": 80 },
         "offerTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
         "offerDescription": { "type": "string", "maxLength": 400 },
+        "academicOffers": { "type": "array" },
         "branchesEyebrow": { "type": "string", "maxLength": 80 },
         "branchesTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
         "branchesDescription": { "type": "string", "maxLength": 400 },

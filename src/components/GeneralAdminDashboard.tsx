@@ -41,6 +41,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  AcademicOfferItem,
   AdminAgenda,
   Branch,
   BranchAttendance,
@@ -139,6 +140,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   const [webForm, setWebForm] = useState<SiteLandingConfig>(DEFAULT_SITE_CONFIG);
   const [hasCustomWebConfig, setHasCustomWebConfig] = useState(false);
   const [confirmResetWeb, setConfirmResetWeb] = useState(false);
+  const [expandedOfferEditorIdx, setExpandedOfferEditorIdx] = useState<number | null>(null);
 
   // Feedback & Delete Confirmations
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -303,10 +305,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 Array.isArray(data.slides) && data.slides.length > 0
                   ? data.slides
                   : DEFAULT_SITE_CONFIG.slides,
+              academicOffers:
+                Array.isArray(data.academicOffers) && data.academicOffers.length > 0
+                  ? data.academicOffers
+                  : undefined,
             });
           } else {
             setHasCustomWebConfig(false);
-            setWebForm(DEFAULT_SITE_CONFIG);
+            setWebForm({ ...DEFAULT_SITE_CONFIG, academicOffers: undefined });
           }
         },
         (e) => handleFirestoreError(e, OperationType.GET, 'site_config/landing')
@@ -900,6 +906,46 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     }
   };
 
+  const activeStudyPlansAsOffers: AcademicOfferItem[] = useMemo(
+    () =>
+      studyPlans
+        .filter((p) => p.isActive)
+        .map((p) => ({
+          id: p.id,
+          instrument: p.instrument,
+          title: p.title,
+          level: p.level,
+          ageRange: p.ageRange,
+          description: p.description,
+          modules: Array.isArray(p.modules) ? p.modules : [],
+        })),
+    [studyPlans]
+  );
+
+  const editableAcademicOffers: AcademicOfferItem[] = useMemo(() => {
+    if (Array.isArray(webForm.academicOffers) && webForm.academicOffers.length > 0) {
+      return webForm.academicOffers;
+    }
+    return activeStudyPlansAsOffers.length > 0
+      ? activeStudyPlansAsOffers
+      : DEFAULT_ACADEMIC_OFFERS;
+  }, [webForm.academicOffers, activeStudyPlansAsOffers]);
+
+  const updateWebOffers = (updater: (prev: AcademicOfferItem[]) => AcademicOfferItem[]) => {
+    setWebForm((prev) => {
+      const base =
+        Array.isArray(prev.academicOffers) && prev.academicOffers.length > 0
+          ? prev.academicOffers
+          : activeStudyPlansAsOffers.length > 0
+            ? activeStudyPlansAsOffers
+            : DEFAULT_ACADEMIC_OFFERS;
+      return {
+        ...prev,
+        academicOffers: updater(base),
+      };
+    });
+  };
+
   const handleSaveSiteConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -929,6 +975,33 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         .trim()
         .slice(0, 60),
     }));
+
+    const cleanOffers: AcademicOfferItem[] = editableAcademicOffers
+      .slice(0, 12)
+      .map((o, idx) => ({
+        id: sanitizeId(o.id || `offer_${idx + 1}_${Date.now()}`),
+        instrument: (o.instrument || 'Piano').trim().slice(0, 80) || 'Piano',
+        title: (o.title || `Programa Musical ${idx + 1}`).trim().slice(0, 120),
+        level: (['Iniciación', 'Básico', 'Intermedio', 'Avanzado'].includes(o.level)
+          ? o.level
+          : 'Básico') as AcademicOfferItem['level'],
+        ageRange: (o.ageRange || '6 a 12 años').trim().slice(0, 40) || '6 a 12 años',
+        description: (o.description || '').trim().slice(0, 600),
+        modules: (Array.isArray(o.modules) ? o.modules : [])
+          .slice(0, 20)
+          .filter((m) => m.title.trim().length > 0 || m.objective.trim().length > 0)
+          .map((m, mIdx) => ({
+            title: (m.title || `Módulo ${mIdx + 1}`).trim().slice(0, 120),
+            objective: (m.objective || '').trim().slice(0, 250),
+            repertoire: (m.repertoire || '').trim().slice(0, 150),
+          })),
+      }))
+      .filter((o) => o.title.length >= 2);
+
+    if (cleanOffers.length === 0) {
+      setErrorMsg('Debes mantener al menos 1 tarjeta de programa en Oferta académica.');
+      return;
+    }
 
     const payload = {
       id: 'landing',
@@ -972,6 +1045,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         (webForm.offerTitle || DEFAULT_SITE_CONFIG.offerTitle).trim().slice(0, 120) ||
         DEFAULT_SITE_CONFIG.offerTitle,
       offerDescription: webForm.offerDescription.trim().slice(0, 400),
+      academicOffers: cleanOffers,
       branchesEyebrow: webForm.branchesEyebrow.trim().slice(0, 80),
       branchesTitle:
         (webForm.branchesTitle || DEFAULT_SITE_CONFIG.branchesTitle).trim().slice(0, 120) ||
@@ -3882,20 +3956,79 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 </div>
               </div>
 
-              {/* Section 4: Oferta académica, Sucursales, Preinscripción y Pie de página */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Oferta Académica */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#E5E0D8] pb-3">
-                    <h3 className="text-base font-serif font-semibold">4. Sección Oferta Académica</h3>
+              {/* Section 4: Oferta Académica y Tarjetas de Programas */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E0D8] pb-3">
+                  <div>
+                    <h3 className="text-base font-serif font-semibold">
+                      4. Sección Oferta Académica y Programas ({editableAcademicOffers.length}/12)
+                    </h3>
+                    <p className="text-xs text-[#5C564F]">
+                      Edita el encabezado, las tarjetas de instrumentos/programas y los módulos de su plan de estudios visibles al visitante.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeStudyPlansAsOffers.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWebForm((p) => ({
+                            ...p,
+                            academicOffers: activeStudyPlansAsOffers,
+                          }))
+                        }
+                        className="px-3 py-1.5 text-xs border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg hover:bg-white cursor-pointer"
+                      >
+                        Sincronizar con Planes de estudio
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setActiveTab('planes')}
-                      className="text-xs text-[#9F1239] font-medium hover:underline cursor-pointer"
+                      onClick={() =>
+                        setWebForm((p) => ({
+                          ...p,
+                          academicOffers: DEFAULT_ACADEMIC_OFFERS,
+                        }))
+                      }
+                      className="px-3 py-1.5 text-xs border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg hover:bg-white cursor-pointer"
                     >
-                      Editar programas en Planes de estudio →
+                      Restaurar 4 tarjetas base
                     </button>
+                    {editableAcademicOffers.length < 12 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newIdx = editableAcademicOffers.length;
+                          updateWebOffers((prev) => [
+                            ...prev,
+                            {
+                              id: `offer_${Date.now()}`,
+                              instrument: 'Piano',
+                              title: 'Nuevo Programa Musical',
+                              level: 'Básico',
+                              ageRange: '6 a 12 años',
+                              description: 'Descripción general del programa y objetivos formativos.',
+                              modules: [
+                                {
+                                  title: 'Módulo inicial',
+                                  objective: 'Fundamentos técnicos y lectura musical.',
+                                  repertoire: 'Repertorio formativo',
+                                },
+                              ],
+                            },
+                          ]);
+                          setExpandedOfferEditorIdx(newIdx);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Agregar programa
+                      </button>
+                    )}
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-medium mb-1">Etiqueta superior</label>
                     <input
@@ -3918,9 +4051,9 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Descripción</label>
-                    <textarea
-                      rows={2}
+                    <label className="block text-xs font-medium mb-1">Descripción general</label>
+                    <input
+                      type="text"
                       maxLength={400}
                       value={webForm.offerDescription}
                       onChange={(e) =>
@@ -3930,6 +4063,330 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     />
                   </div>
                 </div>
+
+                <datalist id="epm-instruments-datalist">
+                  {INSTRUMENTS_LIST.map((inst) => (
+                    <option key={inst} value={inst} />
+                  ))}
+                </datalist>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E5E0D8]">
+                  {editableAcademicOffers.map((offer, idx) => {
+                    const modulesExpanded = expandedOfferEditorIdx === idx;
+                    return (
+                      <div
+                        key={offer.id || idx}
+                        className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E0D8]">
+                          <span className="text-xs font-semibold text-[#1C1917]">
+                            Tarjeta {idx + 1} · {offer.instrument || 'Programa'}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() =>
+                                updateWebOffers((prev) => {
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                  return next;
+                                })
+                              }
+                              className="p-1 bg-white border border-[#E5E0D8] rounded disabled:opacity-40 cursor-pointer"
+                              title="Subir orden"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === editableAcademicOffers.length - 1}
+                              onClick={() =>
+                                updateWebOffers((prev) => {
+                                  const next = [...prev];
+                                  [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                  return next;
+                                })
+                              }
+                              className="p-1 bg-white border border-[#E5E0D8] rounded disabled:opacity-40 cursor-pointer"
+                              title="Bajar orden"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            {editableAcademicOffers.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateWebOffers((prev) => prev.filter((_, i) => i !== idx));
+                                  if (expandedOfferEditorIdx === idx) {
+                                    setExpandedOfferEditorIdx(null);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-[#9F1239] bg-white border border-[#E5E0D8] rounded hover:bg-red-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                Quitar
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-medium mb-0.5">
+                              Instrumento / Área
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              list="epm-instruments-datalist"
+                              maxLength={80}
+                              value={offer.instrument}
+                              onChange={(e) =>
+                                updateWebOffers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, instrument: e.target.value } : item
+                                  )
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium mb-0.5">Nivel</label>
+                            <select
+                              value={offer.level}
+                              onChange={(e) =>
+                                updateWebOffers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? {
+                                          ...item,
+                                          level: e.target.value as AcademicOfferItem['level'],
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                            >
+                              <option value="Iniciación">Iniciación</option>
+                              <option value="Básico">Básico</option>
+                              <option value="Intermedio">Intermedio</option>
+                              <option value="Avanzado">Avanzado</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium mb-0.5">Edades</label>
+                            <input
+                              type="text"
+                              required
+                              maxLength={40}
+                              value={offer.ageRange}
+                              onChange={(e) =>
+                                updateWebOffers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, ageRange: e.target.value } : item
+                                  )
+                                )
+                              }
+                              placeholder="Ej. 6 a 12 años"
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-medium mb-0.5">
+                            Título del programa
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={120}
+                            value={offer.title}
+                            onChange={(e) =>
+                              updateWebOffers((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, title: e.target.value } : item
+                                )
+                              )
+                            }
+                            className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-[#E5E0D8] rounded-lg"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-medium mb-0.5">
+                            Descripción de la tarjeta
+                          </label>
+                          <textarea
+                            rows={2}
+                            maxLength={600}
+                            value={offer.description}
+                            onChange={(e) =>
+                              updateWebOffers((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, description: e.target.value } : item
+                                )
+                              )
+                            }
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                          />
+                        </div>
+
+                        <div className="pt-2 border-t border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedOfferEditorIdx(modulesExpanded ? null : idx)
+                            }
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            {modulesExpanded
+                              ? `Ocultar módulos (${offer.modules.length})`
+                              : `Editar módulos de "Ver plan de estudios" (${offer.modules.length})`}
+                          </button>
+                          <span className="text-[11px] text-[#5C564F]">
+                            Preinscribirse en {offer.instrument || '...'}
+                          </span>
+                        </div>
+
+                        {modulesExpanded && (
+                          <div className="pt-2 space-y-2 border-t border-[#E5E0D8]">
+                            {offer.modules.map((mod, mIdx) => (
+                              <div
+                                key={mIdx}
+                                className="bg-white border border-[#E5E0D8] rounded-lg p-2.5 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-mono text-[#5C564F]">
+                                    Módulo {mIdx + 1}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateWebOffers((prev) =>
+                                        prev.map((item, i) =>
+                                          i === idx
+                                            ? {
+                                                ...item,
+                                                modules: item.modules.filter((_, mi) => mi !== mIdx),
+                                              }
+                                            : item
+                                        )
+                                      )
+                                    }
+                                    className="text-red-700 hover:text-red-900 cursor-pointer"
+                                    title="Eliminar módulo"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                                <input
+                                  type="text"
+                                  maxLength={120}
+                                  value={mod.title}
+                                  onChange={(e) =>
+                                    updateWebOffers((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              modules: item.modules.map((m, mi) =>
+                                                mi === mIdx ? { ...m, title: e.target.value } : m
+                                              ),
+                                            }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  placeholder="Título del módulo"
+                                  className="w-full px-2 py-1 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded"
+                                />
+                                <input
+                                  type="text"
+                                  maxLength={250}
+                                  value={mod.objective}
+                                  onChange={(e) =>
+                                    updateWebOffers((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              modules: item.modules.map((m, mi) =>
+                                                mi === mIdx
+                                                  ? { ...m, objective: e.target.value }
+                                                  : m
+                                              ),
+                                            }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  placeholder="Objetivo pedagógico"
+                                  className="w-full px-2 py-1 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded"
+                                />
+                                <input
+                                  type="text"
+                                  maxLength={150}
+                                  value={mod.repertoire}
+                                  onChange={(e) =>
+                                    updateWebOffers((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              modules: item.modules.map((m, mi) =>
+                                                mi === mIdx
+                                                  ? { ...m, repertoire: e.target.value }
+                                                  : m
+                                              ),
+                                            }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  placeholder="Repertorio"
+                                  className="w-full px-2 py-1 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded"
+                                />
+                              </div>
+                            ))}
+                            {offer.modules.length < 20 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateWebOffers((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            modules: [
+                                              ...item.modules,
+                                              { title: '', objective: '', repertoire: '' },
+                                            ],
+                                          }
+                                        : item
+                                    )
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                Agregar módulo
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Sections 5, 6, 7 */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
                 {/* Sucursales y Horarios */}
                 <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4">
@@ -4086,7 +4543,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 </div>
 
                 {/* Pie de página */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4 flex flex-col justify-between">
+                <div className="lg:col-span-2 bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4 flex flex-col justify-between">
                   <div className="space-y-4">
                     <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
                       7. Pie de Página (Footer)
