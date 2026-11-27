@@ -1,0 +1,927 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
+  Music,
+  Pause,
+  Play,
+  Phone,
+  CheckCircle2,
+  ArrowRight,
+  BookOpen,
+  Building2,
+  GraduationCap,
+  KeyRound,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  Branch,
+  DEFAULT_ACADEMIC_OFFERS,
+  GENERAL_ADMIN_EMAIL,
+  INSTITUTION_SLIDES,
+  INSTRUMENTS_LIST,
+  StudyPlan,
+  UserRole,
+} from '../types';
+import { sanitizeId } from '../lib/scheduleUtils';
+
+interface PublicLandingProps {
+  onGoogleSignIn: (intendedRole: UserRole, preEnteredCode?: string) => Promise<void>;
+  signingIn: boolean;
+  authError: string | null;
+}
+
+export const PublicLanding: React.FC<PublicLandingProps> = ({
+  onGoogleSignIn,
+  signingIn,
+  authError,
+}) => {
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<UserRole>('student');
+  const [preInviteCode, setPreInviteCode] = useState('');
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([]);
+  const [expandedOfferId, setExpandedOfferId] = useState<string | null>(null);
+
+  // Pre-enrollment form state
+  const [studentName, setStudentName] = useState('');
+  const [studentAge, setStudentAge] = useState('8');
+  const [guardianName, setGuardianName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [instrument, setInstrument] = useState(INSTRUMENTS_LIST[0]);
+  const [preferredShift, setPreferredShift] = useState<'morning' | 'afternoon'>('morning');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitFolio, setSubmitFolio] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!autoPlay) return;
+    const id = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % INSTITUTION_SLIDES.length);
+    }, 5500);
+    return () => window.clearInterval(id);
+  }, [autoPlay]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'branches'), where('isActive', '==', true));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: Branch[] = [];
+        snap.forEach((d) => list.push(d.data() as Branch));
+        list.sort((a, b) => a.name.localeCompare(b.name));
+        setBranches(list);
+        if (list.length > 0) {
+          setBranchId((prev) => (prev && list.some((b) => b.id === prev) ? prev : list[0].id));
+        }
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'branches');
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, 'study_plans'), where('isActive', '==', true));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: StudyPlan[] = [];
+        snap.forEach((d) => list.push(d.data() as StudyPlan));
+        setStudyPlans(list);
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'study_plans');
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  const currentSlide = INSTITUTION_SLIDES[slideIndex];
+
+  const displayedPrograms =
+    studyPlans.length > 0
+      ? studyPlans
+      : DEFAULT_ACADEMIC_OFFERS.map((p) => ({
+          ...p,
+          isActive: true,
+          createdByUid: 'institutional',
+        }));
+
+  const handlePreEnrollSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setSubmitFolio(null);
+
+    const selectedBranch = branches.find((b) => b.id === branchId);
+    if (!selectedBranch) {
+      setFormError('Por el momento no hay una sucursal activa seleccionada para recibir solicitudes.');
+      return;
+    }
+
+    const parsedAge = Number(studentAge);
+    if (!Number.isFinite(parsedAge) || parsedAge < 3 || parsedAge > 99) {
+      setFormError('Ingresa una edad válida entre 3 y 99 años.');
+      return;
+    }
+
+    if (studentName.trim().length < 2 || guardianName.trim().length < 2) {
+      setFormError('Completa el nombre del alumno y del padre o tutor.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const folio = sanitizeId(`PRE_${selectedBranch.codePrefix}_${Date.now()}`);
+      await setDoc(doc(db, 'pre_enrollments', folio), {
+        id: folio,
+        studentName: studentName.trim().slice(0, 100),
+        studentAge: parsedAge,
+        guardianName: guardianName.trim().slice(0, 100),
+        email: email.trim().slice(0, 140),
+        phone: phone.trim().slice(0, 30),
+        branchId: selectedBranch.id,
+        branchName: selectedBranch.name.slice(0, 100),
+        branchAdminUid: selectedBranch.adminUid || '',
+        instrument: instrument.slice(0, 80),
+        preferredShift,
+        notes: notes.trim().slice(0, 500),
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setSubmitFolio(folio);
+      setStudentName('');
+      setGuardianName('');
+      setEmail('');
+      setPhone('');
+      setNotes('');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'No pudimos registrar la preinscripción.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col">
+      {/* Top Bar Contract: 3 zones separated cleanly */}
+      <header className="sticky top-0 z-40 bg-[#FAF8F4]/95 backdrop-blur-sm border-b border-[#E5E0D8]">
+        <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between gap-8">
+          <a
+            href="#inicio"
+            className="flex items-center gap-3 whitespace-nowrap shrink-0 text-lg font-serif font-semibold tracking-tight text-[#1C1917]"
+          >
+            <img
+              src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
+              alt="Logo Escuela Primaria Musical"
+              className="w-9 h-9 object-contain"
+              referrerPolicy="no-referrer"
+            />
+            <span>Escuela Primaria Musical</span>
+          </a>
+
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5C564F]">
+            <a
+              href="#oferta"
+              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+            >
+              Oferta académica
+            </a>
+            <a
+              href="#instalaciones"
+              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+            >
+              Instalaciones
+            </a>
+            <a
+              href="#sucursales"
+              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+            >
+              Sucursales
+            </a>
+            <a
+              href="#preinscripcion"
+              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+            >
+              Preinscripción
+            </a>
+          </nav>
+
+          <div className="flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setModalError(null);
+                setRoleModalOpen(true);
+              }}
+              disabled={signingIn}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {signingIn ? 'Conectando...' : 'Iniciar sesión con Google'}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {authError && (
+        <div className="max-w-7xl mx-auto w-full px-6 pt-4">
+          <div className="bg-red-50 border border-red-200 text-red-900 px-4 py-3 rounded-lg text-sm">
+            {authError}
+          </div>
+        </div>
+      )}
+
+      {/* Hero + Institutional Photo Slideshow */}
+      <section id="inicio" className="max-w-7xl mx-auto w-full px-6 pt-12 pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+          <div className="lg:col-span-5 flex flex-col justify-between py-2">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-4">
+                Educación Musical Infantil · Lunes a Viernes 08:00 – 16:00
+              </p>
+              <h1 className="text-4xl lg:text-5xl font-serif font-semibold text-[#1C1917] leading-[1.1] mb-6">
+                Formación musical con rigor humano y calidez de conservatorio
+              </h1>
+              <p className="text-base text-[#5C564F] leading-relaxed mb-8 max-w-xl">
+                Acompañamos el crecimiento musical en etapa primaria mediante sesiones de una hora con máximo dos alumnos por bloque, pausas pedagógicas de treinta minutos y seguimiento continuo de su plan de estudios.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <a
+                  href="#preinscripcion"
+                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] transition-colors whitespace-nowrap shrink-0"
+                >
+                  Solicitar preinscripción
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+                <a
+                  href="#oferta"
+                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-[#1C1917] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] transition-colors whitespace-nowrap shrink-0"
+                >
+                  Explorar oferta académica
+                </a>
+              </div>
+            </div>
+
+            <div className="mt-10 pt-6 border-t border-[#E5E0D8] grid grid-cols-3 gap-4">
+              <div>
+                <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">2</p>
+                <p className="text-xs text-[#5C564F] mt-1">Cupos máx. por sesión</p>
+              </div>
+              <div>
+                <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">30 min</p>
+                <p className="text-xs text-[#5C564F] mt-1">Pausa entre cada clase</p>
+              </div>
+              <div>
+                <p className="text-2xl font-serif font-semibold text-[#1C1917] tabular-nums">L–V</p>
+                <p className="text-xs text-[#5C564F] mt-1">08:00 a 16:00 horas</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Institutional Slideshow */}
+          <div id="instalaciones" className="lg:col-span-7 flex flex-col">
+            <div className="relative w-full h-full min-h-[340px] lg:min-h-[440px] rounded-2xl overflow-hidden border border-[#E5E0D8] bg-[#EBE6DF]">
+              {!imgErrors[currentSlide.id] ? (
+                <img
+                  src={currentSlide.imageUrl}
+                  alt={currentSlide.title}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setImgErrors((prev) => ({ ...prev, [currentSlide.id]: true }))
+                  }
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-[#EBE6DF] text-[#5C564F] p-8">
+                  <Music className="w-10 h-10 mb-3 text-[#9F1239]" />
+                  <p className="text-base font-medium text-[#1C1917]">{currentSlide.title}</p>
+                </div>
+              )}
+
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
+
+              <div className="absolute bottom-0 inset-x-0 p-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="max-w-lg">
+                  <p className="text-xs text-white/80 mb-1">
+                    {currentSlide.location} · Fotografía {slideIndex + 1} de {INSTITUTION_SLIDES.length}
+                  </p>
+                  <h2 className="text-xl sm:text-2xl font-serif font-semibold text-white">
+                    {currentSlide.title}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-white/85 mt-1 leading-relaxed">
+                    {currentSlide.caption}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSlideIndex((prev) =>
+                        (prev - 1 + INSTITUTION_SLIDES.length) % INSTITUTION_SLIDES.length
+                      )
+                    }
+                    aria-label="Foto anterior"
+                    className="w-9 h-9 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoPlay((p) => !p)}
+                    aria-label={autoPlay ? 'Pausar presentación' : 'Reproducir presentación'}
+                    className="w-9 h-9 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    {autoPlay ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSlideIndex((prev) => (prev + 1) % INSTITUTION_SLIDES.length)
+                    }
+                    aria-label="Siguiente foto"
+                    className="w-9 h-9 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Clean Slide Selector Strip */}
+            <div className="grid grid-cols-4 gap-2 mt-3">
+              {INSTITUTION_SLIDES.map((s, idx) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    setSlideIndex(idx);
+                    setAutoPlay(false);
+                  }}
+                  className={`text-left px-3 py-2 rounded-lg border text-xs transition-colors cursor-pointer truncate ${
+                    idx === slideIndex
+                      ? 'bg-white border-[#9F1239] text-[#1C1917] font-semibold'
+                      : 'bg-transparent border-[#E5E0D8] text-[#5C564F] hover:bg-white/70'
+                  }`}
+                >
+                  0{idx + 1}. {s.title}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Academic Offerings Section */}
+      <section id="oferta" className="border-t border-[#E5E0D8] bg-white py-16">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+                Plan Institucional
+              </p>
+              <h2 className="text-3xl font-serif font-semibold text-[#1C1917]">
+                Oferta académica
+              </h2>
+            </div>
+            <p className="text-sm text-[#5C564F] max-w-md">
+              Programas diseñados para educación primaria con evaluaciones mensuales de desempeño y seguimiento por módulos.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {displayedPrograms.map((program) => {
+              const isExpanded = expandedOfferId === program.id;
+              return (
+                <article
+                  key={program.id}
+                  className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-6 flex flex-col justify-between"
+                >
+                  <div>
+                    <p className="text-xs text-[#5C564F] mb-2">
+                      {program.instrument} · Nivel {program.level} · {program.ageRange}
+                    </p>
+                    <h3 className="text-xl font-serif font-semibold text-[#1C1917] mb-2">
+                      {program.title}
+                    </h3>
+                    <p className="text-sm text-[#5C564F] leading-relaxed mb-4">
+                      {program.description}
+                    </p>
+
+                    {isExpanded && program.modules && program.modules.length > 0 && (
+                      <div className="mt-4 pt-4 border-t border-[#E5E0D8] space-y-3">
+                        <p className="text-xs font-semibold text-[#1C1917]">
+                          Módulos del plan ({program.modules.length})
+                        </p>
+                        {program.modules.map((mod, mIdx) => (
+                          <div key={mIdx} className="text-xs text-[#5C564F]">
+                            <p className="font-semibold text-[#1C1917]">
+                              {mIdx + 1}. {mod.title}
+                            </p>
+                            <p>{mod.objective}</p>
+                            {mod.repertoire && (
+                              <p className="text-[#9F1239] mt-0.5">Repertorio: {mod.repertoire}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-5 pt-4 border-t border-[#E5E0D8] flex items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedOfferId(isExpanded ? null : program.id)
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] hover:text-[#9F1239] cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      {isExpanded ? 'Ocultar plan de estudios' : 'Ver plan de estudios'}
+                    </button>
+                    <a
+                      href="#preinscripcion"
+                      onClick={() => setInstrument(program.instrument)}
+                      className="text-xs font-semibold text-[#9F1239] hover:underline whitespace-nowrap shrink-0"
+                    >
+                      Preinscribirse en {program.instrument}
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Branches & Pre-enrollment Split */}
+      <section className="py-16 max-w-7xl mx-auto w-full px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          {/* Active Branches Directory */}
+          <div id="sucursales" className="lg:col-span-5">
+            <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+              Red Institucional
+            </p>
+            <h2 className="text-3xl font-serif font-semibold text-[#1C1917] mb-3">
+              Sucursales y horarios
+            </h2>
+            <p className="text-sm text-[#5C564F] leading-relaxed mb-6">
+              Cada sucursal opera con horarios estructurados de lunes a viernes de 08:00 a 16:00 horas, reservando de 12:00 a 13:30 para almuerzo institucional.
+            </p>
+
+            {branches.length === 0 ? (
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 text-sm text-[#5C564F]">
+                Las sucursales están siendo habilitadas por Administración General. Inicia sesión como administrador general para registrar la primera sede.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {branches.map((branch) => (
+                  <div
+                    key={branch.id}
+                    className="bg-white border border-[#E5E0D8] rounded-xl p-5"
+                  >
+                    <div className="flex items-baseline justify-between gap-3 mb-2">
+                      <h3 className="text-base font-semibold text-[#1C1917]">
+                        {branch.name}
+                      </h3>
+                      <span className="text-xs font-mono text-[#9F1239] shrink-0">
+                        Código {branch.codePrefix}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 text-xs text-[#5C564F]">
+                      {branch.address && (
+                        <p className="flex items-center gap-2">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" />
+                          <span>{branch.address}</span>
+                        </p>
+                      )}
+                      {branch.phone && (
+                        <p className="flex items-center gap-2">
+                          <Phone className="w-3.5 h-3.5 shrink-0" />
+                          <span className="tabular-nums">{branch.phone}</span>
+                        </p>
+                      )}
+                      <p className="flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>Lunes a Viernes · 08:00 – 16:00</span>
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Simple Pre-Enrollment Form */}
+          <div id="preinscripcion" className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-2xl p-8">
+            <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+              Primer paso para visitantes
+            </p>
+            <h2 className="text-3xl font-serif font-semibold text-[#1C1917] mb-2">
+              Preinscripción sencilla
+            </h2>
+            <p className="text-sm text-[#5C564F] mb-6">
+              Envía los datos del aspirante. El equipo de la sucursal seleccionada se comunicará contigo y te entregará tu código de invitación institucional.
+            </p>
+
+            {submitFolio && (
+              <div className="mb-6 bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="text-sm text-emerald-950">
+                  <p className="font-semibold">Preinscripción registrada correctamente</p>
+                  <p className="text-xs mt-1">
+                    Folio de seguimiento: <span className="font-mono font-semibold">{submitFolio}</span>. Una vez aprobada tu cita diagnóstica recibirás un código de invitación para activar el portal del alumno.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {formError && (
+              <div className="mb-6 bg-red-50 border border-red-200 text-red-900 rounded-xl p-4 text-sm">
+                {formError}
+              </div>
+            )}
+
+            <form onSubmit={handlePreEnrollSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Nombre completo del alumno
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    placeholder="Ej. Sofía Hernández López"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Edad (años)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={3}
+                    max={99}
+                    value={studentAge}
+                    onChange={(e) => setStudentAge(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Nombre del padre, madre o tutor
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={guardianName}
+                    onChange={(e) => setGuardianName(e.target.value)}
+                    placeholder="Ej. Laura López Mendoza"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Teléfono de contacto
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Ej. 55 1234 5678"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Correo electrónico (opcional)
+                  </label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="correo@ejemplo.com (opcional)"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Sucursal de preferencia
+                  </label>
+                  <select
+                    required
+                    value={branchId}
+                    onChange={(e) => setBranchId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  >
+                    {branches.length === 0 ? (
+                      <option value="">Sin sucursales registradas</option>
+                    ) : (
+                      branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.codePrefix})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Instrumento o programa
+                  </label>
+                  <select
+                    value={instrument}
+                    onChange={(e) => setInstrument(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  >
+                    {INSTRUMENTS_LIST.map((inst) => (
+                      <option key={inst} value={inst}>
+                        {inst}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Turno preferido
+                  </label>
+                  <select
+                    value={preferredShift}
+                    onChange={(e) => setPreferredShift(e.target.value as 'morning' | 'afternoon')}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  >
+                    <option value="morning">Matutino (08:00 – 12:00)</option>
+                    <option value="afternoon">Vespertino (13:30 – 16:00)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  Experiencia previa u observaciones (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Indica si el alumno ya cuenta con instrumento en casa o conocimientos previos."
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                />
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-xs text-[#5C564F]">
+                  ¿Ya cuentas con código de invitación?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalError(null);
+                      setRoleModalOpen(true);
+                    }}
+                    className="text-[#9F1239] font-medium hover:underline cursor-pointer"
+                  >
+                    Ingresa con Google aquí
+                  </button>
+                </p>
+                <button
+                  type="submit"
+                  disabled={submitting || branches.length === 0}
+                  className="px-6 py-2.5 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {submitting ? 'Enviando solicitud...' : 'Enviar preinscripción'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <footer className="mt-auto border-t border-[#E5E0D8] bg-white py-8">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C564F]">
+          <p>© {new Date().getFullYear()} Escuela Primaria Musical · Gestión Académica</p>
+          <div className="flex items-center gap-6">
+            <a href="#oferta" className="hover:text-[#1C1917]">
+              Oferta académica
+            </a>
+            <a href="#sucursales" className="hover:text-[#1C1917]">
+              Sucursales
+            </a>
+            <a href="#preinscripcion" className="hover:text-[#1C1917]">
+              Preinscripción
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      {/* Pre-Google Role Selection Modal */}
+      {roleModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E5E0D8] rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-xl">
+            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#E5E0D8]">
+              <div>
+                <p className="text-xs text-[#5C564F]">Paso previo a Google</p>
+                <h3 className="text-xl font-serif font-semibold text-[#1C1917]">
+                  Selecciona tu tipo de usuario
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRoleModalOpen(false)}
+                aria-label="Cerrar selector"
+                className="p-1.5 text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="mb-4 bg-red-50 border border-red-200 text-red-900 rounded-lg px-3.5 py-2.5 text-xs">
+                {modalError}
+              </div>
+            )}
+
+            <div className="space-y-2.5 mb-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRole('general_admin');
+                  setModalError(null);
+                }}
+                className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
+                  selectedRole === 'general_admin'
+                    ? 'border-[#9F1239] bg-[#9F1239]/5'
+                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                }`}
+              >
+                <ShieldCheck className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-[#1C1917]">Administrador General</p>
+                  <p className="text-xs text-[#5C564F] mt-0.5">
+                    Acceso libre sin código de invitación, exclusivo para el correo{' '}
+                    <span className="font-mono text-[#1C1917]">{GENERAL_ADMIN_EMAIL}</span>.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRole('branch_admin');
+                  setModalError(null);
+                }}
+                className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
+                  selectedRole === 'branch_admin'
+                    ? 'border-[#9F1239] bg-[#9F1239]/5'
+                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                }`}
+              >
+                <Building2 className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-[#1C1917]">Administrador de Sucursal</p>
+                  <p className="text-xs text-[#5C564F] mt-0.5">
+                    Para registrarte por primera vez necesitas un código de invitación emitido por Administración General.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRole('student');
+                  setModalError(null);
+                }}
+                className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
+                  selectedRole === 'student'
+                    ? 'border-[#9F1239] bg-[#9F1239]/5'
+                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                }`}
+              >
+                <GraduationCap className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-[#1C1917]">Alumno</p>
+                  <p className="text-xs text-[#5C564F] mt-0.5">
+                    Para registrarte por primera vez necesitas un código de invitación de tu sucursal.
+                  </p>
+                </div>
+              </button>
+            </div>
+
+            {selectedRole !== 'general_admin' && (
+              <div className="mb-5 p-4 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl space-y-3">
+                <label className="flex items-center gap-2 text-xs text-[#1C1917] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alreadyRegistered}
+                    onChange={(e) => {
+                      setAlreadyRegistered(e.target.checked);
+                      setModalError(null);
+                    }}
+                  />
+                  <span>Ya tengo una cuenta activada anteriormente (ingresar directo)</span>
+                </label>
+
+                {!alreadyRegistered && (
+                  <div>
+                    <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                      Código de invitación de sucursal
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-[#5C564F] absolute left-3 top-2.5" />
+                      <input
+                        type="text"
+                        value={preInviteCode}
+                        onChange={(e) => setPreInviteCode(e.target.value.toUpperCase())}
+                        placeholder={
+                          selectedRole === 'branch_admin'
+                            ? 'Ej. EPM-CENTRAL-ADM-1234'
+                            : 'Ej. EPM-CENTRAL-ALU-5678'
+                        }
+                        className="w-full pl-9 pr-3 py-2 text-xs font-mono uppercase bg-white border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setRoleModalOpen(false)}
+                className="px-4 py-2.5 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={async () => {
+                  setModalError(null);
+                  if (
+                    selectedRole !== 'general_admin' &&
+                    !alreadyRegistered &&
+                    preInviteCode.trim().length < 6
+                  ) {
+                    setModalError(
+                      'Ingresa tu código de invitación antes de conectar con Google, o marca que ya tienes cuenta activada.'
+                    );
+                    return;
+                  }
+                  setRoleModalOpen(false);
+                  await onGoogleSignIn(
+                    selectedRole,
+                    selectedRole === 'general_admin' || alreadyRegistered
+                      ? undefined
+                      : preInviteCode.trim().toUpperCase()
+                  );
+                }}
+                className="px-5 py-2.5 text-xs sm:text-sm font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {signingIn ? 'Conectando...' : 'Continuar con Google'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

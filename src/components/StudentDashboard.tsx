@@ -1,0 +1,611 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  FileBarChart2,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
+import {
+  collection,
+  deleteField,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  DayOfWeek,
+  HourSlot,
+  MonthlyReport,
+  SlotBooking,
+  SlotConfig,
+  StudentAttendance,
+  StudentProgress,
+  StudyPlan,
+  UserProfile,
+  WeekSchedule,
+} from '../types';
+import { getWeekKey, makeBookingKey, sanitizeId } from '../lib/scheduleUtils';
+import { NoticeBell } from './NoticeBell';
+import { ScheduleGrid } from './ScheduleGrid';
+
+interface StudentDashboardProps {
+  profile: UserProfile;
+  onSignOut: () => Promise<void>;
+}
+
+type StudentTab = 'horario' | 'progreso' | 'asistencia' | 'reportes';
+
+export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onSignOut }) => {
+  const [activeTab, setActiveTab] = useState<StudentTab>('horario');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [weekKey, setWeekKey] = useState<string>(() => getWeekKey());
+  const [slotConfig, setSlotConfig] = useState<SlotConfig | null>(null);
+  const [weekSchedule, setWeekSchedule] = useState<WeekSchedule | null>(null);
+  const [myBookings, setMyBookings] = useState<SlotBooking[]>([]);
+  const [attendanceList, setAttendanceList] = useState<StudentAttendance[]>([]);
+  const [progress, setProgress] = useState<StudentProgress | null>(null);
+  const [assignedPlan, setAssignedPlan] = useState<StudyPlan | null>(null);
+  const [reports, setReports] = useState<MonthlyReport[]>([]);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'slot_configs', profile.branchId),
+      (snap) => {
+        setSlotConfig(snap.exists() ? (snap.data() as SlotConfig) : null);
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, `slot_configs/${profile.branchId}`)
+    );
+    return () => unsub();
+  }, [profile.branchId]);
+
+  useEffect(() => {
+    const scheduleId = `${profile.branchId}_${weekKey}`;
+    const unsub = onSnapshot(
+      doc(db, 'week_schedules', scheduleId),
+      (snap) => {
+        setWeekSchedule(snap.exists() ? (snap.data() as WeekSchedule) : null);
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, `week_schedules/${scheduleId}`)
+    );
+    return () => unsub();
+  }, [profile.branchId, weekKey]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'slot_bookings'), where('studentUid', '==', profile.uid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: SlotBooking[] = [];
+        snap.forEach((d) => list.push(d.data() as SlotBooking));
+        setMyBookings(list.filter((b) => b.status === 'confirmed'));
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'slot_bookings')
+    );
+    return () => unsub();
+  }, [profile.uid]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'student_attendance'), where('studentUid', '==', profile.uid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: StudentAttendance[] = [];
+        snap.forEach((d) => list.push(d.data() as StudentAttendance));
+        list.sort((a, b) => b.date.localeCompare(a.date));
+        setAttendanceList(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'student_attendance')
+    );
+    return () => unsub();
+  }, [profile.uid]);
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'student_progress', profile.uid),
+      (snap) => {
+        setProgress(snap.exists() ? (snap.data() as StudentProgress) : null);
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, `student_progress/${profile.uid}`)
+    );
+    return () => unsub();
+  }, [profile.uid]);
+
+  useEffect(() => {
+    const planId = progress?.studyPlanId || profile.studyPlanId;
+    if (!planId) {
+      setAssignedPlan(null);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'study_plans', planId),
+      (snap) => {
+        setAssignedPlan(snap.exists() ? (snap.data() as StudyPlan) : null);
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, `study_plans/${planId}`)
+    );
+    return () => unsub();
+  }, [progress?.studyPlanId, profile.studyPlanId]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'monthly_reports'), where('studentUid', '==', profile.uid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: MonthlyReport[] = [];
+        snap.forEach((d) => list.push(d.data() as MonthlyReport));
+        list.sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+        setReports(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'monthly_reports')
+    );
+    return () => unsub();
+  }, [profile.uid]);
+
+  const handleBookSlot = async (day: DayOfWeek, hour: HourSlot, slotIndex: 1 | 2) => {
+    setFeedback(null);
+    const scheduleId = `${profile.branchId}_${weekKey}`;
+    const bKey = makeBookingKey(day, hour, slotIndex);
+    const bookingId = sanitizeId(`BK_${profile.branchId}_${weekKey}_${day}_${hour}_${slotIndex}_${Date.now()}`);
+
+    const batch = writeBatch(db);
+    const weekRef = doc(db, 'week_schedules', scheduleId);
+    const entry = {
+      studentUid: profile.uid,
+      studentName: profile.displayName,
+      instrument: profile.instrument || 'Instrumento',
+      bookingId,
+    };
+
+    if (!weekSchedule) {
+      batch.set(weekRef, {
+        id: scheduleId,
+        branchId: profile.branchId,
+        weekKey,
+        bookings: { [bKey]: entry },
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.update(weekRef, {
+        [`bookings.${bKey}`]: entry,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.set(doc(db, 'slot_bookings', bookingId), {
+      id: bookingId,
+      branchId: profile.branchId,
+      branchAdminUid: profile.branchAdminUid || '',
+      weekKey,
+      dayOfWeek: day,
+      hourSlot: hour,
+      slotIndex,
+      isPermanent: false,
+      studentUid: profile.uid,
+      studentName: profile.displayName,
+      instrument: profile.instrument || 'Instrumento',
+      status: 'confirmed',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    setFeedback(`Cupo reservado para el ${day} de ${hour} (${weekKey}).`);
+  };
+
+  const handleCancelSlot = async (
+    day: DayOfWeek,
+    hour: HourSlot,
+    slotIndex: 1 | 2,
+    bookingId: string
+  ) => {
+    setFeedback(null);
+    const scheduleId = `${profile.branchId}_${weekKey}`;
+    const bKey = makeBookingKey(day, hour, slotIndex);
+    const batch = writeBatch(db);
+
+    batch.update(doc(db, 'week_schedules', scheduleId), {
+      [`bookings.${bKey}`]: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'slot_bookings', bookingId), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    setFeedback('Reserva semanal cancelada correctamente.');
+  };
+
+  const attendanceSummary = useMemo(() => {
+    return {
+      present: attendanceList.filter((a) => a.status === 'present').length,
+      late: attendanceList.filter((a) => a.status === 'late').length,
+      absent: attendanceList.filter((a) => a.status === 'absent').length,
+      excused: attendanceList.filter((a) => a.status === 'excused').length,
+    };
+  }, [attendanceList]);
+
+  const navItems: { id: StudentTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'horario', label: 'Horario y reservas', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'progreso', label: 'Plan de estudio', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'asistencia', label: 'Mi asistencia', icon: <ClipboardList className="w-4 h-4" /> },
+    { id: 'reportes', label: 'Reportes mensuales', icon: <FileBarChart2 className="w-4 h-4" /> },
+  ];
+
+  const statusLabels: Record<StudentAttendance['status'], string> = {
+    present: 'Presente',
+    late: 'Tardanza',
+    absent: 'Ausente',
+    excused: 'Justificado',
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex">
+      {/* Sidebar */}
+      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-[#E5E0D8] p-5 shrink-0">
+        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#E5E0D8]">
+          <img
+            src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
+            alt="Logo EPM"
+            className="w-9 h-9 object-contain"
+            referrerPolicy="no-referrer"
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-serif font-semibold truncate">Alumno Activo</p>
+            <p className="text-xs text-[#5C564F] truncate">{profile.branchName}</p>
+          </div>
+        </div>
+
+        <nav className="space-y-1 flex-1">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === item.id
+                  ? 'bg-[#9F1239] text-white'
+                  : 'text-[#5C564F] hover:bg-[#FAF8F4] hover:text-[#1C1917]'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="pt-4 border-t border-[#E5E0D8] space-y-3">
+          <div className="text-xs">
+            <p className="font-semibold text-[#1C1917] truncate">{profile.displayName}</p>
+            <p className="text-[#5C564F] truncate">{profile.instrument}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onSignOut()}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="bg-white border-b border-[#E5E0D8] px-6 py-3.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="lg:hidden p-2 border border-[#E5E0D8] rounded-lg cursor-pointer"
+              aria-label="Abrir menú"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+            <div className="min-w-0">
+              <p className="text-xs text-[#5C564F] truncate">
+                Portal del Alumno · {profile.branchName}
+              </p>
+              <h1 className="text-lg font-serif font-semibold truncate">{profile.displayName}</h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <NoticeBell uid={profile.uid} role="student" branchId={profile.branchId} />
+          </div>
+        </header>
+
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-white border-b border-[#E5E0D8] p-4 space-y-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
+                  activeTab === item.id ? 'bg-[#9F1239] text-white' : 'text-[#5C564F]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => void onSignOut()}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-700"
+            >
+              <LogOut className="w-4 h-4" />
+              Cerrar sesión
+            </button>
+          </div>
+        )}
+
+        <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+          {feedback && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl px-4 py-3 text-sm flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>{feedback}</span>
+            </div>
+          )}
+
+          {activeTab === 'horario' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                  <p className="text-xs text-[#5C564F]">Instrumento</p>
+                  <p className="text-xl font-serif font-semibold mt-1">{profile.instrument}</p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                  <p className="text-xs text-[#5C564F]">Reservas activas registradas</p>
+                  <p className="text-xl font-serif font-semibold mt-1 tabular-nums">
+                    {myBookings.length}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                  <p className="text-xs text-[#5C564F]">Avance del plan de estudio</p>
+                  <p className="text-xl font-serif font-semibold mt-1 tabular-nums">
+                    {progress ? `${progress.overallPercentage}%` : 'Por asignar'}
+                  </p>
+                </div>
+              </div>
+
+              <ScheduleGrid
+                mode="student"
+                weekKey={weekKey}
+                onWeekChange={setWeekKey}
+                slotConfig={slotConfig}
+                weekSchedule={weekSchedule}
+                currentUserUid={profile.uid}
+                onStudentBookSlot={handleBookSlot}
+                onStudentCancelSlot={handleCancelSlot}
+              />
+            </div>
+          )}
+
+          {activeTab === 'progreso' && (
+            <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E5E0D8]">
+                <div>
+                  <p className="text-xs text-[#5C564F]">Seguimiento académico</p>
+                  <h2 className="text-2xl font-serif font-semibold">
+                    {assignedPlan ? assignedPlan.title : 'Plan de estudio por asignar'}
+                  </h2>
+                  {assignedPlan && (
+                    <p className="text-xs text-[#5C564F] mt-1">
+                      {assignedPlan.instrument} · Nivel {assignedPlan.level} · {assignedPlan.ageRange}
+                    </p>
+                  )}
+                </div>
+                <div className="text-left sm:text-right">
+                  <p className="text-xs text-[#5C564F]">Progreso acumulado</p>
+                  <p className="text-3xl font-serif font-semibold text-[#9F1239] tabular-nums">
+                    {progress?.overallPercentage ?? 0}%
+                  </p>
+                </div>
+              </div>
+
+              {!assignedPlan ? (
+                <p className="text-sm text-[#5C564F]">
+                  El administrador de tu sucursal asignará tu plan de estudio oficial en cuanto complete tu expediente inicial.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="w-full h-2.5 bg-[#FAF8F4] border border-[#E5E0D8] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#9F1239] transition-all"
+                      style={{ width: `${progress?.overallPercentage ?? 0}%` }}
+                    />
+                  </div>
+
+                  {progress?.currentStageNote && (
+                    <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 text-sm">
+                      <p className="text-xs font-semibold text-[#1C1917] mb-1">
+                        Observación actual de tu maestro
+                      </p>
+                      <p className="text-[#5C564F]">{progress.currentStageNote}</p>
+                    </div>
+                  )}
+
+                  <div className="divide-y divide-[#E5E0D8] border border-[#E5E0D8] rounded-xl overflow-hidden">
+                    {assignedPlan.modules.map((mod, idx) => {
+                      const done = progress?.completedModuleIndices?.includes(idx) ?? false;
+                      return (
+                        <div key={idx} className="p-4 flex items-start justify-between gap-4 bg-white">
+                          <div>
+                            <p className="text-sm font-semibold text-[#1C1917]">
+                              {idx + 1}. {mod.title}
+                            </p>
+                            <p className="text-xs text-[#5C564F] mt-1">{mod.objective}</p>
+                            {mod.repertoire && (
+                              <p className="text-xs text-[#9F1239] mt-1">
+                                Repertorio: {mod.repertoire}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={`text-xs font-medium shrink-0 ${
+                              done ? 'text-emerald-700' : 'text-[#5C564F]'
+                            }`}
+                          >
+                            {done ? 'Completado' : 'En curso'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'asistencia' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Presentes</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums text-emerald-700 mt-1">
+                    {attendanceSummary.present}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Tardanzas</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums text-amber-700 mt-1">
+                    {attendanceSummary.late}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Ausencias</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums text-red-700 mt-1">
+                    {attendanceSummary.absent}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Justificados</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums text-[#1C1917] mt-1">
+                    {attendanceSummary.excused}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                  <h2 className="text-base font-semibold">Historial de asistencia</h2>
+                  <p className="text-xs text-[#5C564F]">
+                    Registro verificado y administrado por el Administrador de Sucursal.
+                  </p>
+                </div>
+                {attendanceList.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-[#5C564F]">
+                    Aún no hay registros de asistencia capturados.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-xs text-[#5C564F]">
+                          <th className="py-3 px-4">Fecha</th>
+                          <th className="py-3 px-4">Horario</th>
+                          <th className="py-3 px-4">Estado</th>
+                          <th className="py-3 px-4">Observaciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E0D8]">
+                        {attendanceList.map((rec) => (
+                          <tr key={rec.id} className="hover:bg-[#FAF8F4]/50">
+                            <td className="py-3 px-4 font-mono tabular-nums text-xs">{rec.date}</td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-xs">{rec.hourSlot}</td>
+                            <td className="py-3 px-4 text-xs font-semibold">
+                              {statusLabels[rec.status]}
+                            </td>
+                            <td className="py-3 px-4 text-xs text-[#5C564F]">
+                              {rec.notes || 'Sin observaciones'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'reportes' && (
+            <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-5">
+              <div>
+                <h2 className="text-xl font-serif font-semibold">Reportes mensuales de desempeño</h2>
+                <p className="text-xs text-[#5C564F]">
+                  Evaluaciones emitidas por tu Administrador de Sucursal.
+                </p>
+              </div>
+              {reports.length === 0 ? (
+                <p className="text-sm text-[#5C564F]">
+                  Todavía no tienes reportes mensuales publicados.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {reports.map((rep) => (
+                    <div
+                      key={rep.id}
+                      className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-5 space-y-3"
+                    >
+                      <div className="flex items-baseline justify-between">
+                        <p className="text-sm font-semibold">{rep.instrument}</p>
+                        <span className="text-xs font-mono tabular-nums text-[#9F1239]">
+                          {rep.monthKey}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                          <p className="text-[#5C564F]">Técnica</p>
+                          <p className="font-mono tabular-nums font-semibold text-sm">
+                            {rep.technicalScore}/100
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[#5C564F]">Solfeo/Ritmo</p>
+                          <p className="font-mono tabular-nums font-semibold text-sm">
+                            {rep.rhythmReadingScore}/100
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[#5C564F]">Asistencia</p>
+                          <p className="font-mono tabular-nums font-semibold text-sm">
+                            {rep.attendanceRate}%
+                          </p>
+                        </div>
+                      </div>
+                      {rep.repertoireSummary && (
+                        <p className="text-xs text-[#1C1917]">
+                          <strong>Repertorio:</strong> {rep.repertoireSummary}
+                        </p>
+                      )}
+                      {rep.observations && (
+                        <p className="text-xs text-[#5C564F] leading-relaxed">
+                          {rep.observations}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+};

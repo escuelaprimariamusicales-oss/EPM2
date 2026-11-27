@@ -1,0 +1,429 @@
+import {
+  DailyIncome,
+  DayOfWeek,
+  DAYS_OF_WEEK,
+  HourSlot,
+  HOUR_SLOTS,
+  PaymentSchedule,
+  SlotCellConfig,
+  SlotConfig,
+  UserProfile,
+} from '../types';
+
+export function getTodayDateStr(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getCurrentMonthKey(): string {
+  return getTodayDateStr().slice(0, 7);
+}
+
+export type PeriodFilterMode = 'all' | 'day' | 'week' | 'month' | 'year';
+
+export function getWeekKeyFromDateStr(dateStr: string): string {
+  if (!dateStr || dateStr.length < 10) return '';
+  const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return getWeekKey(new Date(y, m - 1, d));
+}
+
+export function timestampToDateStr(ts: unknown): string {
+  if (!ts) return '';
+  let d: Date | null = null;
+  if (typeof ts === 'object' && ts !== null && 'toDate' in ts && typeof (ts as { toDate: () => Date }).toDate === 'function') {
+    d = (ts as { toDate: () => Date }).toDate();
+  } else if (typeof ts === 'object' && ts !== null && 'seconds' in ts && typeof (ts as { seconds: number }).seconds === 'number') {
+    d = new Date((ts as { seconds: number }).seconds * 1000);
+  } else if (typeof ts === 'string') {
+    if (/^\d{4}-\d{2}-\d{2}/.test(ts)) return ts.slice(0, 10);
+    const parsed = new Date(ts);
+    if (!Number.isNaN(parsed.getTime())) d = parsed;
+  }
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function matchesPeriodFilter(
+  dateStr: string,
+  mode: PeriodFilterMode,
+  values: { day: string; week: string; month: string; year: string }
+): boolean {
+  if (mode === 'all') return true;
+  if (!dateStr) return false;
+  if (mode === 'day') return dateStr.slice(0, 10) === values.day;
+  if (mode === 'week') return getWeekKeyFromDateStr(dateStr) === values.week;
+  if (mode === 'month') return dateStr.slice(0, 7) === values.month;
+  if (mode === 'year') return dateStr.slice(0, 4) === values.year;
+  return true;
+}
+
+export function getWeekKey(date: Date = new Date()): string {
+  const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = tmp.getUTCDay() || 7;
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((tmp.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+export function getMondayOfWeekKey(weekKey: string): Date {
+  const [yearStr, weekStr] = weekKey.split('-W');
+  const year = Number(yearStr);
+  const week = Number(weekStr);
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7;
+  const mondayWeek1 = new Date(jan4);
+  mondayWeek1.setUTCDate(jan4.getUTCDate() - jan4Day + 1);
+  const target = new Date(mondayWeek1);
+  target.setUTCDate(mondayWeek1.getUTCDate() + (week - 1) * 7);
+  return target;
+}
+
+export function shiftWeekKey(weekKey: string, deltaWeeks: number): string {
+  const monday = getMondayOfWeekKey(weekKey);
+  monday.setUTCDate(monday.getUTCDate() + deltaWeeks * 7);
+  return getWeekKey(new Date(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate()));
+}
+
+export function formatWeekRangeLabel(weekKey: string): string {
+  const monday = getMondayOfWeekKey(weekKey);
+  const friday = new Date(monday);
+  friday.setUTCDate(monday.getUTCDate() + 4);
+  const fmt = (d: Date) =>
+    d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+  return `${fmt(monday)} – ${fmt(friday)} (${weekKey})`;
+}
+
+export function getDayDateInWeek(weekKey: string, dayIndex: number): string {
+  const monday = getMondayOfWeekKey(weekKey);
+  const target = new Date(monday);
+  target.setUTCDate(monday.getUTCDate() + dayIndex);
+  return target.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+}
+
+export function makeCellKey(day: DayOfWeek, hourSlot: HourSlot): string {
+  return `${day}__${hourSlot}`;
+}
+
+export function makeBookingKey(day: DayOfWeek, hourSlot: HourSlot, slotIndex: 1 | 2): string {
+  return `${day}__${hourSlot}__${slotIndex}`;
+}
+
+export function createDefaultSlotConfig(branchId: string, branchAdminUid: string): SlotConfig {
+  const slots: Record<string, SlotCellConfig> = {};
+  for (const d of DAYS_OF_WEEK) {
+    for (const h of HOUR_SLOTS) {
+      slots[makeCellKey(d.key, h)] = {
+        enabledCount: 2,
+        permanent1: null,
+        permanent2: null,
+      };
+    }
+  }
+  return {
+    branchId,
+    branchAdminUid,
+    slots,
+    updatedAt: null,
+  };
+}
+
+export function generateBranchInviteCode(branchCodePrefix: string, role: 'branch_admin' | 'student'): string {
+  const cleanPrefix = branchCodePrefix.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'EPM';
+  const roleTag = role === 'branch_admin' ? 'ADM' : 'ALU';
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `EPM-${cleanPrefix}-${roleTag}-${suffix}`;
+}
+
+export function sanitizeId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+}
+
+export function formatCurrencyUSD(amount: number): string {
+  return `${new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+  }).format(amount)} USD`;
+}
+
+export async function compressImageFileToDataUrl(file: File | Blob, maxSize = 360, quality = 0.65): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('No se pudo inicializar el lienzo de compresión.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve(dataUrl);
+      };
+      img.onerror = () => reject(new Error('Error al leer la imagen seleccionada.'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export interface StudentSolvencyResult {
+  status: 'solvent' | 'upcoming' | 'overdue' | 'initial';
+  label: string;
+  detail: string;
+  schedule: PaymentSchedule;
+  monthPayments: DailyIncome[];
+  lastPayment: DailyIncome | null;
+}
+
+export function evaluateStudentSolvency(
+  student: UserProfile,
+  incomes: DailyIncome[],
+  now: Date = new Date()
+): StudentSolvencyResult {
+  const schedule: PaymentSchedule = student.paymentSchedule || 'biweekly_15_30';
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  const ym = `${year}-${String(month).padStart(2, '0')}`;
+  const lastDayOfMonth = new Date(year, month, 0).getDate();
+  const cut30 = Math.min(30, lastDayOfMonth);
+  const nameLower = student.displayName.trim().toLowerCase();
+
+  const studentPayments = incomes
+    .filter((inc) => {
+      if (inc.studentUid && inc.studentUid === student.uid) return true;
+      if (
+        !inc.studentUid &&
+        (inc.category === 'tuition' || inc.category === 'enrollment') &&
+        nameLower.length >= 3 &&
+        inc.concept.toLowerCase().includes(nameLower)
+      ) {
+        return true;
+      }
+      return false;
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const monthPayments = studentPayments.filter((inc) => inc.date.startsWith(ym));
+  const lastPayment = studentPayments[0] || null;
+
+  if (!lastPayment) {
+    return {
+      status: 'initial',
+      label: 'Pago INICIAL',
+      detail:
+        'Sin pagos registrados en la base de datos. Haz clic aquí para ir a Registrar Ingreso ($8.00 USD).',
+      schedule,
+      monthPayments,
+      lastPayment,
+    };
+  }
+
+  if (schedule === 'day_15') {
+    if (monthPayments.length >= 1) {
+      const latest = monthPayments[0];
+      return {
+        status: 'solvent',
+        label: 'Solvente',
+        detail: `Pago registrado el ${latest.date} (${formatCurrencyUSD(latest.amount)}).`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    if (day > 15) {
+      return {
+        status: 'overdue',
+        label: 'Alerta de impago',
+        detail: `Ya pasó la fecha de corte (${ym}-15) y no existe registro de pago en la base de datos.`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    if (day >= 10) {
+      const daysLeft = 15 - day;
+      return {
+        status: 'upcoming',
+        label: 'Alerta de pago próximo',
+        detail:
+          daysLeft === 0
+            ? `Hoy vence el corte del día 15 (${ym}-15) y aún no hay pago registrado.`
+            : `Corte próximo el ${ym}-15 (faltan ${daysLeft} día${daysLeft === 1 ? '' : 's'}).`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    return {
+      status: 'solvent',
+      label: 'Vigente',
+      detail: `Sin adeudos vencidos; próximo corte mensual el ${ym}-15.`,
+      schedule,
+      monthPayments,
+      lastPayment,
+    };
+  }
+
+  if (schedule === 'day_30') {
+    if (monthPayments.length >= 1) {
+      const latest = monthPayments[0];
+      return {
+        status: 'solvent',
+        label: 'Solvente',
+        detail: `Pago registrado el ${latest.date} (${formatCurrencyUSD(latest.amount)}).`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    if (day > cut30) {
+      return {
+        status: 'overdue',
+        label: 'Alerta de impago',
+        detail: `Ya pasó la fecha de corte (${ym}-${cut30}) y no existe registro de pago en la base de datos.`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    if (day >= cut30 - 5) {
+      const daysLeft = cut30 - day;
+      return {
+        status: 'upcoming',
+        label: 'Alerta de pago próximo',
+        detail:
+          daysLeft === 0
+            ? `Hoy vence el corte del día ${cut30} (${ym}-${cut30}) y aún no hay pago registrado.`
+            : `Corte próximo el ${ym}-${cut30} (faltan ${daysLeft} día${daysLeft === 1 ? '' : 's'}).`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    return {
+      status: 'solvent',
+      label: 'Vigente',
+      detail: `Sin adeudos vencidos; próximo corte mensual el ${ym}-${cut30}.`,
+      schedule,
+      monthPayments,
+      lastPayment,
+    };
+  }
+
+  // Quincenal: 15 y 30 de cada mes
+  if (day <= 15) {
+    if (monthPayments.length >= 1) {
+      const latest = monthPayments[0];
+      return {
+        status: 'solvent',
+        label: 'Solvente',
+        detail: `1ª quincena cubierta el ${latest.date} (${formatCurrencyUSD(latest.amount)}). Siguiente corte: ${ym}-${cut30}.`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    if (day >= 10) {
+      const daysLeft = 15 - day;
+      return {
+        status: 'upcoming',
+        label: 'Alerta de pago próximo',
+        detail:
+          daysLeft === 0
+            ? `Hoy es fecha de corte quincenal (${ym}-15) y no hay pago registrado.`
+            : `Próximo pago el ${ym}-15 (faltan ${daysLeft} día${daysLeft === 1 ? '' : 's'}).`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    return {
+      status: 'solvent',
+      label: 'Vigente',
+      detail: `Al corriente; primer corte del mes el ${ym}-15.`,
+      schedule,
+      monthPayments,
+      lastPayment,
+    };
+  }
+
+  // day > 15
+  if (monthPayments.length === 0) {
+    return {
+      status: 'overdue',
+      label: 'Alerta de impago',
+      detail: `Ya pasó el corte del ${ym}-15 y no hay ningún pago registrado en la base de datos este mes.`,
+      schedule,
+      monthPayments,
+      lastPayment,
+    };
+  }
+
+  if (monthPayments.length === 1) {
+    if (day > cut30) {
+      return {
+        status: 'overdue',
+        label: 'Alerta de impago',
+        detail: `Ya pasó el corte del ${ym}-${cut30} y falta registrar el segundo pago quincenal.`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    if (day >= cut30 - 5) {
+      const daysLeft = cut30 - day;
+      return {
+        status: 'upcoming',
+        label: 'Alerta de pago próximo',
+        detail:
+          daysLeft === 0
+            ? `Hoy vence el corte del ${ym}-${cut30} y falta registrar el pago de segunda quincena.`
+            : `Próximo pago de fin de mes el ${ym}-${cut30} (faltan ${daysLeft} día${daysLeft === 1 ? '' : 's'}).`,
+        schedule,
+        monthPayments,
+        lastPayment,
+      };
+    }
+    return {
+      status: 'solvent',
+      label: 'Solvente',
+      detail: `1ª quincena pagada el ${monthPayments[0].date}. Siguiente corte: ${ym}-${cut30}.`,
+      schedule,
+      monthPayments,
+      lastPayment,
+    };
+  }
+
+  const latest = monthPayments[0];
+  return {
+    status: 'solvent',
+    label: 'Solvente',
+    detail: `Pagos del mes al día (${monthPayments.length} registros; último el ${latest.date}).`,
+    schedule,
+    monthPayments,
+    lastPayment,
+  };
+}
+

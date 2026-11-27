@@ -1,0 +1,3162 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Building2,
+  BookOpen,
+  Calendar,
+  ClipboardCheck,
+  Copy,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Menu,
+  Plus,
+  Sparkles,
+  Trash2,
+  Users,
+  X,
+  MapPin,
+} from 'lucide-react';
+import {
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  DocumentReference,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  AdminAgenda,
+  Branch,
+  BranchAttendance,
+  ClassLog,
+  DailyIncome,
+  DEFAULT_ACADEMIC_OFFERS,
+  INSTRUMENTS_LIST,
+  InvitationCode,
+  Notice,
+  PreEnrollment,
+  SlotConfig,
+  StudentAttendance,
+  StudyPlan,
+  StudyPlanModule,
+  UserProfile,
+  WeekSchedule,
+} from '../types';
+import {
+  formatCurrencyUSD,
+  generateBranchInviteCode,
+  getCurrentMonthKey,
+  getTodayDateStr,
+  getWeekKey,
+  matchesPeriodFilter,
+  PeriodFilterMode,
+  sanitizeId,
+  timestampToDateStr,
+} from '../lib/scheduleUtils';
+import { NoticeBell } from './NoticeBell';
+import { ScheduleGrid } from './ScheduleGrid';
+
+interface GeneralAdminDashboardProps {
+  profile: UserProfile;
+  onSignOut: () => Promise<void>;
+}
+
+type AdminTab =
+  | 'resumen'
+  | 'observacion'
+  | 'sucursales'
+  | 'agendas'
+  | 'horarios'
+  | 'planes'
+  | 'avisos'
+  | 'fondo';
+
+export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
+  profile,
+  onSignOut,
+}) => {
+  const [activeTab, setActiveTab] = useState<AdminTab>('resumen');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Core collections
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [invites, setInvites] = useState<InvitationCode[]>([]);
+  const [usersList, setUsersList] = useState<UserProfile[]>([]);
+  const [preEnrollments, setPreEnrollments] = useState<PreEnrollment[]>([]);
+  const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([]);
+  const [dailyIncome, setDailyIncome] = useState<DailyIncome[]>([]);
+  const [branchAttendance, setBranchAttendance] = useState<BranchAttendance[]>([]);
+  const [studentAttendance, setStudentAttendance] = useState<StudentAttendance[]>([]);
+  const [classLogs, setClassLogs] = useState<ClassLog[]>([]);
+  const [agendas, setAgendas] = useState<AdminAgenda[]>([]);
+
+  // Filters
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+  const [selectedDate, setSelectedDate] = useState<string>(() => getTodayDateStr());
+  const [scheduleBranchId, setScheduleBranchId] = useState<string>('');
+  const [weekKey, setWeekKey] = useState<string>(() => getWeekKey());
+  const [slotConfig, setSlotConfig] = useState<SlotConfig | null>(null);
+  const [weekSchedule, setWeekSchedule] = useState<WeekSchedule | null>(null);
+
+  // Consolidated Summary Period Filters
+  const [summaryPeriodMode, setSummaryPeriodMode] = useState<PeriodFilterMode>('all');
+  const [summaryDay, setSummaryDay] = useState<string>(() => getTodayDateStr());
+  const [summaryWeek, setSummaryWeek] = useState<string>(() => getWeekKey());
+  const [summaryMonth, setSummaryMonth] = useState<string>(() => getCurrentMonthKey());
+  const [summaryYear, setSummaryYear] = useState<string>(() => getTodayDateStr().slice(0, 4));
+
+  // Fondo General EPM Filters & Drafts
+  const [fundPeriodMode, setFundPeriodMode] = useState<PeriodFilterMode>('all');
+  const [fundDay, setFundDay] = useState<string>(() => getTodayDateStr());
+  const [fundWeek, setFundWeek] = useState<string>(() => getWeekKey());
+  const [fundMonth, setFundMonth] = useState<string>(() => getCurrentMonthKey());
+  const [fundYear, setFundYear] = useState<string>(() => getTodayDateStr().slice(0, 4));
+  const [fundChartBranchId, setFundChartBranchId] = useState<string>('all');
+  const [partnerDrafts, setPartnerDrafts] = useState<Record<string, string>>({});
+
+  // Feedback & Delete Confirmations
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDeleteStudentUid, setConfirmDeleteStudentUid] = useState<string | null>(null);
+  const [confirmDeleteIncomeId, setConfirmDeleteIncomeId] = useState<string | null>(null);
+  const [confirmDeleteInviteCode, setConfirmDeleteInviteCode] = useState<string | null>(null);
+  const [confirmDeleteBranchId, setConfirmDeleteBranchId] = useState<string | null>(null);
+
+  // Forms: New Branch
+  const [branchName, setBranchName] = useState('');
+  const [branchAddress, setBranchAddress] = useState('');
+  const [branchPhone, setBranchPhone] = useState('');
+  const [branchAdminName, setBranchAdminName] = useState('');
+
+  // Forms: New Invitation Code
+  const [invBranchId, setInvBranchId] = useState('');
+  const [invTargetName, setInvTargetName] = useState('');
+
+  // Forms: Daily Agenda
+  const [agendaBranchId, setAgendaBranchId] = useState('');
+  const [agendaDate, setAgendaDate] = useState(() => getTodayDateStr());
+  const [agendaTitle, setAgendaTitle] = useState('');
+  const [agendaDesc, setAgendaDesc] = useState('');
+  const [agendaPriority, setAgendaPriority] = useState<'normal' | 'high'>('normal');
+
+  // Forms: Study Plan
+  const [planTitle, setPlanTitle] = useState('');
+  const [planInstrument, setPlanInstrument] = useState(INSTRUMENTS_LIST[0]);
+  const [planLevel, setPlanLevel] = useState<'Iniciación' | 'Básico' | 'Intermedio' | 'Avanzado'>('Básico');
+  const [planAgeRange, setPlanAgeRange] = useState('6 a 12 años');
+  const [planDesc, setPlanDesc] = useState('');
+  const [planModules, setPlanModules] = useState<StudyPlanModule[]>([
+    { title: '', objective: '', repertoire: '' },
+  ]);
+
+  // Forms: Notice
+  const [noticeTitle, setNoticeTitle] = useState('');
+  const [noticeMessage, setNoticeMessage] = useState('');
+  const [noticeBranchId, setNoticeBranchId] = useState('all');
+  const [noticeTargetRole, setNoticeTargetRole] = useState<'all' | 'branch_admin' | 'student'>('all');
+  const [noticePriority, setNoticePriority] = useState<'normal' | 'important'>('normal');
+
+  useEffect(() => {
+    const unsubs = [
+      onSnapshot(
+        collection(db, 'branches'),
+        (snap) => {
+          const list: Branch[] = [];
+          snap.forEach((d) => list.push(d.data() as Branch));
+          list.sort((a, b) => a.name.localeCompare(b.name));
+          setBranches(list);
+          if (list.length > 0) {
+            setScheduleBranchId((p) => (p && list.some((b) => b.id === p) ? p : list[0].id));
+            setInvBranchId((p) => (p && list.some((b) => b.id === p) ? p : list[0].id));
+            setAgendaBranchId((p) => (p && list.some((b) => b.id === p) ? p : list[0].id));
+          }
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'branches')
+      ),
+      onSnapshot(
+        collection(db, 'invitation_codes'),
+        (snap) => {
+          const list: InvitationCode[] = [];
+          snap.forEach((d) => list.push(d.data() as InvitationCode));
+          setInvites(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'invitation_codes')
+      ),
+      onSnapshot(
+        collection(db, 'users'),
+        (snap) => {
+          const list: UserProfile[] = [];
+          snap.forEach((d) => list.push(d.data() as UserProfile));
+          setUsersList(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'users')
+      ),
+      onSnapshot(
+        collection(db, 'pre_enrollments'),
+        (snap) => {
+          const list: PreEnrollment[] = [];
+          snap.forEach((d) => list.push(d.data() as PreEnrollment));
+          setPreEnrollments(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'pre_enrollments')
+      ),
+      onSnapshot(
+        collection(db, 'study_plans'),
+        (snap) => {
+          const list: StudyPlan[] = [];
+          snap.forEach((d) => list.push(d.data() as StudyPlan));
+          setStudyPlans(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'study_plans')
+      ),
+      onSnapshot(
+        collection(db, 'daily_income'),
+        (snap) => {
+          const list: DailyIncome[] = [];
+          snap.forEach((d) => list.push(d.data() as DailyIncome));
+          list.sort((a, b) => b.date.localeCompare(a.date));
+          setDailyIncome(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'daily_income')
+      ),
+      onSnapshot(
+        collection(db, 'branch_attendance'),
+        (snap) => {
+          const list: BranchAttendance[] = [];
+          snap.forEach((d) => list.push(d.data() as BranchAttendance));
+          list.sort((a, b) => `${b.date} ${b.checkInTime}`.localeCompare(`${a.date} ${a.checkInTime}`));
+          setBranchAttendance(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'branch_attendance')
+      ),
+      onSnapshot(
+        collection(db, 'student_attendance'),
+        (snap) => {
+          const list: StudentAttendance[] = [];
+          snap.forEach((d) => list.push(d.data() as StudentAttendance));
+          list.sort((a, b) => b.date.localeCompare(a.date));
+          setStudentAttendance(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'student_attendance')
+      ),
+      onSnapshot(
+        collection(db, 'class_logs'),
+        (snap) => {
+          const list: ClassLog[] = [];
+          snap.forEach((d) => list.push(d.data() as ClassLog));
+          list.sort((a, b) => b.date.localeCompare(a.date));
+          setClassLogs(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'class_logs')
+      ),
+      onSnapshot(
+        collection(db, 'admin_agendas'),
+        (snap) => {
+          const list: AdminAgenda[] = [];
+          snap.forEach((d) => list.push(d.data() as AdminAgenda));
+          list.sort((a, b) => b.targetDate.localeCompare(a.targetDate));
+          setAgendas(list);
+        },
+        (e) => handleFirestoreError(e, OperationType.LIST, 'admin_agendas')
+      ),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, []);
+
+  useEffect(() => {
+    if (!scheduleBranchId) return;
+    const unsub1 = onSnapshot(
+      doc(db, 'slot_configs', scheduleBranchId),
+      (snap) => setSlotConfig(snap.exists() ? (snap.data() as SlotConfig) : null),
+      (e) => handleFirestoreError(e, OperationType.GET, `slot_configs/${scheduleBranchId}`)
+    );
+    const sId = `${scheduleBranchId}_${weekKey}`;
+    const unsub2 = onSnapshot(
+      doc(db, 'week_schedules', sId),
+      (snap) => setWeekSchedule(snap.exists() ? (snap.data() as WeekSchedule) : null),
+      (e) => handleFirestoreError(e, OperationType.GET, `week_schedules/${sId}`)
+    );
+    return () => {
+      unsub1();
+      unsub2();
+    };
+  }, [scheduleBranchId, weekKey]);
+
+  const filteredIncome = useMemo(
+    () =>
+      dailyIncome.filter(
+        (item) =>
+          (selectedBranchId === 'all' || item.branchId === selectedBranchId) &&
+          (!selectedDate || item.date === selectedDate)
+      ),
+    [dailyIncome, selectedBranchId, selectedDate]
+  );
+
+  const totalFilteredIncome = useMemo(
+    () => filteredIncome.reduce((acc, i) => acc + Number(i.amount || 0), 0),
+    [filteredIncome]
+  );
+
+  const filteredBranchAttendance = useMemo(
+    () =>
+      branchAttendance.filter(
+        (item) =>
+          (selectedBranchId === 'all' || item.branchId === selectedBranchId) &&
+          (!selectedDate || item.date === selectedDate)
+      ),
+    [branchAttendance, selectedBranchId, selectedDate]
+  );
+
+  const filteredStudentAttendance = useMemo(
+    () =>
+      studentAttendance.filter(
+        (item) =>
+          (selectedBranchId === 'all' || item.branchId === selectedBranchId) &&
+          (!selectedDate || item.date === selectedDate)
+      ),
+    [studentAttendance, selectedBranchId, selectedDate]
+  );
+
+  const filteredClassLogs = useMemo(
+    () =>
+      classLogs.filter(
+        (item) =>
+          (selectedBranchId === 'all' || item.branchId === selectedBranchId) &&
+          (!selectedDate || item.date === selectedDate)
+      ),
+    [classLogs, selectedBranchId, selectedDate]
+  );
+
+  const autoBranchPrefix = useMemo(() => {
+    const cleaned = branchName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9\s]/g, ' ')
+      .trim();
+    const words = cleaned.split(/\s+/).filter(Boolean);
+    let base = '';
+    if (words.length >= 2) {
+      base = words.map((w) => w[0]).join('');
+    } else if (words.length === 1) {
+      base = words[0].slice(0, 3);
+    }
+    base = base.replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    if (base.length < 2) return '';
+    const taken = new Set(branches.map((b) => b.codePrefix.toUpperCase()));
+    if (!taken.has(base)) return base;
+    let n = 2;
+    while (taken.has(`${base.slice(0, 10)}${n}`)) {
+      n += 1;
+    }
+    return `${base.slice(0, 10)}${n}`;
+  }, [branchName, branches]);
+
+  const filteredBranchStudents = useMemo(
+    () =>
+      usersList
+        .filter(
+          (u) =>
+            u.role === 'student' &&
+            (selectedBranchId === 'all' || u.branchId === selectedBranchId)
+        )
+        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    [usersList, selectedBranchId]
+  );
+
+  const handleDeleteStudent = async (student: UserProfile) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'users', student.uid));
+      batch.delete(doc(db, 'users', student.uid, 'private', 'info'));
+      batch.delete(doc(db, 'student_progress', student.uid));
+      const matchingAtt = studentAttendance
+        .filter((att) => att.studentUid === student.uid)
+        .slice(0, 400);
+      for (const att of matchingAtt) {
+        batch.delete(doc(db, 'student_attendance', att.id));
+      }
+      await batch.commit();
+      setConfirmDeleteStudentUid(null);
+      setFeedback(
+        `Alumno "${student.displayName}" eliminado de ${student.branchName || 'la sucursal'}.`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `users/${student.uid}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteIncome = async (inc: DailyIncome) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await deleteDoc(doc(db, 'daily_income', inc.id));
+      setConfirmDeleteIncomeId(null);
+      setFeedback(
+        `Ingreso "${inc.concept}" (${formatCurrencyUSD(inc.amount)}) eliminado de ${inc.branchName}.`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `daily_income/${inc.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteBranch = async (branch: Branch) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const refsToDelete: DocumentReference[] = [];
+
+      const usersSnap = await getDocs(
+        query(collection(db, 'users'), where('branchId', '==', branch.id))
+      );
+      usersSnap.forEach((d) => {
+        const data = d.data() as UserProfile;
+        if (data.role !== 'general_admin') {
+          refsToDelete.push(doc(db, 'users', d.id));
+          refsToDelete.push(doc(db, 'users', d.id, 'private', 'info'));
+        }
+      });
+
+      const branchCollections = [
+        'invitation_codes',
+        'pre_enrollments',
+        'notices',
+        'week_schedules',
+        'slot_bookings',
+        'branch_attendance',
+        'student_attendance',
+        'daily_income',
+        'class_logs',
+        'admin_agendas',
+        'student_progress',
+        'monthly_reports',
+      ] as const;
+
+      for (const colName of branchCollections) {
+        const snap = await getDocs(
+          query(collection(db, colName), where('branchId', '==', branch.id))
+        );
+        snap.forEach((d) => {
+          refsToDelete.push(doc(db, colName, d.id));
+        });
+      }
+
+      refsToDelete.push(doc(db, 'branch_bulletins', branch.id));
+      refsToDelete.push(doc(db, 'slot_configs', branch.id));
+      refsToDelete.push(doc(db, 'branches', branch.id));
+
+      for (let i = 0; i < refsToDelete.length; i += 450) {
+        const chunk = refsToDelete.slice(i, i + 450);
+        const batch = writeBatch(db);
+        chunk.forEach((ref) => batch.delete(ref));
+        await batch.commit();
+      }
+
+      if (selectedBranchId === branch.id) setSelectedBranchId('all');
+      if (scheduleBranchId === branch.id) setScheduleBranchId('');
+      if (invBranchId === branch.id) setInvBranchId('');
+      if (agendaBranchId === branch.id) setAgendaBranchId('');
+      if (fundChartBranchId === branch.id) setFundChartBranchId('all');
+      setConfirmDeleteBranchId(null);
+      setFeedback(
+        `Sucursal "${branch.name}" y todos sus registros asociados (${refsToDelete.length} documentos) fueron eliminados.`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `branches/${branch.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleOperatingCosts = async (branch: Branch) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    const nextVal = !branch.deductOperatingCosts;
+    try {
+      await updateDoc(doc(db, 'branches', branch.id), {
+        deductOperatingCosts: nextVal,
+        updatedAt: serverTimestamp(),
+      });
+      setFeedback(
+        nextVal
+          ? `Costos operativos ($800.00 USD) activados para ${branch.name}.`
+          : `Costos operativos desactivados para ${branch.name}.`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `branches/${branch.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveBranchPartner = async (branch: Branch, rawName: string) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    const cleanName = rawName.trim().slice(0, 100);
+    try {
+      await updateDoc(doc(db, 'branches', branch.id), {
+        partnerName: cleanName,
+        updatedAt: serverTimestamp(),
+      });
+      setPartnerDrafts((prev) => {
+        const next = { ...prev };
+        delete next[branch.id];
+        return next;
+      });
+      setFeedback(
+        cleanName
+          ? `Socio "${cleanName}" asignado a ${branch.name} (35% colegiaturas · 50% matrículas).`
+          : `Socio removido de ${branch.name}.`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `branches/${branch.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSeedInitialData = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const batch = writeBatch(db);
+      const b1Id = 'SUC_CENTRAL';
+      const b2Id = 'SUC_NORTE';
+      if (!branches.some((b) => b.id === b1Id)) {
+        batch.set(doc(db, 'branches', b1Id), {
+          id: b1Id,
+          name: 'Sede Central',
+          codePrefix: 'CENTRAL',
+          address: 'Av. Conservatorio 240, Col. Centro',
+          phone: '55 4120 8800',
+          adminName: 'Por asignar',
+          adminUid: '',
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (!branches.some((b) => b.id === b2Id)) {
+        batch.set(doc(db, 'branches', b2Id), {
+          id: b2Id,
+          name: 'Sede Norte',
+          codePrefix: 'NORTE',
+          address: 'Calz. de las Artes 115, Zona Norte',
+          phone: '55 4120 9910',
+          adminName: 'Por asignar',
+          adminUid: '',
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const offer of DEFAULT_ACADEMIC_OFFERS) {
+        const planId = sanitizeId(`PLAN_${offer.id}`);
+        if (!studyPlans.some((p) => p.id === planId)) {
+          batch.set(doc(db, 'study_plans', planId), {
+            id: planId,
+            title: offer.title,
+            instrument: offer.instrument,
+            level: offer.level,
+            ageRange: offer.ageRange,
+            description: offer.description,
+            modules: offer.modules,
+            isActive: true,
+            createdByUid: profile.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      await batch.commit();
+      setFeedback('Sucursales base y planes de estudio institucionales cargados correctamente.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error al cargar datos iniciales.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+    const cleanPrefix = autoBranchPrefix;
+    if (cleanPrefix.length < 2) {
+      setErrorMsg('Escribe el nombre de la sucursal (al menos 2 letras) para generar el prefijo EPM- automáticamente.');
+      return;
+    }
+    const id = sanitizeId(`SUC_${cleanPrefix}_${Date.now().toString().slice(-4)}`);
+    setBusy(true);
+    try {
+      await setDoc(doc(db, 'branches', id), {
+        id,
+        name: branchName.trim().slice(0, 100),
+        codePrefix: cleanPrefix,
+        address: branchAddress.trim().slice(0, 200),
+        phone: branchPhone.trim().slice(0, 30),
+        adminName: branchAdminName.trim().slice(0, 100) || 'Por asignar',
+        adminUid: '',
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setBranchName('');
+      setBranchAddress('');
+      setBranchPhone('');
+      setBranchAdminName('');
+      setFeedback(`Sucursal creada con prefijo único EPM-${cleanPrefix}. Ahora puedes emitir su código de invitación.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo crear la sucursal.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGenerateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+    const branch = branches.find((b) => b.id === invBranchId);
+    if (!branch) {
+      setErrorMsg('Selecciona una sucursal válida.');
+      return;
+    }
+    const code = generateBranchInviteCode(branch.codePrefix, 'branch_admin');
+    setBusy(true);
+    try {
+      await setDoc(doc(db, 'invitation_codes', code), {
+        code,
+        role: 'branch_admin',
+        branchId: branch.id,
+        branchName: branch.name,
+        branchCodePrefix: branch.codePrefix,
+        targetName: invTargetName.trim().slice(0, 100) || 'Administrador invitado',
+        createdByUid: profile.uid,
+        branchAdminUid: branch.adminUid || '',
+        status: 'active',
+        usedByUid: '',
+        createdAt: serverTimestamp(),
+      });
+      setInvTargetName('');
+      setFeedback(`Código generado para ${branch.name}: ${code}`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo generar el código.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRevokeInvite = async (code: string) => {
+    try {
+      await updateDoc(doc(db, 'invitation_codes', code), { status: 'revoked' });
+      setFeedback(`Código ${code} revocado.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo revocar el código.');
+    }
+  };
+
+  const handleDeleteInvite = async (code: string) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await deleteDoc(doc(db, 'invitation_codes', code));
+      setConfirmDeleteInviteCode(null);
+      setFeedback(`Código ${code} eliminado del historial.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `invitation_codes/${code}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAssignAgenda = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+    const branch = branches.find((b) => b.id === agendaBranchId);
+    if (!branch) {
+      setErrorMsg('Selecciona una sucursal.');
+      return;
+    }
+    const id = sanitizeId(`AG_${branch.codePrefix}_${Date.now()}`);
+    setBusy(true);
+    try {
+      await setDoc(doc(db, 'admin_agendas', id), {
+        id,
+        branchId: branch.id,
+        branchName: branch.name,
+        branchAdminUid: branch.adminUid || '',
+        targetDate: agendaDate,
+        title: agendaTitle.trim().slice(0, 140),
+        description: agendaDesc.trim().slice(0, 800),
+        priority: agendaPriority,
+        status: 'pending',
+        adminReport: '',
+        assignedByUid: profile.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setAgendaTitle('');
+      setAgendaDesc('');
+      setFeedback(`Agenda diaria asignada a ${branch.name} para el ${agendaDate}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error al asignar agenda.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateStudyPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+    const cleanModules = planModules
+      .filter((m) => m.title.trim().length > 0)
+      .slice(0, 20)
+      .map((m) => ({
+        title: m.title.trim().slice(0, 120),
+        objective: m.objective.trim().slice(0, 250) || 'Dominio técnico progresivo',
+        repertoire: m.repertoire.trim().slice(0, 150) || 'Repertorio asignado',
+      }));
+    if (cleanModules.length === 0) {
+      setErrorMsg('Agrega al menos 1 módulo en el plan de estudio.');
+      return;
+    }
+    const id = sanitizeId(`PLAN_${Date.now()}`);
+    setBusy(true);
+    try {
+      await setDoc(doc(db, 'study_plans', id), {
+        id,
+        title: planTitle.trim().slice(0, 120),
+        instrument: planInstrument,
+        level: planLevel,
+        ageRange: planAgeRange.trim().slice(0, 40) || '6 a 12 años',
+        description: planDesc.trim().slice(0, 600),
+        modules: cleanModules,
+        isActive: true,
+        createdByUid: profile.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setPlanTitle('');
+      setPlanDesc('');
+      setPlanModules([{ title: '', objective: '', repertoire: '' }]);
+      setFeedback('Plan de estudio creado y publicado.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error al crear el plan de estudio.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePublishNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+    const id = sanitizeId(`NOT_${Date.now()}`);
+    const nowIso = new Date().toISOString();
+    const branch = branches.find((b) => b.id === noticeBranchId);
+    const noticeObj: Notice & { createdAtIso: string } = {
+      id,
+      title: noticeTitle.trim().slice(0, 120),
+      message: noticeMessage.trim().slice(0, 800),
+      targetRole: noticeTargetRole,
+      branchId: noticeBranchId,
+      branchAdminUid: branch?.adminUid || '',
+      priority: noticePriority,
+      authorName: 'Administración General EPM',
+      createdByUid: profile.uid,
+      createdAtIso: nowIso,
+    };
+
+    setBusy(true);
+    try {
+      if (noticeBranchId === 'all') {
+        await setDoc(doc(db, 'notices', id), {
+          ...noticeObj,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        const bRef = doc(db, 'branch_bulletins', noticeBranchId);
+        await setDoc(
+          bRef,
+          {
+            branchId: noticeBranchId,
+            items: arrayUnion({ ...noticeObj, createdAt: nowIso }),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+      setNoticeTitle('');
+      setNoticeMessage('');
+      setFeedback('Aviso publicado en la campana de notificaciones.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo publicar el aviso.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback(`Código ${code} copiado al portapapeles.`);
+    } catch {
+      setFeedback(`Código listo: ${code}`);
+    }
+  };
+
+  const navItems: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'resumen', label: 'Resumen de Sucursal', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'observacion', label: 'Observación sucursales', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { id: 'sucursales', label: 'Sucursales y códigos', icon: <Building2 className="w-4 h-4" /> },
+    { id: 'agendas', label: 'Agendas diarias', icon: <Users className="w-4 h-4" /> },
+    { id: 'horarios', label: 'Horarios por sede', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'planes', label: 'Planes de estudio', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'avisos', label: 'Avisos y preinscripciones', icon: <Megaphone className="w-4 h-4" /> },
+    { id: 'fondo', label: 'Fondo general EPM', icon: <Landmark className="w-4 h-4" /> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex">
+      {/* Sidebar */}
+      <aside className="hidden lg:flex flex-col w-68 bg-white border-r border-[#E5E0D8] p-5 shrink-0">
+        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#E5E0D8]">
+          <img
+            src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
+            alt="Logo EPM"
+            className="w-9 h-9 object-contain"
+            referrerPolicy="no-referrer"
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-serif font-semibold truncate">Administración General</p>
+            <p className="text-xs text-[#5C564F] truncate">Dirección EPM</p>
+          </div>
+        </div>
+
+        <nav className="space-y-1 flex-1">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === item.id
+                  ? 'bg-[#9F1239] text-white'
+                  : 'text-[#5C564F] hover:bg-[#FAF8F4] hover:text-[#1C1917]'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="pt-4 border-t border-[#E5E0D8] space-y-3">
+          <div className="text-xs">
+            <p className="font-semibold text-[#1C1917] truncate">{profile.displayName}</p>
+            <p className="text-[#5C564F] truncate">Control Institucional</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onSignOut()}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Viewport */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="bg-white border-b border-[#E5E0D8] px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="lg:hidden p-2 border border-[#E5E0D8] rounded-lg cursor-pointer"
+              aria-label="Abrir menú"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+            <div className="min-w-0">
+              <p className="text-xs text-[#5C564F] truncate">
+                Administración General EPM · {branches.length} sucursales · {usersList.length} usuarios
+              </p>
+              <h1 className="text-lg font-serif font-semibold truncate">
+                {navItems.find((n) => n.id === activeTab)?.label}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {(
+              [
+                { id: 'resumen', label: 'Resumen de Sucursal', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+                { id: 'observacion', label: 'Observación de sucursales', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+                { id: 'sucursales', label: 'Sucursales y códigos', icon: <Building2 className="w-3.5 h-3.5" /> },
+                { id: 'agendas', label: 'Agendas diarias', icon: <Users className="w-3.5 h-3.5" /> },
+                { id: 'horarios', label: 'Horarios por sedes', icon: <Calendar className="w-3.5 h-3.5" /> },
+              ] as const
+            ).map((btn) => (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(btn.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  activeTab === btn.id
+                    ? 'bg-[#9F1239] text-white'
+                    : 'border border-[#E5E0D8] bg-[#FAF8F4] text-[#1C1917] hover:bg-white'
+                }`}
+              >
+                {btn.icon}
+                <span>{btn.label}</span>
+              </button>
+            ))}
+            {branches.length === 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleSeedInitialData()}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Cargar sucursales base
+              </button>
+            )}
+            <NoticeBell
+              uid={profile.uid}
+              role="general_admin"
+              branchId=""
+              onManageClick={() => setActiveTab('avisos')}
+            />
+          </div>
+        </header>
+
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-white border-b border-[#E5E0D8] p-4 space-y-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
+                  activeTab === item.id ? 'bg-[#9F1239] text-white' : 'text-[#5C564F]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+          {feedback && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl px-4 py-3 text-sm">
+              {feedback}
+            </div>
+          )}
+          {errorMsg && (
+            <div className="bg-red-50 border border-red-200 text-red-900 rounded-xl px-4 py-3 text-sm">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* TAB 0: Resumen de Sucursal */}
+          {activeTab === 'resumen' && (() => {
+            const totalStudentsCount = usersList.filter((u) => u.role === 'student' && u.active).length;
+            const totalGlobalIncome = dailyIncome.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+            const pendingPreTotal = preEnrollments.filter((p) => p.status === 'pending').length;
+
+            return (
+              <div className="space-y-6">
+                {branches.length === 0 && (
+                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-base font-semibold">Inicializa tu red de sucursales</h2>
+                      <p className="text-xs text-[#5C564F] mt-1">
+                        Puedes cargar las sucursales y planes de estudio base con un clic o crear tus propias sedes.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSeedInitialData()}
+                      className="px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Cargar datos iniciales
+                    </button>
+                  </div>
+                )}
+
+                {/* Institutional KPI Strip */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                    <p className="text-xs text-[#5C564F]">Sucursales activas</p>
+                    <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                      {branches.filter((b) => b.isActive).length}
+                    </p>
+                  </div>
+                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                    <p className="text-xs text-[#5C564F]">Alumnos activos</p>
+                    <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                      {totalStudentsCount}
+                    </p>
+                  </div>
+                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                    <p className="text-xs text-[#5C564F]">Ingresos acumulados</p>
+                    <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                      {formatCurrencyUSD(totalGlobalIncome)}
+                    </p>
+                  </div>
+                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                    <p className="text-xs text-[#5C564F]">Preinscripciones pendientes</p>
+                    <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                      {pendingPreTotal}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Branch-by-Branch Executive Table */}
+                <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                  <div className="px-6 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-base font-serif font-semibold">
+                        Resumen consolidado por sucursal
+                      </h2>
+                      <p className="text-xs text-[#5C564F] mt-0.5">
+                        Comparativa rápida de alumnado, ingresos, clases impartidas y última asistencia GPS.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex rounded-lg border border-[#E5E0D8] bg-[#FAF8F4] p-0.5">
+                        {(
+                          [
+                            { key: 'all', label: 'Todo' },
+                            { key: 'day', label: 'Día' },
+                            { key: 'week', label: 'Semana' },
+                            { key: 'month', label: 'Mes' },
+                            { key: 'year', label: 'Año' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setSummaryPeriodMode(opt.key)}
+                            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                              summaryPeriodMode === opt.key
+                                ? 'bg-[#9F1239] text-white'
+                                : 'text-[#5C564F] hover:text-[#1C1917]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {summaryPeriodMode === 'day' && (
+                        <input
+                          type="date"
+                          value={summaryDay}
+                          onChange={(e) => setSummaryDay(e.target.value)}
+                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        />
+                      )}
+                      {summaryPeriodMode === 'week' && (
+                        <input
+                          type="week"
+                          value={summaryWeek}
+                          onChange={(e) => setSummaryWeek(e.target.value)}
+                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        />
+                      )}
+                      {summaryPeriodMode === 'month' && (
+                        <input
+                          type="month"
+                          value={summaryMonth}
+                          onChange={(e) => setSummaryMonth(e.target.value)}
+                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        />
+                      )}
+                      {summaryPeriodMode === 'year' && (
+                        <input
+                          type="number"
+                          min={2020}
+                          max={2040}
+                          value={summaryYear}
+                          onChange={(e) => setSummaryYear(e.target.value)}
+                          className="w-24 px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('sucursales')}
+                        className="px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer whitespace-nowrap"
+                      >
+                        Administrar sucursales
+                      </button>
+                    </div>
+                  </div>
+
+                  {branches.length === 0 ? (
+                    <div className="p-6 text-sm text-[#5C564F]">
+                      Aún no hay sucursales creadas en la plataforma.
+                    </div>
+                  ) : (() => {
+                    const summaryFilterVals = {
+                      day: summaryDay,
+                      week: summaryWeek,
+                      month: summaryMonth,
+                      year: summaryYear,
+                    };
+                    let sumStudents = 0;
+                    let sumPendingPre = 0;
+                    let sumIncome = 0;
+                    let sumClasses = 0;
+
+                    return (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-[#E5E0D8] bg-[#FAF8F4] text-[#5C564F]">
+                              <th className="py-3 px-4 font-semibold">Sucursal</th>
+                              <th className="py-3 px-4 font-semibold">Administrador</th>
+                              <th className="py-3 px-4 font-semibold">Alumnos</th>
+                              <th className="py-3 px-4 font-semibold">Preinscripciones</th>
+                              <th className="py-3 px-4 font-semibold">Ingresos</th>
+                              <th className="py-3 px-4 font-semibold">Clases</th>
+                              <th className="py-3 px-4 font-semibold">Último GPS Admin</th>
+                              <th className="py-3 px-4 font-semibold text-right">Acciones</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#E5E0D8]">
+                            {branches.map((branch) => {
+                              const bStudents = usersList.filter(
+                                (u) => u.branchId === branch.id && u.role === 'student' && u.active
+                              ).length;
+                              const bAttInPeriod = studentAttendance.filter(
+                                (att) =>
+                                  att.branchId === branch.id &&
+                                  matchesPeriodFilter(att.date, summaryPeriodMode, summaryFilterVals)
+                              ).length;
+                              const bPendingPre = preEnrollments.filter(
+                                (p) =>
+                                  p.branchId === branch.id &&
+                                  p.status === 'pending' &&
+                                  (summaryPeriodMode === 'all' ||
+                                    matchesPeriodFilter(
+                                      timestampToDateStr(p.createdAt),
+                                      summaryPeriodMode,
+                                      summaryFilterVals
+                                    ))
+                              ).length;
+                              const bIncome = dailyIncome
+                                .filter(
+                                  (d) =>
+                                    d.branchId === branch.id &&
+                                    matchesPeriodFilter(d.date, summaryPeriodMode, summaryFilterVals)
+                                )
+                                .reduce((sum, d) => sum + Number(d.amount || 0), 0);
+                              const bClasses = classLogs.filter(
+                                (c) =>
+                                  c.branchId === branch.id &&
+                                  matchesPeriodFilter(c.date, summaryPeriodMode, summaryFilterVals)
+                              ).length;
+                              const bLastGps = branchAttendance.find(
+                                (a) =>
+                                  a.branchId === branch.id &&
+                                  matchesPeriodFilter(a.date, summaryPeriodMode, summaryFilterVals)
+                              );
+                              const bPendingAgendas = agendas.filter(
+                                (a) =>
+                                  a.branchId === branch.id &&
+                                  a.status !== 'completed' &&
+                                  matchesPeriodFilter(a.targetDate, summaryPeriodMode, summaryFilterVals)
+                              ).length;
+
+                              sumStudents += bStudents;
+                              sumPendingPre += bPendingPre;
+                              sumIncome += bIncome;
+                              sumClasses += bClasses;
+
+                              return (
+                                <tr key={branch.id} className="hover:bg-[#FAF8F4]/70">
+                                  <td className="py-3.5 px-4">
+                                    <p className="font-semibold text-[#1C1917]">{branch.name}</p>
+                                    <p className="font-mono text-[11px] text-[#5C564F]">
+                                      EPM-{branch.codePrefix} · {bPendingAgendas} agendas abiertas
+                                    </p>
+                                  </td>
+                                  <td className="py-3.5 px-4 text-[#1C1917]">
+                                    {branch.adminName || 'Por asignar'}
+                                  </td>
+                                  <td className="py-3.5 px-4 font-mono tabular-nums">
+                                    <span>{bStudents}</span>
+                                    {summaryPeriodMode !== 'all' && (
+                                      <p className="text-[10px] text-[#5C564F]">
+                                        {bAttInPeriod} asist. período
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="py-3.5 px-4 font-mono tabular-nums">{bPendingPre}</td>
+                                  <td className="py-3.5 px-4 font-mono tabular-nums font-semibold">
+                                    {formatCurrencyUSD(bIncome)}
+                                  </td>
+                                  <td className="py-3.5 px-4 font-mono tabular-nums">{bClasses}</td>
+                                  <td className="py-3.5 px-4 font-mono tabular-nums text-[#5C564F]">
+                                    {bLastGps ? `${bLastGps.date} · ${bLastGps.checkInTime}` : 'Sin registro'}
+                                  </td>
+                                  <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedBranchId(branch.id);
+                                        setSelectedDate('');
+                                        setActiveTab('observacion');
+                                      }}
+                                      className="text-[#9F1239] font-medium hover:underline cursor-pointer"
+                                    >
+                                      Observación
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setScheduleBranchId(branch.id);
+                                        setActiveTab('horarios');
+                                      }}
+                                      className="text-[#1C1917] font-medium hover:underline cursor-pointer"
+                                    >
+                                      Horario
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                          <tfoot>
+                            <tr className="bg-[#FAF8F4] border-t border-[#E5E0D8] font-semibold text-[#1C1917]">
+                              <td className="py-3 px-4" colSpan={2}>
+                                Total consolidado ({summaryPeriodMode === 'all' ? 'Histórico completo' : 'Período filtrado'})
+                              </td>
+                              <td className="py-3 px-4 font-mono tabular-nums">{sumStudents}</td>
+                              <td className="py-3 px-4 font-mono tabular-nums">{sumPendingPre}</td>
+                              <td className="py-3 px-4 font-mono tabular-nums text-[#9F1239]">
+                                {formatCurrencyUSD(sumIncome)}
+                              </td>
+                              <td className="py-3 px-4 font-mono tabular-nums">{sumClasses}</td>
+                              <td className="py-3 px-4" colSpan={2} />
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* TAB 1: Observación por Sucursal */}
+          {activeTab === 'observacion' && (
+            <div className="space-y-6">
+              {branches.length === 0 && (
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-semibold">Inicializa tu red de sucursales</h2>
+                    <p className="text-xs text-[#5C564F] mt-1">
+                      Puedes cargar las sucursales y planes de estudio base con un clic o crear tus propias sedes.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSeedInitialData()}
+                    className="px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Cargar datos iniciales
+                  </button>
+                </div>
+              )}
+
+              {/* Filters */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div>
+                    <label className="block text-[11px] text-[#5C564F] mb-1">Sucursal</label>
+                    <select
+                      value={selectedBranchId}
+                      onChange={(e) => setSelectedBranchId(e.target.value)}
+                      className="px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    >
+                      <option value="all">Todas las sucursales</option>
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.codePrefix})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[#5C564F] mb-1">Fecha de corte</label>
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="px-3 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  {selectedDate && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate('')}
+                      className="mt-4 text-xs text-[#9F1239] hover:underline cursor-pointer"
+                    >
+                      Ver todas las fechas
+                    </button>
+                  )}
+                </div>
+
+                <div className="text-right">
+                  <p className="text-xs text-[#5C564F]">Ingresos del filtro</p>
+                  <p className="text-xl font-serif font-semibold tabular-nums text-[#1C1917]">
+                    {formatCurrencyUSD(totalFilteredIncome)}
+                  </p>
+                </div>
+              </div>
+
+              {/* KPI Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Ingresos registrados</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                    {formatCurrencyUSD(totalFilteredIncome)}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Chequeos GPS Admin</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                    {filteredBranchAttendance.length}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Asistencias de alumnos</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                    {filteredStudentAttendance.length}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
+                  <p className="text-xs text-[#5C564F]">Total de alumnos activos</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                    {filteredBranchStudents.filter((u) => u.active).length}
+                  </p>
+                </div>
+              </div>
+
+              {/* Admin GPS + Selfie Attendance Verification */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                  <h2 className="text-base font-semibold">
+                    Asistencia verificada de Administradores de Sucursal (GPS + Selfie)
+                  </h2>
+                </div>
+                {filteredBranchAttendance.length === 0 ? (
+                  <div className="p-6 text-sm text-[#5C564F]">
+                    Sin registros de entrada con GPS y selfie para el filtro seleccionado.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-5">
+                    {filteredBranchAttendance.map((att) => (
+                      <div
+                        key={att.id}
+                        className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-4 flex gap-4 items-start"
+                      >
+                        <img
+                          src={att.selfieDataUrl}
+                          alt={`Selfie de ${att.adminName}`}
+                          className="w-20 h-20 rounded-lg object-cover border border-[#E5E0D8] shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                        <div className="min-w-0 text-xs space-y-1">
+                          <p className="font-semibold text-[#1C1917] truncate">{att.adminName}</p>
+                          <p className="text-[#5C564F]">{att.branchName}</p>
+                          <p className="font-mono tabular-nums text-[#1C1917]">
+                            {att.date} · {att.checkInTime}
+                          </p>
+                          <p className="font-mono tabular-nums text-[11px] text-[#5C564F]">
+                            {att.latitude.toFixed(5)}, {att.longitude.toFixed(5)} (±
+                            {Math.round(att.accuracyMeters)}m)
+                          </p>
+                          <a
+                            href={`https://maps.google.com/?q=${att.latitude},${att.longitude}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#9F1239] font-medium hover:underline"
+                          >
+                            <MapPin className="w-3 h-3" />
+                            Verificar ubicación GPS
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Daily Income + Classes Taught */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                  <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                    <h2 className="text-base font-semibold">Ingresos diarios por sucursal</h2>
+                  </div>
+                  {filteredIncome.length === 0 ? (
+                    <div className="p-6 text-sm text-[#5C564F]">Sin ingresos registrados en este filtro.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                            <th className="py-2.5 px-4">Fecha</th>
+                            <th className="py-2.5 px-4">Sucursal</th>
+                            <th className="py-2.5 px-4">Concepto</th>
+                            <th className="py-2.5 px-4 text-right">Monto</th>
+                            <th className="py-2.5 px-4 text-right">Acción</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E5E0D8]">
+                          {filteredIncome.map((inc) => (
+                            <tr key={inc.id}>
+                              <td className="py-2.5 px-4 font-mono tabular-nums">{inc.date}</td>
+                              <td className="py-2.5 px-4">{inc.branchName}</td>
+                              <td className="py-2.5 px-4">{inc.concept}</td>
+                              <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">
+                                {formatCurrencyUSD(inc.amount)}
+                              </td>
+                              <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                {confirmDeleteIncomeId === inc.id ? (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleDeleteIncome(inc)}
+                                      className="px-2 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                    >
+                                      Confirmar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => setConfirmDeleteIncomeId(null)}
+                                      className="px-2 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setConfirmDeleteIncomeId(inc.id)}
+                                    className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                    title="Eliminar ingreso de prueba"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Eliminar
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                  <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                    <h2 className="text-base font-semibold">Clases impartidas por día y contenido</h2>
+                  </div>
+                  {filteredClassLogs.length === 0 ? (
+                    <div className="p-6 text-sm text-[#5C564F]">Sin bitácoras de clase en este filtro.</div>
+                  ) : (
+                    <div className="divide-y divide-[#E5E0D8]">
+                      {filteredClassLogs.map((log) => (
+                        <div key={log.id} className="p-4 text-xs space-y-1">
+                          <div className="flex items-center justify-between text-[#5C564F]">
+                            <span>
+                              {log.branchName} · {log.instrument} · {log.teacherName}
+                            </span>
+                            <span className="font-mono tabular-nums">
+                              {log.date} {log.hourSlot}
+                            </span>
+                          </div>
+                          <p className="text-sm font-semibold text-[#1C1917]">{log.topicCovered}</p>
+                          <p className="text-[#5C564F]">Alumnos: {log.studentsSummary}</p>
+                          {log.contentNotes && (
+                            <p className="text-[#5C564F] leading-relaxed">{log.contentNotes}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Students Management (Delete test / fictitious student records) */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold">Alumnos de la sucursal</h2>
+                    <p className="text-xs text-[#5C564F] mt-0.5">
+                      Depura alumnos ficticios o de prueba de la sucursal seleccionada.
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono tabular-nums text-[#5C564F]">
+                    {filteredBranchStudents.length} alumnos
+                  </span>
+                </div>
+                {filteredBranchStudents.length === 0 ? (
+                  <div className="p-6 text-sm text-[#5C564F]">
+                    Sin alumnos registrados en el filtro de sucursal seleccionado.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                          <th className="py-2.5 px-4">Alumno</th>
+                          <th className="py-2.5 px-4">Sucursal</th>
+                          <th className="py-2.5 px-4">Instrumento</th>
+                          <th className="py-2.5 px-4">Vinculación</th>
+                          <th className="py-2.5 px-4">Estado</th>
+                          <th className="py-2.5 px-4 text-right">Acción</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E0D8]">
+                        {filteredBranchStudents.map((st) => (
+                          <tr key={st.uid}>
+                            <td className="py-2.5 px-4 font-semibold text-[#1C1917]">
+                              {st.displayName}
+                            </td>
+                            <td className="py-2.5 px-4">{st.branchName}</td>
+                            <td className="py-2.5 px-4">{st.instrument || 'Sin instrumento'}</td>
+                            <td className="py-2.5 px-4 font-mono text-[11px] text-[#5C564F]">
+                              {st.invitationCode || 'Registro directo'}
+                            </td>
+                            <td className="py-2.5 px-4">
+                              {st.active ? 'Activo' : 'Inactivo'}
+                            </td>
+                            <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                              {confirmDeleteStudentUid === st.uid ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleDeleteStudent(st)}
+                                    className="px-2 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                  >
+                                    Confirmar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setConfirmDeleteStudentUid(null)}
+                                    className="px-2 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setConfirmDeleteStudentUid(st.uid)}
+                                  className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                  title="Eliminar alumno de prueba"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Eliminar
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Student Attendance Observation */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                  <h2 className="text-base font-semibold">Asistencia de alumnos</h2>
+                </div>
+                {filteredStudentAttendance.length === 0 ? (
+                  <div className="p-6 text-sm text-[#5C564F]">
+                    Sin registros de asistencia de alumnos para este filtro.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                          <th className="py-2.5 px-4">Fecha</th>
+                          <th className="py-2.5 px-4">Horario</th>
+                          <th className="py-2.5 px-4">Alumno</th>
+                          <th className="py-2.5 px-4">Estado</th>
+                          <th className="py-2.5 px-4">Observaciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E0D8]">
+                        {filteredStudentAttendance.map((st) => (
+                          <tr key={st.id}>
+                            <td className="py-2.5 px-4 font-mono tabular-nums">{st.date}</td>
+                            <td className="py-2.5 px-4 font-mono tabular-nums">{st.hourSlot}</td>
+                            <td className="py-2.5 px-4 font-medium">{st.studentName}</td>
+                            <td className="py-2.5 px-4 font-semibold">{st.status}</td>
+                            <td className="py-2.5 px-4 text-[#5C564F]">{st.notes || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: Sucursales y Códigos de Invitación */}
+          {activeTab === 'sucursales' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Create Branch */}
+                <form
+                  onSubmit={handleCreateBranch}
+                  className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4"
+                >
+                  <h2 className="text-lg font-serif font-semibold">Agregar nueva sucursal</h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium mb-1">Nombre de la sucursal</label>
+                      <input
+                        type="text"
+                        required
+                        value={branchName}
+                        onChange={(e) => setBranchName(e.target.value)}
+                        placeholder="Ej. Sede Polanco"
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Prefijo único (auto)</label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={autoBranchPrefix ? `EPM-${autoBranchPrefix}` : 'EPM-...'}
+                        className="w-full px-3 py-2 text-sm font-mono uppercase bg-[#EBE6DF]/60 border border-[#E5E0D8] rounded-lg text-[#9F1239] font-semibold cursor-default"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      Dirección completa (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={branchAddress}
+                      onChange={(e) => setBranchAddress(e.target.value)}
+                      placeholder="Calle, número y colonia (opcional)"
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Teléfono (opcional)</label>
+                      <input
+                        type="tel"
+                        value={branchPhone}
+                        onChange={(e) => setBranchPhone(e.target.value)}
+                        placeholder="Ej. 55 0000 0000 (opcional)"
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        Nombre del administrador (opcional)
+                      </label>
+                      <input
+                        type="text"
+                        value={branchAdminName}
+                        onChange={(e) => setBranchAdminName(e.target.value)}
+                        placeholder="Se completará al activar"
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-5 py-2.5 text-sm font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer"
+                  >
+                    Registrar sucursal
+                  </button>
+                </form>
+
+                {/* Generate Invitation Code */}
+                <form
+                  onSubmit={handleGenerateInvite}
+                  className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4"
+                >
+                  <h2 className="text-lg font-serif font-semibold">
+                    Emitir código de invitación por sucursal
+                  </h2>
+                  <p className="text-xs text-[#5C564F]">
+                    Cada sucursal genera códigos con su propio prefijo institucional para habilitar a su Administrador de Sucursal.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Sucursal</label>
+                      <select
+                        required
+                        value={invBranchId}
+                        onChange={(e) => setInvBranchId(e.target.value)}
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      >
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name} (EPM-{b.codePrefix})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Rol asignado</label>
+                      <select
+                        value="branch_admin"
+                        disabled
+                        className="w-full px-3 py-2 text-sm bg-[#EBE6DF]/60 border border-[#E5E0D8] rounded-lg text-[#1C1917] font-medium"
+                      >
+                        <option value="branch_admin">Administrador de Sucursal</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      Nombre de referencia del administrador
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={invTargetName}
+                      onChange={(e) => setInvTargetName(e.target.value)}
+                      placeholder="Nombre del administrador de sucursal"
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={busy || branches.length === 0}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    Generar código de invitación
+                  </button>
+                </form>
+              </div>
+
+              {/* Branches Table */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold">Sucursales registradas</h2>
+                    <p className="text-xs text-[#5C564F] mt-0.5">
+                      Al eliminar una sucursal se borran también todos sus registros (alumnos, ingresos, asistencias, clases, agendas, horarios, códigos y preinscripciones).
+                    </p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                        <th className="py-3 px-4">Sucursal</th>
+                        <th className="py-3 px-4">Codificación</th>
+                        <th className="py-3 px-4">Administrador</th>
+                        <th className="py-3 px-4">Dirección</th>
+                        <th className="py-3 px-4">Teléfono</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E0D8]">
+                      {branches.map((b) => (
+                        <tr key={b.id}>
+                          <td className="py-3 px-4 font-semibold">{b.name}</td>
+                          <td className="py-3 px-4 font-mono text-[#9F1239]">
+                            EPM-{b.codePrefix}-*
+                          </td>
+                          <td className="py-3 px-4">{b.adminName || 'Por asignar'}</td>
+                          <td className="py-3 px-4 text-[#5C564F]">{b.address || '—'}</td>
+                          <td className="py-3 px-4 font-mono tabular-nums">{b.phone || '—'}</td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            {confirmDeleteBranchId === b.id ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleDeleteBranch(b)}
+                                  className="px-2.5 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                >
+                                  Confirmar borrado total
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setConfirmDeleteBranchId(null)}
+                                  className="px-2.5 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setConfirmDeleteBranchId(b.id)}
+                                className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                title="Eliminar sucursal y todos sus registros"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Eliminar
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Invitation Codes Table */}
+              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                  <h2 className="text-base font-semibold">Historial de códigos de invitación</h2>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                        <th className="py-3 px-4">Código</th>
+                        <th className="py-3 px-4">Sucursal</th>
+                        <th className="py-3 px-4">Rol</th>
+                        <th className="py-3 px-4">Invitado</th>
+                        <th className="py-3 px-4">Estado</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E0D8]">
+                      {invites.map((inv) => (
+                        <tr key={inv.code}>
+                          <td className="py-3 px-4 font-mono font-semibold">{inv.code}</td>
+                          <td className="py-3 px-4">{inv.branchName}</td>
+                          <td className="py-3 px-4">
+                            {inv.role === 'branch_admin' ? 'Admin Sucursal' : 'Alumno'}
+                          </td>
+                          <td className="py-3 px-4">{inv.targetName}</td>
+                          <td className="py-3 px-4 font-semibold">
+                            {inv.status === 'active'
+                              ? 'Disponible'
+                              : inv.status === 'used'
+                              ? 'Canjeado'
+                              : 'Revocado'}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap space-x-3">
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyCode(inv.code)}
+                              className="inline-flex items-center gap-1 text-[#1C1917] hover:text-[#9F1239] cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                              Copiar
+                            </button>
+                            {inv.status === 'active' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRevokeInvite(inv.code)}
+                                className="text-amber-800 hover:underline cursor-pointer"
+                              >
+                                Revocar
+                              </button>
+                            )}
+                            {confirmDeleteInviteCode === inv.code ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleDeleteInvite(inv.code)}
+                                  className="px-2 py-0.5 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                >
+                                  Confirmar
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setConfirmDeleteInviteCode(null)}
+                                  className="px-2 py-0.5 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setConfirmDeleteInviteCode(inv.code)}
+                                className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                title="Eliminar código del historial"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Eliminar
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: Agendas Diarias de Administradores */}
+          {activeTab === 'agendas' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleAssignAgenda}
+                className="lg:col-span-5 bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4 h-fit"
+              >
+                <h2 className="text-lg font-serif font-semibold">
+                  Asignar agenda diaria a sucursal
+                </h2>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Sucursal destino</label>
+                  <select
+                    required
+                    value={agendaBranchId}
+                    onChange={(e) => setAgendaBranchId(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.adminName || 'Sin admin'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Fecha objetivo</label>
+                    <input
+                      type="date"
+                      required
+                      value={agendaDate}
+                      onChange={(e) => setAgendaDate(e.target.value)}
+                      className="w-full px-3 py-2 text-sm font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Prioridad</label>
+                    <select
+                      value={agendaPriority}
+                      onChange={(e) => setAgendaPriority(e.target.value as 'normal' | 'high')}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    >
+                      <option value="normal">Normal</option>
+                      <option value="high">Alta</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Actividad o instrucción</label>
+                  <input
+                    type="text"
+                    required
+                    value={agendaTitle}
+                    onChange={(e) => setAgendaTitle(e.target.value)}
+                    placeholder="Ej. Inventario de pianos y reporte de inscripciones"
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Detalle operativo</label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={agendaDesc}
+                    onChange={(e) => setAgendaDesc(e.target.value)}
+                    placeholder="Indicaciones específicas para el administrador de sucursal."
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || branches.length === 0}
+                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] cursor-pointer"
+                >
+                  Asignar a agenda diaria
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                  <h2 className="text-base font-semibold">Agendas asignadas y seguimiento</h2>
+                </div>
+                {agendas.length === 0 ? (
+                  <div className="p-6 text-sm text-[#5C564F]">
+                    Aún no hay actividades asignadas en agenda.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E5E0D8]">
+                    {agendas.map((ag) => (
+                      <div key={ag.id} className="p-5 space-y-2">
+                        <div className="flex items-center justify-between text-xs text-[#5C564F]">
+                          <span>
+                            {ag.branchName} · Prioridad {ag.priority === 'high' ? 'Alta' : 'Normal'}
+                          </span>
+                          <span className="font-mono tabular-nums">{ag.targetDate}</span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-4">
+                          <h3 className="text-sm font-semibold text-[#1C1917]">{ag.title}</h3>
+                          <span className="text-xs font-semibold text-[#9F1239] shrink-0">
+                            {ag.status === 'completed'
+                              ? 'Completada'
+                              : ag.status === 'in_progress'
+                              ? 'En proceso'
+                              : 'Pendiente'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#5C564F]">{ag.description}</p>
+                        {ag.adminReport && (
+                          <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3 text-xs">
+                            <strong>Reporte de sucursal:</strong> {ag.adminReport}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: Horarios Generales de cada Sucursal */}
+          {activeTab === 'horarios' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 flex items-center gap-4">
+                <label className="text-xs font-medium text-[#1C1917]">Sucursal:</label>
+                <select
+                  value={scheduleBranchId}
+                  onChange={(e) => setScheduleBranchId(e.target.value)}
+                  className="px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.codePrefix})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {scheduleBranchId ? (
+                <ScheduleGrid
+                  mode="general_admin"
+                  weekKey={weekKey}
+                  onWeekChange={setWeekKey}
+                  slotConfig={slotConfig}
+                  weekSchedule={weekSchedule}
+                />
+              ) : (
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 text-sm text-[#5C564F]">
+                  Crea o carga una sucursal para inspeccionar su horario general.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: Planes de Estudio */}
+          {activeTab === 'planes' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleCreateStudyPlan}
+                className="lg:col-span-6 bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4"
+              >
+                <h2 className="text-lg font-serif font-semibold">Crear plan de estudio</h2>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Título del plan</label>
+                  <input
+                    type="text"
+                    required
+                    value={planTitle}
+                    onChange={(e) => setPlanTitle(e.target.value)}
+                    placeholder="Ej. Piano Infantil Nivel I"
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Instrumento</label>
+                    <select
+                      value={planInstrument}
+                      onChange={(e) => setPlanInstrument(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    >
+                      {INSTRUMENTS_LIST.map((inst) => (
+                        <option key={inst} value={inst}>
+                          {inst}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Nivel</label>
+                    <select
+                      value={planLevel}
+                      onChange={(e) =>
+                        setPlanLevel(
+                          e.target.value as 'Iniciación' | 'Básico' | 'Intermedio' | 'Avanzado'
+                        )
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    >
+                      <option value="Iniciación">Iniciación</option>
+                      <option value="Básico">Básico</option>
+                      <option value="Intermedio">Intermedio</option>
+                      <option value="Avanzado">Avanzado</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Edades</label>
+                    <input
+                      type="text"
+                      value={planAgeRange}
+                      onChange={(e) => setPlanAgeRange(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Descripción general</label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={planDesc}
+                    onChange={(e) => setPlanDesc(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  />
+                </div>
+
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold">Módulos / Unidades</span>
+                    {planModules.length < 20 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPlanModules((prev) => [
+                            ...prev,
+                            { title: '', objective: '', repertoire: '' },
+                          ])
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Agregar módulo
+                      </button>
+                    )}
+                  </div>
+                  {planModules.map((mod, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono">Módulo {idx + 1}</span>
+                        {planModules.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPlanModules((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-red-700 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Título del módulo"
+                        value={mod.title}
+                        onChange={(e) =>
+                          setPlanModules((prev) =>
+                            prev.map((m, i) => (i === idx ? { ...m, title: e.target.value } : m))
+                          )
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Objetivo pedagógico"
+                        value={mod.objective}
+                        onChange={(e) =>
+                          setPlanModules((prev) =>
+                            prev.map((m, i) =>
+                              i === idx ? { ...m, objective: e.target.value } : m
+                            )
+                          )
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Repertorio o ejercicios"
+                        value={mod.repertoire}
+                        onChange={(e) =>
+                          setPlanModules((prev) =>
+                            prev.map((m, i) =>
+                              i === idx ? { ...m, repertoire: e.target.value } : m
+                            )
+                          )
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] cursor-pointer"
+                >
+                  Guardar plan de estudio
+                </button>
+              </form>
+
+              <div className="lg:col-span-6 space-y-4">
+                {studyPlans.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className="bg-white border border-[#E5E0D8] rounded-xl p-5 space-y-2"
+                  >
+                    <p className="text-xs text-[#5C564F]">
+                      {plan.instrument} · Nivel {plan.level} · {plan.ageRange}
+                    </p>
+                    <h3 className="text-base font-serif font-semibold">{plan.title}</h3>
+                    <p className="text-xs text-[#5C564F]">{plan.description}</p>
+                    <div className="pt-2 border-t border-[#E5E0D8] space-y-1">
+                      {plan.modules.map((m, idx) => (
+                        <p key={idx} className="text-xs">
+                          <span className="font-semibold">{idx + 1}. {m.title}</span> — {m.objective}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: Avisos y Preinscripciones */}
+          {activeTab === 'avisos' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handlePublishNotice}
+                className="lg:col-span-5 bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-4 h-fit"
+              >
+                <h2 className="text-lg font-serif font-semibold">Publicar aviso institucional</h2>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Alcance por sede</label>
+                    <select
+                      value={noticeBranchId}
+                      onChange={(e) => setNoticeBranchId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    >
+                      <option value="all">Todas las sucursales</option>
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Destinatarios</label>
+                    <select
+                      value={noticeTargetRole}
+                      onChange={(e) =>
+                        setNoticeTargetRole(e.target.value as 'all' | 'branch_admin' | 'student')
+                      }
+                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    >
+                      <option value="all">Todos</option>
+                      <option value="branch_admin">Solo Administradores</option>
+                      <option value="student">Solo Alumnos</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Prioridad</label>
+                  <select
+                    value={noticePriority}
+                    onChange={(e) => setNoticePriority(e.target.value as 'normal' | 'important')}
+                    className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  >
+                    <option value="normal">Normal</option>
+                    <option value="important">Importante</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Título del aviso</label>
+                  <input
+                    type="text"
+                    required
+                    value={noticeTitle}
+                    onChange={(e) => setNoticeTitle(e.target.value)}
+                    placeholder="Ej. Recital de cierre mensual"
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Mensaje</label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={noticeMessage}
+                    onChange={(e) => setNoticeMessage(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] cursor-pointer"
+                >
+                  Enviar a campana de avisos
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                  <h2 className="text-base font-semibold">
+                    Preinscripciones de visitantes ({preEnrollments.length})
+                  </h2>
+                </div>
+                {preEnrollments.length === 0 ? (
+                  <div className="p-6 text-sm text-[#5C564F]">
+                    Aún no hay solicitudes de preinscripción registradas.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E5E0D8]">
+                    {preEnrollments.map((pe) => (
+                      <div key={pe.id} className="p-4 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-sm text-[#1C1917]">
+                            {pe.studentName} ({pe.studentAge} años)
+                          </span>
+                          <span className="font-mono text-[#5C564F]">{pe.id}</span>
+                        </div>
+                        <p className="text-[#5C564F]">
+                          Tutor: {pe.guardianName} · Tel: {pe.phone} · {pe.email}
+                        </p>
+                        <p className="text-[#1C1917]">
+                          {pe.branchName} · {pe.instrument} · Turno{' '}
+                          {pe.preferredShift === 'morning' ? 'Matutino' : 'Vespertino'}
+                        </p>
+                        <div className="flex items-center justify-between pt-2">
+                          <select
+                            value={pe.status}
+                            onChange={async (e) => {
+                              const nextStatus = e.target.value as PreEnrollment['status'];
+                              try {
+                                if (nextStatus === 'enrolled') {
+                                  const studentDocId = sanitizeId(`STU_${pe.id}`);
+                                  const alreadyExists = usersList.some(
+                                    (u) => u.uid === studentDocId
+                                  );
+                                  if (!alreadyExists) {
+                                    const branchAdminUid =
+                                      branches.find((b) => b.id === pe.branchId)?.adminUid ||
+                                      pe.branchAdminUid ||
+                                      '';
+                                    const batch = writeBatch(db);
+                                    batch.update(doc(db, 'pre_enrollments', pe.id), {
+                                      status: 'enrolled',
+                                      updatedAt: serverTimestamp(),
+                                    });
+                                    batch.set(doc(db, 'users', studentDocId), {
+                                      uid: studentDocId,
+                                      displayName: pe.studentName.trim().slice(0, 100),
+                                      role: 'student',
+                                      branchId: pe.branchId,
+                                      branchName: pe.branchName,
+                                      branchAdminUid,
+                                      instrument: pe.instrument || 'Piano',
+                                      studyPlanId: '',
+                                      active: true,
+                                      invitationCode: '',
+                                      paymentSchedule: 'biweekly_15_30',
+                                      createdAt: serverTimestamp(),
+                                      updatedAt: serverTimestamp(),
+                                    });
+                                    batch.set(doc(db, 'users', studentDocId, 'private', 'info'), {
+                                      uid: studentDocId,
+                                      email: (pe.email || '').slice(0, 160),
+                                      phone: (pe.phone || '').slice(0, 40),
+                                      guardianName: (pe.guardianName || '').slice(0, 120),
+                                      guardianPhone: (pe.phone || '').slice(0, 40),
+                                      birthDate: '',
+                                      academicNotes: `Preinscripción (${pe.studentAge} años · turno ${
+                                        pe.preferredShift === 'morning' ? 'matutino' : 'vespertino'
+                                      })${pe.notes ? ': ' + pe.notes : ''}`.slice(0, 1000),
+                                      updatedAt: serverTimestamp(),
+                                    });
+                                    await batch.commit();
+                                    setFeedback(
+                                      `${pe.studentName} fue inscrito y activado en ${pe.branchName}.`
+                                    );
+                                    return;
+                                  }
+                                }
+                                await updateDoc(doc(db, 'pre_enrollments', pe.id), {
+                                  status: nextStatus,
+                                  updatedAt: serverTimestamp(),
+                                });
+                              } catch (err) {
+                                handleFirestoreError(
+                                  err,
+                                  OperationType.UPDATE,
+                                  `pre_enrollments/${pe.id}`
+                                );
+                              }
+                            }}
+                            className="px-2.5 py-1 bg-[#FAF8F4] border border-[#E5E0D8] rounded text-xs"
+                          >
+                            <option value="pending">Pendiente</option>
+                            <option value="contacted">Contactado</option>
+                            <option value="enrolled">Inscrito</option>
+                            <option value="archived">Archivado</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedBranchId(pe.branchId);
+                              setActiveTab('observacion');
+                            }}
+                            className="text-[#9F1239] font-medium hover:underline cursor-pointer"
+                          >
+                            Ver en sucursal
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: Fondo General EPM */}
+          {activeTab === 'fondo' && (() => {
+            const filterVals = {
+              day: fundDay,
+              week: fundWeek,
+              month: fundMonth,
+              year: fundYear,
+            };
+
+            const branchFundRows = branches.map((branch) => {
+              const bIncomes = dailyIncome.filter(
+                (inc) =>
+                  inc.branchId === branch.id &&
+                  matchesPeriodFilter(inc.date, fundPeriodMode, filterVals)
+              );
+              const tuitionIncome = bIncomes
+                .filter((i) => i.category === 'tuition')
+                .reduce((sum, i) => sum + Number(i.amount || 0), 0);
+              const enrollmentIncome = bIncomes
+                .filter((i) => i.category === 'enrollment')
+                .reduce((sum, i) => sum + Number(i.amount || 0), 0);
+              const otherIncome = bIncomes
+                .filter((i) => i.category !== 'tuition' && i.category !== 'enrollment')
+                .reduce((sum, i) => sum + Number(i.amount || 0), 0);
+              const grossIncome = tuitionIncome + enrollmentIncome + otherIncome;
+              const operatingCostsApplied = Boolean(branch.deductOperatingCosts);
+              const operatingCostsAmount = operatingCostsApplied ? 800 : 0;
+              const partnerName = (branch.partnerName || '').trim();
+              const hasPartner = partnerName.length > 0;
+              const partnerTuitionShare = hasPartner ? tuitionIncome * 0.35 : 0;
+              const partnerEnrollmentShare = hasPartner ? enrollmentIncome * 0.5 : 0;
+              const partnerAmount = partnerTuitionShare + partnerEnrollmentShare;
+              const generalAdminNet = grossIncome - operatingCostsAmount - partnerAmount;
+
+              return {
+                branch,
+                tuitionIncome,
+                enrollmentIncome,
+                otherIncome,
+                grossIncome,
+                operatingCostsApplied,
+                operatingCostsAmount,
+                partnerName,
+                hasPartner,
+                partnerTuitionShare,
+                partnerEnrollmentShare,
+                partnerAmount,
+                generalAdminNet,
+              };
+            });
+
+            const totals = branchFundRows.reduce(
+              (acc, row) => ({
+                grossIncome: acc.grossIncome + row.grossIncome,
+                tuitionIncome: acc.tuitionIncome + row.tuitionIncome,
+                enrollmentIncome: acc.enrollmentIncome + row.enrollmentIncome,
+                otherIncome: acc.otherIncome + row.otherIncome,
+                operatingCostsAmount: acc.operatingCostsAmount + row.operatingCostsAmount,
+                partnerAmount: acc.partnerAmount + row.partnerAmount,
+                generalAdminNet: acc.generalAdminNet + row.generalAdminNet,
+              }),
+              {
+                grossIncome: 0,
+                tuitionIncome: 0,
+                enrollmentIncome: 0,
+                otherIncome: 0,
+                operatingCostsAmount: 0,
+                partnerAmount: 0,
+                generalAdminNet: 0,
+              }
+            );
+
+            const selectedRow =
+              fundChartBranchId === 'all'
+                ? null
+                : branchFundRows.find((r) => r.branch.id === fundChartBranchId) || null;
+
+            const chartGross = selectedRow ? selectedRow.grossIncome : totals.grossIncome;
+            const chartOp = selectedRow
+              ? selectedRow.operatingCostsAmount
+              : totals.operatingCostsAmount;
+            const chartPartner = selectedRow ? selectedRow.partnerAmount : totals.partnerAmount;
+            const chartAdminRaw = selectedRow
+              ? selectedRow.generalAdminNet
+              : totals.generalAdminNet;
+            const chartAdminPos = Math.max(0, chartAdminRaw);
+            const chartDenom =
+              chartGross > 0 && chartAdminRaw >= 0
+                ? chartGross
+                : chartOp + chartPartner + chartAdminPos;
+
+            const opPct = chartDenom > 0 ? (chartOp / chartDenom) * 100 : 0;
+            const partnerPct = chartDenom > 0 ? (chartPartner / chartDenom) * 100 : 0;
+            const adminPct = chartDenom > 0 ? (chartAdminPos / chartDenom) * 100 : 0;
+
+            const radius = 56;
+            const circumference = 2 * Math.PI * radius;
+            const opLen = (opPct / 100) * circumference;
+            const partnerLen = (partnerPct / 100) * circumference;
+            const adminLen = (adminPct / 100) * circumference;
+
+            return (
+              <div className="space-y-6">
+                {/* Period Filter Header */}
+                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-serif font-semibold">
+                      Fondo general EPM · Distribución y socios por sucursal
+                    </h2>
+                    <p className="text-xs text-[#5C564F] mt-0.5">
+                      Controla los costos operativos ($800.00 USD por sucursal), participación de socios (35% colegiaturas · 50% matrículas) y fondo neto del Administrador General.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-lg border border-[#E5E0D8] bg-[#FAF8F4] p-0.5">
+                      {(
+                        [
+                          { key: 'all', label: 'Todo' },
+                          { key: 'day', label: 'Día' },
+                          { key: 'week', label: 'Semana' },
+                          { key: 'month', label: 'Mes' },
+                          { key: 'year', label: 'Año' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setFundPeriodMode(opt.key)}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                            fundPeriodMode === opt.key
+                              ? 'bg-[#9F1239] text-white'
+                              : 'text-[#5C564F] hover:text-[#1C1917]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {fundPeriodMode === 'day' && (
+                      <input
+                        type="date"
+                        value={fundDay}
+                        onChange={(e) => setFundDay(e.target.value)}
+                        className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    )}
+                    {fundPeriodMode === 'week' && (
+                      <input
+                        type="week"
+                        value={fundWeek}
+                        onChange={(e) => setFundWeek(e.target.value)}
+                        className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    )}
+                    {fundPeriodMode === 'month' && (
+                      <input
+                        type="month"
+                        value={fundMonth}
+                        onChange={(e) => setFundMonth(e.target.value)}
+                        className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    )}
+                    {fundPeriodMode === 'year' && (
+                      <input
+                        type="number"
+                        min={2020}
+                        max={2040}
+                        value={fundYear}
+                        onChange={(e) => setFundYear(e.target.value)}
+                        className="w-24 px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Two Columns */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  {/* LEFT COLUMN: Distribution Percentage Chart + Branch Income & Controls */}
+                  <div className="lg:col-span-6 space-y-6">
+                    {/* Percentage Distribution Chart */}
+                    <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-base font-serif font-semibold">
+                            Distribución porcentual del fondo
+                          </h3>
+                          <p className="text-xs text-[#5C564F]">
+                            Costos operativos vs. Socio vs. Administrador General
+                          </p>
+                        </div>
+                        <select
+                          value={fundChartBranchId}
+                          onChange={(e) => setFundChartBranchId(e.target.value)}
+                          className="px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        >
+                          <option value="all">Consolidado todas las sucursales</option>
+                          {branches.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-center gap-6">
+                        {/* SVG Donut Chart */}
+                        <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
+                          <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+                            <circle
+                              cx="70"
+                              cy="70"
+                              r={radius}
+                              fill="transparent"
+                              stroke="#E5E0D8"
+                              strokeWidth="18"
+                            />
+                            {chartDenom > 0 && opLen > 0 && (
+                              <circle
+                                cx="70"
+                                cy="70"
+                                r={radius}
+                                fill="transparent"
+                                stroke="#334155"
+                                strokeWidth="18"
+                                strokeDasharray={`${opLen} ${circumference}`}
+                                strokeDashoffset={0}
+                              />
+                            )}
+                            {chartDenom > 0 && partnerLen > 0 && (
+                              <circle
+                                cx="70"
+                                cy="70"
+                                r={radius}
+                                fill="transparent"
+                                stroke="#B45309"
+                                strokeWidth="18"
+                                strokeDasharray={`${partnerLen} ${circumference}`}
+                                strokeDashoffset={-opLen}
+                              />
+                            )}
+                            {chartDenom > 0 && adminLen > 0 && (
+                              <circle
+                                cx="70"
+                                cy="70"
+                                r={radius}
+                                fill="transparent"
+                                stroke="#9F1239"
+                                strokeWidth="18"
+                                strokeDasharray={`${adminLen} ${circumference}`}
+                                strokeDashoffset={-(opLen + partnerLen)}
+                              />
+                            )}
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                            <span className="text-[10px] uppercase tracking-wider text-[#5C564F]">
+                              Ingreso bruto
+                            </span>
+                            <span className="text-sm font-serif font-semibold tabular-nums text-[#1C1917]">
+                              {formatCurrencyUSD(chartGross)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Legend & Exact Percentages */}
+                        <div className="flex-1 w-full space-y-3">
+                          <div className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg p-3">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="inline-flex items-center gap-2 font-medium text-[#1C1917]">
+                                <span className="w-2.5 h-2.5 rounded-sm bg-[#334155] shrink-0" />
+                                Costos operativos de la sucursal
+                              </span>
+                              <span className="font-mono font-semibold tabular-nums text-[#334155]">
+                                {opPct.toFixed(1)}%
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-mono tabular-nums text-[#5C564F] mt-1">
+                              {formatCurrencyUSD(chartOp)}
+                            </p>
+                          </div>
+
+                          <div className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg p-3">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="inline-flex items-center gap-2 font-medium text-[#1C1917]">
+                                <span className="w-2.5 h-2.5 rounded-sm bg-[#B45309] shrink-0" />
+                                Socio (35% coleg. · 50% mat.)
+                              </span>
+                              <span className="font-mono font-semibold tabular-nums text-[#B45309]">
+                                {partnerPct.toFixed(1)}%
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-mono tabular-nums text-[#5C564F] mt-1">
+                              {formatCurrencyUSD(chartPartner)}
+                            </p>
+                          </div>
+
+                          <div className="border border-[#9F1239]/30 bg-[#9F1239]/5 rounded-lg p-3">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="inline-flex items-center gap-2 font-semibold text-[#1C1917]">
+                                <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239] shrink-0" />
+                                Administrador General EPM
+                              </span>
+                              <span className="font-mono font-semibold tabular-nums text-[#9F1239]">
+                                {adminPct.toFixed(1)}%
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-mono tabular-nums font-semibold text-[#9F1239] mt-1">
+                              {formatCurrencyUSD(chartAdminRaw)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Stacked Proportional Bar */}
+                      <div className="space-y-1.5">
+                        <div className="h-3 w-full rounded-full overflow-hidden bg-[#EBE6DF] flex">
+                          {opPct > 0 && (
+                            <div
+                              style={{ width: `${opPct}%` }}
+                              className="bg-[#334155] h-full transition-all"
+                              title={`Costos operativos: ${opPct.toFixed(1)}%`}
+                            />
+                          )}
+                          {partnerPct > 0 && (
+                            <div
+                              style={{ width: `${partnerPct}%` }}
+                              className="bg-[#B45309] h-full transition-all"
+                              title={`Socio: ${partnerPct.toFixed(1)}%`}
+                            />
+                          )}
+                          {adminPct > 0 && (
+                            <div
+                              style={{ width: `${adminPct}%` }}
+                              className="bg-[#9F1239] h-full transition-all"
+                              title={`Administrador General: ${adminPct.toFixed(1)}%`}
+                            />
+                          )}
+                        </div>
+                        {chartAdminRaw < 0 && (
+                          <p className="text-[11px] text-[#9F1239]">
+                            Nota: Los costos operativos fijados en $800.00 USD superan el ingreso actual disponible en este período ({formatCurrencyUSD(chartAdminRaw)}).
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Branch Incomes + $800 Operating Cost Toggle + Partner Setup */}
+                    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                      <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                        <h3 className="text-base font-serif font-semibold">
+                          Ingresos por sucursal, costos operativos y socio
+                        </h3>
+                        <p className="text-xs text-[#5C564F] mt-0.5">
+                          Activa la deducción de $800.00 USD de costos operativos y asigna el socio de cada sede.
+                        </p>
+                      </div>
+
+                      {branchFundRows.length === 0 ? (
+                        <div className="p-6 text-sm text-[#5C564F]">
+                          No hay sucursales registradas todavía.
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[#E5E0D8]">
+                          {branchFundRows.map((row) => {
+                            const draftVal =
+                              partnerDrafts[row.branch.id] !== undefined
+                                ? partnerDrafts[row.branch.id]
+                                : row.branch.partnerName || '';
+
+                            return (
+                              <div key={row.branch.id} className="p-5 space-y-4">
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                  <div>
+                                    <p className="text-sm font-semibold text-[#1C1917]">
+                                      {row.branch.name}
+                                    </p>
+                                    <p className="text-[11px] font-mono text-[#5C564F]">
+                                      EPM-{row.branch.codePrefix}
+                                    </p>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-[11px] text-[#5C564F]">Ingresos brutos</p>
+                                    <p className="text-base font-serif font-semibold tabular-nums">
+                                      {formatCurrencyUSD(row.grossIncome)}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 text-xs">
+                                  <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-2.5">
+                                    <p className="text-[10px] text-[#5C564F]">Colegiaturas</p>
+                                    <p className="font-mono font-semibold tabular-nums mt-0.5">
+                                      {formatCurrencyUSD(row.tuitionIncome)}
+                                    </p>
+                                  </div>
+                                  <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-2.5">
+                                    <p className="text-[10px] text-[#5C564F]">Matrículas</p>
+                                    <p className="font-mono font-semibold tabular-nums mt-0.5">
+                                      {formatCurrencyUSD(row.enrollmentIncome)}
+                                    </p>
+                                  </div>
+                                  <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-2.5">
+                                    <p className="text-[10px] text-[#5C564F]">Materiales / Otros</p>
+                                    <p className="font-mono font-semibold tabular-nums mt-0.5">
+                                      {formatCurrencyUSD(row.otherIncome)}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {/* Operating Cost Toggle ($800) */}
+                                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg px-3.5 py-2.5">
+                                  <label className="inline-flex items-center gap-2.5 text-xs font-medium text-[#1C1917] cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      disabled={busy}
+                                      checked={row.operatingCostsApplied}
+                                      onChange={() => void handleToggleOperatingCosts(row.branch)}
+                                      className="w-4 h-4 accent-[#9F1239] rounded cursor-pointer"
+                                    />
+                                    <span>Restar costos operativos ($800.00 USD)</span>
+                                  </label>
+                                  <span className="text-xs font-mono tabular-nums font-semibold text-[#334155]">
+                                    {row.operatingCostsApplied ? '-$800.00 USD' : '$0.00 USD'}
+                                  </span>
+                                </div>
+
+                                {/* Partner Input per Branch */}
+                                <div className="space-y-2">
+                                  <label className="block text-xs font-medium text-[#1C1917]">
+                                    Socio de la sucursal (35% colegiaturas · 50% matrículas)
+                                  </label>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                      type="text"
+                                      value={draftVal}
+                                      onChange={(e) =>
+                                        setPartnerDrafts((prev) => ({
+                                          ...prev,
+                                          [row.branch.id]: e.target.value,
+                                        }))
+                                      }
+                                      placeholder="Nombre del socio de esta sucursal"
+                                      className="flex-1 min-w-[180px] px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleSaveBranchPartner(row.branch, draftVal)}
+                                      className="px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                                    >
+                                      Guardar socio
+                                    </button>
+                                    {row.hasPartner && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void handleSaveBranchPartner(row.branch, '')}
+                                        className="px-2.5 py-1.5 text-xs text-[#9F1239] border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                                      >
+                                        Quitar
+                                      </button>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C564F]">
+                                    <span>
+                                      {row.hasPartner
+                                        ? `Socio: ${row.partnerName} · 35% col (${formatCurrencyUSD(
+                                            row.partnerTuitionShare
+                                          )}) + 50% mat (${formatCurrencyUSD(
+                                            row.partnerEnrollmentShare
+                                          )})`
+                                        : 'Sin socio asignado (agrega un nombre para calcular 35% colegiaturas y 50% matrículas)'}
+                                    </span>
+                                    <span className="font-mono font-semibold text-[#B45309] tabular-nums">
+                                      Socio: {formatCurrencyUSD(row.partnerAmount)}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="pt-2 border-t border-[#E5E0D8] flex items-center justify-between text-xs">
+                                  <span className="font-medium text-[#5C564F]">
+                                    Neto Administrador General (esta sede):
+                                  </span>
+                                  <span
+                                    className={`font-mono font-semibold tabular-nums ${
+                                      row.generalAdminNet < 0 ? 'text-red-700' : 'text-[#9F1239]'
+                                    }`}
+                                  >
+                                    {formatCurrencyUSD(row.generalAdminNet)}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* RIGHT COLUMN: Consolidated Fondo General EPM & Partner Ledger */}
+                  <div className="lg:col-span-6 space-y-6">
+                    {/* Summary KPIs */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                        <p className="text-xs text-[#5C564F]">Ingresos brutos del período</p>
+                        <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                          {formatCurrencyUSD(totals.grossIncome)}
+                        </p>
+                      </div>
+                      <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                        <p className="text-xs text-[#5C564F]">Costos operativos ($800 / sede)</p>
+                        <p className="text-2xl font-serif font-semibold tabular-nums text-[#334155] mt-1">
+                          {formatCurrencyUSD(totals.operatingCostsAmount)}
+                        </p>
+                      </div>
+                      <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
+                        <p className="text-xs text-[#5C564F]">Total participación socios</p>
+                        <p className="text-2xl font-serif font-semibold tabular-nums text-[#B45309] mt-1">
+                          {formatCurrencyUSD(totals.partnerAmount)}
+                        </p>
+                      </div>
+                      <div className="bg-[#9F1239] text-white rounded-xl p-5">
+                        <p className="text-xs text-white/80">Fondo neto Administrador General EPM</p>
+                        <p className="text-2xl font-serif font-semibold tabular-nums mt-1">
+                          {formatCurrencyUSD(totals.generalAdminNet)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Consolidated Ledger by Branch */}
+                    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                      <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                        <h3 className="text-base font-serif font-semibold">
+                          Liquidación consolidada por sucursal
+                        </h3>
+                      </div>
+                      {branchFundRows.length === 0 ? (
+                        <div className="p-6 text-sm text-[#5C564F]">
+                          Sin sucursales para calcular el fondo general.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                                <th className="py-3 px-4">Sucursal</th>
+                                <th className="py-3 px-4 text-right">Bruto</th>
+                                <th className="py-3 px-4 text-right">Costos Op.</th>
+                                <th className="py-3 px-4 text-right">Socio</th>
+                                <th className="py-3 px-4 text-right">Admin General</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#E5E0D8]">
+                              {branchFundRows.map((row) => (
+                                <tr key={row.branch.id} className="hover:bg-[#FAF8F4]/70">
+                                  <td className="py-3 px-4">
+                                    <p className="font-semibold text-[#1C1917]">{row.branch.name}</p>
+                                    <p className="text-[11px] text-[#5C564F]">
+                                      {row.hasPartner ? `Socio: ${row.partnerName}` : 'Sin socio'}
+                                    </p>
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-mono tabular-nums">
+                                    {formatCurrencyUSD(row.grossIncome)}
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#334155]">
+                                    {row.operatingCostsApplied
+                                      ? `-${formatCurrencyUSD(row.operatingCostsAmount)}`
+                                      : '$0.00 USD'}
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#B45309]">
+                                    {formatCurrencyUSD(row.partnerAmount)}
+                                  </td>
+                                  <td
+                                    className={`py-3 px-4 text-right font-mono tabular-nums font-semibold ${
+                                      row.generalAdminNet < 0 ? 'text-red-700' : 'text-[#9F1239]'
+                                    }`}
+                                  >
+                                    {formatCurrencyUSD(row.generalAdminNet)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                            <tfoot>
+                              <tr className="bg-[#FAF8F4] border-t border-[#E5E0D8] font-semibold">
+                                <td className="py-3 px-4">Totales</td>
+                                <td className="py-3 px-4 text-right font-mono tabular-nums">
+                                  {formatCurrencyUSD(totals.grossIncome)}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono tabular-nums text-[#334155]">
+                                  -{formatCurrencyUSD(totals.operatingCostsAmount)}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono tabular-nums text-[#B45309]">
+                                  {formatCurrencyUSD(totals.partnerAmount)}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono tabular-nums text-[#9F1239]">
+                                  {formatCurrencyUSD(totals.generalAdminNet)}
+                                </td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Partner Share Detail */}
+                    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+                      <div className="px-6 py-4 border-b border-[#E5E0D8]">
+                        <h3 className="text-base font-serif font-semibold">
+                          Participación de socios (35% colegiaturas · 50% matrículas)
+                        </h3>
+                      </div>
+                      {branchFundRows.filter((r) => r.hasPartner).length === 0 ? (
+                        <div className="p-6 text-sm text-[#5C564F]">
+                          Aún no has asignado socios a ninguna sucursal en la columna izquierda.
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[#E5E0D8]">
+                          {branchFundRows
+                            .filter((r) => r.hasPartner)
+                            .map((row) => (
+                              <div
+                                key={row.branch.id}
+                                className="px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+                              >
+                                <div>
+                                  <p className="text-sm font-semibold text-[#1C1917]">
+                                    {row.partnerName}
+                                  </p>
+                                  <p className="text-[#5C564F]">
+                                    {row.branch.name} · 35% de{' '}
+                                    {formatCurrencyUSD(row.tuitionIncome)} (
+                                    {formatCurrencyUSD(row.partnerTuitionShare)}) + 50% de{' '}
+                                    {formatCurrencyUSD(row.enrollmentIncome)} (
+                                    {formatCurrencyUSD(row.partnerEnrollmentShare)})
+                                  </p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="text-[11px] text-[#5C564F]">Total socio</p>
+                                  <p className="text-base font-serif font-semibold tabular-nums text-[#B45309]">
+                                    {formatCurrencyUSD(row.partnerAmount)}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </main>
+      </div>
+    </div>
+  );
+};

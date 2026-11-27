@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "Branch": {
+      "title": "Branch",
+      "description": "Sucursal física de la Escuela Primaria Musical.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "codePrefix": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "address": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "adminName": { "type": "string", "maxLength": 100 },
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "isActive": { "type": "boolean" },
+        "partnerName": { "type": "string", "maxLength": 100 },
+        "deductOperatingCosts": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "codePrefix", "address", "phone", "adminName", "adminUid", "isActive", "createdAt", "updatedAt"]
+    },
+    "InvitationCode": {
+      "title": "InvitationCode",
+      "description": "Código de invitación por sucursal emitido por Administración General o Administrador de Sucursal.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[A-Z0-9\\-]+$" },
+        "role": { "type": "string", "enum": ["branch_admin", "student"] },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "branchCodePrefix": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "targetName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "used", "revoked"] },
+        "usedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "usedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "role", "branchId", "branchName", "branchCodePrefix", "targetName", "createdByUid", "branchAdminUid", "status", "usedByUid", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil operativo sin datos de contacto sensibles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["general_admin", "branch_admin", "student"] },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "branchName": { "type": "string", "maxLength": 100 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "instrument": { "type": "string", "maxLength": 80 },
+        "studyPlanId": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" },
+        "invitationCode": { "type": "string", "maxLength": 64 },
+        "photoDataUrl": { "type": "string", "maxLength": 120000 },
+        "paymentSchedule": { "type": "string", "enum": ["day_15", "day_30", "biweekly_15_30"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "branchId", "branchName", "branchAdminUid", "instrument", "studyPlanId", "active", "invitationCode", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Información privada de contacto y expediente académico del usuario.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "guardianName": { "type": "string", "maxLength": 120 },
+        "guardianPhone": { "type": "string", "maxLength": 40 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "academicNotes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phone", "guardianName", "guardianPhone", "birthDate", "academicNotes", "updatedAt"]
+    },
+    "PreEnrollment": {
+      "title": "PreEnrollment",
+      "description": "Solicitud de preinscripción enviada por un visitante.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "studentAge": { "type": "number" },
+        "guardianName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 140 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "instrument": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "preferredShift": { "type": "string", "enum": ["morning", "afternoon"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "contacted", "enrolled", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentName", "studentAge", "guardianName", "email", "phone", "branchId", "branchName", "branchAdminUid", "instrument", "preferredShift", "notes", "status", "createdAt", "updatedAt"]
+    },
+    "StudyPlan": {
+      "title": "StudyPlan",
+      "description": "Plan de estudio institucional creado por Administración General.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "instrument": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "level": { "type": "string", "enum": ["Iniciación", "Básico", "Intermedio", "Avanzado"] },
+        "ageRange": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "modules": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "instrument", "level", "ageRange", "description", "modules", "isActive", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Aviso global o dirigido emitido para la campana de avisos.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 800 },
+        "targetRole": { "type": "string", "enum": ["all", "branch_admin", "student"] },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "priority": { "type": "string", "enum": ["normal", "important"] },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "message", "targetRole", "branchId", "branchAdminUid", "priority", "authorName", "createdByUid", "createdAt"]
+    },
+    "BranchBulletin": {
+      "title": "BranchBulletin",
+      "description": "Tablero de avisos específicos de una sucursal (hasta 20 avisos recientes).",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "items", "updatedAt"]
+    },
+    "SlotConfig": {
+      "title": "SlotConfig",
+      "description": "Configuración semanal permanente del horario L-V 8am-4pm por sucursal.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "slots": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "branchAdminUid", "slots", "updatedAt"]
+    },
+    "WeekSchedule": {
+      "title": "WeekSchedule",
+      "description": "Estado de cupos por semana para una sucursal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 150, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "weekKey": { "type": "string", "minLength": 6, "maxLength": 20, "pattern": "^[0-9]{4}-W[0-9]{2}$" },
+        "bookings": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "weekKey", "bookings", "updatedAt"]
+    },
+    "SlotBooking": {
+      "title": "SlotBooking",
+      "description": "Reserva semanal o permanente de un alumno en un bloque horario.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "weekKey": { "type": "string", "minLength": 6, "maxLength": 20 },
+        "dayOfWeek": { "type": "string", "enum": ["lunes", "martes", "miercoles", "jueves", "viernes"] },
+        "hourSlot": { "type": "string", "enum": ["08:00-09:00", "09:30-10:30", "11:00-12:00", "13:30-14:30", "15:00-16:00"] },
+        "slotIndex": { "type": "number" },
+        "isPermanent": { "type": "boolean" },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "instrument": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "branchAdminUid", "weekKey", "dayOfWeek", "hourSlot", "slotIndex", "isPermanent", "studentUid", "studentName", "instrument", "status", "createdAt", "updatedAt"]
+    },
+    "BranchAttendance": {
+      "title": "BranchAttendance",
+      "description": "Registro de asistencia del Administrador/Maestro con GPS y selfie.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "checkInTime": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "selfieDataUrl": { "type": "string", "minLength": 20, "maxLength": 120000 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "branchName", "adminUid", "adminName", "date", "checkInTime", "latitude", "longitude", "accuracyMeters", "selfieDataUrl", "notes", "createdAt"]
+    },
+    "StudentAttendance": {
+      "title": "StudentAttendance",
+      "description": "Registro de asistencia de un alumno gestionado por el Administrador de Sucursal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchAdminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "hourSlot": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "status": { "type": "string", "enum": ["present", "late", "absent", "excused"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "branchAdminUid", "studentUid", "studentName", "date", "hourSlot", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "DailyIncome": {
+      "title": "DailyIncome",
+      "description": "Ingresos diarios registrados por sucursal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "amount": { "type": "number" },
+        "concept": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["tuition", "enrollment", "materials", "other"] },
+        "recordedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recordedByName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "branchName", "branchAdminUid", "date", "amount", "concept", "category", "recordedByUid", "recordedByName", "createdAt"]
+    },
+    "ClassLog": {
+      "title": "ClassLog",
+      "description": "Bitácora de clases impartidas por día y contenido académico.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "hourSlot": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "instrument": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "teacherName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "studentsSummary": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "topicCovered": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "contentNotes": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "branchName", "branchAdminUid", "date", "hourSlot", "instrument", "teacherName", "studentsSummary", "topicCovered", "contentNotes", "createdAt"]
+    },
+    "AdminAgenda": {
+      "title": "AdminAgenda",
+      "description": "Agenda diaria asignada al Administrador de Sucursal por Administración General.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "targetDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "priority": { "type": "string", "enum": ["normal", "high"] },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed"] },
+        "adminReport": { "type": "string", "maxLength": 500 },
+        "assignedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "branchName", "branchAdminUid", "targetDate", "title", "description", "priority", "status", "adminReport", "assignedByUid", "createdAt", "updatedAt"]
+    },
+    "StudentProgress": {
+      "title": "StudentProgress",
+      "description": "Progreso del plan de estudio asignado a un alumno.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchAdminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studyPlanId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studyPlanTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "completedModuleIndices": { "type": "array" },
+        "currentStageNote": { "type": "string", "maxLength": 500 },
+        "overallPercentage": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "branchId", "branchAdminUid", "studyPlanId", "studyPlanTitle", "completedModuleIndices", "currentStageNote", "overallPercentage", "updatedAt"]
+    },
+    "MonthlyReport": {
+      "title": "MonthlyReport",
+      "description": "Reporte mensual de desempeño académico del alumno.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "branchAdminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "monthKey": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "instrument": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "technicalScore": { "type": "number" },
+        "rhythmReadingScore": { "type": "number" },
+        "attendanceRate": { "type": "number" },
+        "repertoireSummary": { "type": "string", "maxLength": 500 },
+        "observations": { "type": "string", "maxLength": 1000 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "branchName", "branchAdminUid", "studentUid", "studentName", "monthKey", "instrument", "technicalScore", "rhythmReadingScore", "attendanceRate", "repertoireSummary", "observations", "createdByUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/branches/{branchId}": { "schema": { "$ref": "#/entities/Branch" }, "description": "Sucursales de Escuela Primaria Musical" },
+    "/invitation_codes/{codeId}": { "schema": { "$ref": "#/entities/InvitationCode" }, "description": "Códigos de invitación por sucursal" },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Perfiles operativos de usuarios" },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Datos privados de contacto y expediente" },
+    "/pre_enrollments/{enrollmentId}": { "schema": { "$ref": "#/entities/PreEnrollment" }, "description": "Solicitudes de preinscripción" },
+    "/study_plans/{planId}": { "schema": { "$ref": "#/entities/StudyPlan" }, "description": "Planes de estudio institucionales" },
+    "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Avisos para la campana de notificaciones" },
+    "/branch_bulletins/{branchId}": { "schema": { "$ref": "#/entities/BranchBulletin" }, "description": "Avisos por sucursal" },
+    "/slot_configs/{branchId}": { "schema": { "$ref": "#/entities/SlotConfig" }, "description": "Horarios permanentes L-V 8am-4pm por sucursal" },
+    "/week_schedules/{scheduleId}": { "schema": { "$ref": "#/entities/WeekSchedule" }, "description": "Cupos semanales de clases por sucursal" },
+    "/slot_bookings/{bookingId}": { "schema": { "$ref": "#/entities/SlotBooking" }, "description": "Reservas de alumnos en bloques horarios" },
+    "/branch_attendance/{recordId}": { "schema": { "$ref": "#/entities/BranchAttendance" }, "description": "Asistencia GPS y selfie de administradores" },
+    "/student_attendance/{recordId}": { "schema": { "$ref": "#/entities/StudentAttendance" }, "description": "Asistencia de alumnos" },
+    "/daily_income/{incomeId}": { "schema": { "$ref": "#/entities/DailyIncome" }, "description": "Ingresos diarios por sucursal" },
+    "/class_logs/{logId}": { "schema": { "$ref": "#/entities/ClassLog" }, "description": "Bitácora diaria de clases y contenido" },
+    "/admin_agendas/{agendaId}": { "schema": { "$ref": "#/entities/AdminAgenda" }, "description": "Agenda diaria asignada a administradores de sucursal" },
+    "/student_progress/{studentUid}": { "schema": { "$ref": "#/entities/StudentProgress" }, "description": "Avance de plan de estudio por alumno" },
+    "/monthly_reports/{reportId}": { "schema": { "$ref": "#/entities/MonthlyReport" }, "description": "Reportes mensuales de desempeño" }
+  }
+}

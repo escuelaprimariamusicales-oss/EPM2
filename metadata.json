@@ -1,0 +1,6 @@
+{
+  "name": "Escuela Primaria Musical",
+  "description": "Plataforma integral para gestión de inscripciones, horarios de clases, asistencia y seguimiento del progreso musical de alumnos.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

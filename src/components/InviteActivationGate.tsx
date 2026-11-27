@@ -1,0 +1,347 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { User } from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { KeyRound, LogOut, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { Branch, InvitationCode, INSTRUMENTS_LIST } from '../types';
+
+interface InviteActivationGateProps {
+  firebaseUser: User;
+  expectedRole?: 'branch_admin' | 'student' | null;
+  initialCode?: string;
+  onActivated: () => void;
+  onSignOut: () => Promise<void>;
+}
+
+export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
+  firebaseUser,
+  expectedRole = null,
+  initialCode = '',
+  onActivated,
+  onSignOut,
+}) => {
+  const [codeInput, setCodeInput] = useState(initialCode);
+  const [validatedInvite, setValidatedInvite] = useState<InvitationCode | null>(null);
+  const [displayName, setDisplayName] = useState(firebaseUser.displayName || '');
+  const [instrument, setInstrument] = useState(INSTRUMENTS_LIST[0]);
+  const [phone, setPhone] = useState('');
+  const [guardianName, setGuardianName] = useState('');
+  const [guardianPhone, setGuardianPhone] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [activating, setActivating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const verifyCodeValue = useCallback(
+    async (rawCode: string) => {
+      setError(null);
+      const normalized = rawCode.trim().toUpperCase();
+      if (normalized.length < 6) {
+        setError('Ingresa un código de invitación válido emitido por tu sucursal.');
+        return;
+      }
+
+      setChecking(true);
+      try {
+        const snap = await getDoc(doc(db, 'invitation_codes', normalized));
+        if (!snap.exists()) {
+          setError('El código ingresado no existe. Verifica las letras y guiones con tu administrador.');
+          setValidatedInvite(null);
+          return;
+        }
+        const invite = snap.data() as InvitationCode;
+        if (invite.status !== 'active') {
+          setError('Este código de invitación ya fue utilizado o revocado.');
+          setValidatedInvite(null);
+          return;
+        }
+        if (expectedRole && invite.role !== expectedRole) {
+          const expectedLabel =
+            expectedRole === 'branch_admin' ? 'Administrador de Sucursal' : 'Alumno';
+          const actualLabel =
+            invite.role === 'branch_admin' ? 'Administrador de Sucursal' : 'Alumno';
+          setError(
+            `Seleccionaste ingresar como ${expectedLabel}, pero este código corresponde a ${actualLabel}.`
+          );
+          setValidatedInvite(null);
+          return;
+        }
+        setValidatedInvite(invite);
+        if (invite.targetName && !displayName) {
+          setDisplayName(invite.targetName);
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, `invitation_codes/${normalized}`);
+      } finally {
+        setChecking(false);
+      }
+    },
+    [displayName, expectedRole]
+  );
+
+  useEffect(() => {
+    if (initialCode && initialCode.trim().length >= 6) {
+      void verifyCodeValue(initialCode);
+    }
+  }, [initialCode, verifyCodeValue]);
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await verifyCodeValue(codeInput);
+  };
+
+  const handleActivateProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validatedInvite) return;
+    setError(null);
+
+    if (displayName.trim().length < 2) {
+      setError('Ingresa tu nombre completo.');
+      return;
+    }
+
+    setActivating(true);
+    try {
+      const branchSnap = await getDoc(doc(db, 'branches', validatedInvite.branchId));
+      const branchData = branchSnap.exists() ? (branchSnap.data() as Branch) : null;
+
+      const resolvedBranchAdminUid =
+        validatedInvite.role === 'branch_admin'
+          ? firebaseUser.uid
+          : branchData?.adminUid || validatedInvite.branchAdminUid || '';
+
+      const batch = writeBatch(db);
+
+      const userRef = doc(db, 'users', firebaseUser.uid);
+      batch.set(userRef, {
+        uid: firebaseUser.uid,
+        displayName: displayName.trim().slice(0, 100),
+        role: validatedInvite.role,
+        branchId: validatedInvite.branchId,
+        branchName: validatedInvite.branchName,
+        branchAdminUid: resolvedBranchAdminUid,
+        instrument: validatedInvite.role === 'student' ? instrument : 'Dirección de Sucursal',
+        studyPlanId: '',
+        active: true,
+        invitationCode: validatedInvite.code,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const privateRef = doc(db, 'users', firebaseUser.uid, 'private', 'info');
+      batch.set(privateRef, {
+        uid: firebaseUser.uid,
+        email: (firebaseUser.email || '').slice(0, 160),
+        phone: phone.trim().slice(0, 40),
+        guardianName: guardianName.trim().slice(0, 120),
+        guardianPhone: guardianPhone.trim().slice(0, 40),
+        birthDate: '',
+        academicNotes: '',
+        updatedAt: serverTimestamp(),
+      });
+
+      const inviteRef = doc(db, 'invitation_codes', validatedInvite.code);
+      batch.update(inviteRef, {
+        status: 'used',
+        usedByUid: firebaseUser.uid,
+        usedAt: serverTimestamp(),
+      });
+
+      if (validatedInvite.role === 'branch_admin' && branchData && branchData.adminUid === '') {
+        const branchRef = doc(db, 'branches', validatedInvite.branchId);
+        batch.update(branchRef, {
+          adminUid: firebaseUser.uid,
+          adminName: displayName.trim().slice(0, 100),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      await batch.commit();
+      onActivated();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo completar el registro con el código de invitación.'
+      );
+    } finally {
+      setActivating(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col justify-center items-center p-6">
+      <div className="max-w-lg w-full bg-white border border-[#E5E0D8] rounded-2xl p-8">
+        <div className="flex items-center justify-between gap-4 pb-6 mb-6 border-b border-[#E5E0D8]">
+          <div className="flex items-center gap-3">
+            <img
+              src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
+              alt="Logo EPM"
+              className="w-10 h-10 object-contain"
+              referrerPolicy="no-referrer"
+            />
+            <div>
+              <h1 className="text-lg font-serif font-semibold">Activación con código</h1>
+              <p className="text-xs text-[#5C564F]">{firebaseUser.email}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onSignOut()}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            Salir
+          </button>
+        </div>
+
+        <p className="text-sm text-[#5C564F] leading-relaxed mb-6">
+          Para ingresar como <strong className="text-[#1C1917]">Administrador de Sucursal</strong> o{' '}
+          <strong className="text-[#1C1917]">Alumno Activo</strong> es obligatorio ingresar el código de invitación asignado a tu sucursal.
+        </p>
+
+        {error && (
+          <div className="mb-5 bg-red-50 border border-red-200 text-red-900 rounded-xl p-3.5 text-xs flex items-start gap-2.5">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {!validatedInvite ? (
+          <form onSubmit={handleVerifyCode} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                Código de invitación por sucursal
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-[#5C564F] absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  required
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+                  placeholder="Ej. EPM-CENTRAL-ALU-4K92"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm font-mono uppercase bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={checking}
+              className="w-full py-2.5 px-4 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {checking ? 'Verificando código...' : 'Validar código de invitación'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleActivateProfile} className="space-y-4">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-950 flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">
+                  Código válido · {validatedInvite.role === 'branch_admin' ? 'Administrador de Sucursal' : 'Alumno Activo'}
+                </p>
+                <p className="mt-0.5">
+                  Sucursal: {validatedInvite.branchName} ({validatedInvite.branchCodePrefix})
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                Nombre completo
+              </label>
+              <input
+                type="text"
+                required
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+              />
+            </div>
+
+            {validatedInvite.role === 'student' && (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    Instrumento principal
+                  </label>
+                  <select
+                    value={instrument}
+                    onChange={(e) => setInstrument(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  >
+                    {INSTRUMENTS_LIST.map((inst) => (
+                      <option key={inst} value={inst}>
+                        {inst}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                      Nombre de padre / tutor
+                    </label>
+                    <input
+                      type="text"
+                      value={guardianName}
+                      onChange={(e) => setGuardianName(e.target.value)}
+                      placeholder="Nombre del tutor"
+                      className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                      Teléfono de contacto
+                    </label>
+                    <input
+                      type="tel"
+                      value={guardianPhone}
+                      onChange={(e) => setGuardianPhone(e.target.value)}
+                      placeholder="55 0000 0000"
+                      className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {validatedInvite.role === 'branch_admin' && (
+              <div>
+                <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  Teléfono de contacto de sucursal
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="55 0000 0000"
+                  className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setValidatedInvite(null)}
+                className="px-4 py-2.5 text-sm font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+              >
+                Cambiar código
+              </button>
+              <button
+                type="submit"
+                disabled={activating}
+                className="flex-1 py-2.5 px-4 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {activating ? 'Activando cuenta...' : 'Completar registro'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};
