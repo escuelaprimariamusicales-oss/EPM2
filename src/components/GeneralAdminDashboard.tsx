@@ -16,6 +16,7 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  Pencil,
   Plus,
   RotateCcw,
   Save,
@@ -164,9 +165,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
   // Forms: New Branch
   const [branchName, setBranchName] = useState('');
+  const [branchPrefix, setBranchPrefix] = useState('');
   const [branchAddress, setBranchAddress] = useState('');
   const [branchPhone, setBranchPhone] = useState('');
   const [branchAdminName, setBranchAdminName] = useState('');
+
+  // Forms: Edit Registered Branch
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
+  const [editBranchName, setEditBranchName] = useState('');
+  const [editBranchPrefix, setEditBranchPrefix] = useState('');
+  const [editBranchAddress, setEditBranchAddress] = useState('');
+  const [editBranchPhone, setEditBranchPhone] = useState('');
+  const [editBranchAdminName, setEditBranchAdminName] = useState('');
 
   // Forms: New Invitation Code
   const [invBranchId, setInvBranchId] = useState('');
@@ -396,31 +406,6 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     [classLogs, selectedBranchId, selectedDate]
   );
 
-  const autoBranchPrefix = useMemo(() => {
-    const cleaned = branchName
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toUpperCase()
-      .replace(/[^A-Z0-9\s]/g, ' ')
-      .trim();
-    const words = cleaned.split(/\s+/).filter(Boolean);
-    let base = '';
-    if (words.length >= 2) {
-      base = words.map((w) => w[0]).join('');
-    } else if (words.length === 1) {
-      base = words[0].slice(0, 3);
-    }
-    base = base.replace(/[^A-Z0-9]/g, '').slice(0, 12);
-    if (base.length < 2) return '';
-    const taken = new Set(branches.map((b) => b.codePrefix.toUpperCase()));
-    if (!taken.has(base)) return base;
-    let n = 2;
-    while (taken.has(`${base.slice(0, 10)}${n}`)) {
-      n += 1;
-    }
-    return `${base.slice(0, 10)}${n}`;
-  }, [branchName, branches]);
-
   const filteredBranchStudents = useMemo(
     () =>
       usersList
@@ -541,6 +526,88 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
       );
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `branches/${branch.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startEditBranch = (branch: Branch) => {
+    setConfirmDeleteBranchId(null);
+    setEditingBranchId(branch.id);
+    setEditBranchName(branch.name);
+    setEditBranchPrefix(branch.codePrefix || '');
+    setEditBranchAdminName(branch.adminName || '');
+    setEditBranchAddress(branch.address || '');
+    setEditBranchPhone(branch.phone || '');
+    setErrorMsg(null);
+    setFeedback(null);
+  };
+
+  const handleUpdateBranch = async (branch: Branch) => {
+    setErrorMsg(null);
+    setFeedback(null);
+    const cleanName = editBranchName.trim().slice(0, 100);
+    if (cleanName.length < 2) {
+      setErrorMsg('El nombre de la sucursal debe tener al menos 2 caracteres.');
+      return;
+    }
+    const cleanPrefix = editBranchPrefix
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 16);
+    if (cleanPrefix.length < 2) {
+      setErrorMsg('El prefijo único debe tener al menos 2 caracteres alfanuméricos.');
+      return;
+    }
+    if (
+      branches.some(
+        (b) => b.id !== branch.id && b.codePrefix.toUpperCase() === cleanPrefix
+      )
+    ) {
+      setErrorMsg(`El prefijo único "${cleanPrefix}" ya está en uso por otra sucursal.`);
+      return;
+    }
+    const cleanAddress = editBranchAddress.trim().slice(0, 200);
+    const cleanPhone = editBranchPhone.trim().slice(0, 30);
+    const cleanAdminName = editBranchAdminName.trim().slice(0, 100) || 'Por asignar';
+
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, 'branches', branch.id), {
+        name: cleanName,
+        codePrefix: cleanPrefix,
+        address: cleanAddress,
+        phone: cleanPhone,
+        adminName: cleanAdminName,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (cleanName !== branch.name) {
+        const refsToSync = [
+          ...usersList
+            .filter((u) => u.branchId === branch.id)
+            .map((u) => doc(db, 'users', u.uid)),
+          ...preEnrollments
+            .filter((pe) => pe.branchId === branch.id)
+            .map((pe) => doc(db, 'pre_enrollments', pe.id)),
+          ...agendas
+            .filter((ag) => ag.branchId === branch.id)
+            .map((ag) => doc(db, 'admin_agendas', ag.id)),
+        ];
+        for (let i = 0; i < refsToSync.length; i += 400) {
+          const batch = writeBatch(db);
+          refsToSync.slice(i, i + 400).forEach((ref) => {
+            batch.update(ref, { branchName: cleanName, updatedAt: serverTimestamp() });
+          });
+          await batch.commit();
+        }
+      }
+
+      setEditingBranchId(null);
+      setFeedback(`Información de la sucursal "${cleanName}" actualizada correctamente.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `branches/${branch.id}`);
     } finally {
       setBusy(false);
     }
@@ -691,9 +758,22 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     e.preventDefault();
     setErrorMsg(null);
     setFeedback(null);
-    const cleanPrefix = autoBranchPrefix;
+    const cleanName = branchName.trim().slice(0, 100);
+    if (cleanName.length < 2) {
+      setErrorMsg('Escribe el nombre de la sucursal (al menos 2 caracteres).');
+      return;
+    }
+    const cleanPrefix = branchPrefix
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 16);
     if (cleanPrefix.length < 2) {
-      setErrorMsg('Escribe el nombre de la sucursal (al menos 2 letras) para generar el prefijo EPM- automáticamente.');
+      setErrorMsg('Escribe un prefijo único de al menos 2 letras o números (ej. POLANCO).');
+      return;
+    }
+    if (branches.some((b) => b.codePrefix.toUpperCase() === cleanPrefix)) {
+      setErrorMsg(`El prefijo único "${cleanPrefix}" ya existe en otra sucursal. Elige uno distinto.`);
       return;
     }
     const id = sanitizeId(`SUC_${cleanPrefix}_${Date.now().toString().slice(-4)}`);
@@ -701,7 +781,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     try {
       await setDoc(doc(db, 'branches', id), {
         id,
-        name: branchName.trim().slice(0, 100),
+        name: cleanName,
         codePrefix: cleanPrefix,
         address: branchAddress.trim().slice(0, 200),
         phone: branchPhone.trim().slice(0, 30),
@@ -712,10 +792,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         updatedAt: serverTimestamp(),
       });
       setBranchName('');
+      setBranchPrefix('');
       setBranchAddress('');
       setBranchPhone('');
       setBranchAdminName('');
-      setFeedback(`Sucursal creada con prefijo único EPM-${cleanPrefix}. Ahora puedes emitir su código de invitación.`);
+      setFeedback(`Sucursal "${cleanName}" registrada con prefijo único ${cleanPrefix}. Ahora puedes emitir su código de invitación.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'No se pudo crear la sucursal.');
     } finally {
@@ -2027,12 +2108,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">Prefijo único (auto)</label>
+                      <label className="block text-xs font-medium mb-1">Prefijo único</label>
                       <input
                         type="text"
-                        readOnly
-                        value={autoBranchPrefix ? `EPM-${autoBranchPrefix}` : 'EPM-...'}
-                        className="w-full px-3 py-2 text-sm font-mono uppercase bg-[#EBE6DF]/60 border border-[#E5E0D8] rounded-lg text-[#9F1239] font-semibold cursor-default"
+                        required
+                        value={branchPrefix}
+                        onChange={(e) =>
+                          setBranchPrefix(
+                            e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16)
+                          )
+                        }
+                        placeholder="Ej. POLANCO"
+                        className="w-full px-3 py-2 text-sm font-mono uppercase bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
                       />
                     </div>
                   </div>
@@ -2090,7 +2177,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     Emitir código de invitación por sucursal
                   </h2>
                   <p className="text-xs text-[#5C564F]">
-                    Cada sucursal genera códigos con su propio prefijo institucional para habilitar a su Administrador de Sucursal.
+                    Genera un código de invitación único para habilitar al Administrador de la sucursal seleccionada.
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2104,7 +2191,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       >
                         {branches.map((b) => (
                           <option key={b.id} value={b.id}>
-                            {b.name} (EPM-{b.codePrefix})
+                            {b.name} ({b.codePrefix})
                           </option>
                         ))}
                       </select>
@@ -2161,7 +2248,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     <thead>
                       <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
                         <th className="py-3 px-4">Sucursal</th>
-                        <th className="py-3 px-4">Codificación</th>
+                        <th className="py-3 px-4">Prefijo único</th>
                         <th className="py-3 px-4">Administrador</th>
                         <th className="py-3 px-4">Dirección</th>
                         <th className="py-3 px-4">Teléfono</th>
@@ -2169,50 +2256,172 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E5E0D8]">
-                      {branches.map((b) => (
-                        <tr key={b.id}>
-                          <td className="py-3 px-4 font-semibold">{b.name}</td>
-                          <td className="py-3 px-4 font-mono text-[#9F1239]">
-                            EPM-{b.codePrefix}-*
-                          </td>
-                          <td className="py-3 px-4">{b.adminName || 'Por asignar'}</td>
-                          <td className="py-3 px-4 text-[#5C564F]">{b.address || '—'}</td>
-                          <td className="py-3 px-4 font-mono tabular-nums">{b.phone || '—'}</td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            {confirmDeleteBranchId === b.id ? (
-                              <span className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void handleDeleteBranch(b)}
-                                  className="px-2.5 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
-                                >
-                                  Confirmar borrado total
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => setConfirmDeleteBranchId(null)}
-                                  className="px-2.5 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
-                                >
-                                  Cancelar
-                                </button>
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => setConfirmDeleteBranchId(b.id)}
-                                className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
-                                title="Eliminar sucursal y todos sus registros"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                Eliminar
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      {branches.map((b) =>
+                        editingBranchId === b.id ? (
+                          <tr key={b.id} className="bg-[#FAF8F4]">
+                            <td colSpan={6} className="p-4">
+                              <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-xs font-semibold text-[#1C1917]">
+                                    Editar sucursal: {b.name}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setEditingBranchId(null)}
+                                    className="text-xs text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                      Nombre de la sucursal *
+                                    </label>
+                                    <input
+                                      type="text"
+                                      required
+                                      value={editBranchName}
+                                      onChange={(e) => setEditBranchName(e.target.value)}
+                                      placeholder="Ej. Sede Polanco"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                      Prefijo único *
+                                    </label>
+                                    <input
+                                      type="text"
+                                      required
+                                      value={editBranchPrefix}
+                                      onChange={(e) =>
+                                        setEditBranchPrefix(
+                                          e.target.value
+                                            .toUpperCase()
+                                            .replace(/[^A-Z0-9]/g, '')
+                                            .slice(0, 16)
+                                        )
+                                      }
+                                      placeholder="Ej. POLANCO"
+                                      className="w-full px-3 py-1.5 text-xs font-mono uppercase bg-white border border-[#E5E0D8] rounded-lg"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                      Administrador
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={editBranchAdminName}
+                                      onChange={(e) => setEditBranchAdminName(e.target.value)}
+                                      placeholder="Por asignar"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                      Dirección (opcional)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={editBranchAddress}
+                                      onChange={(e) => setEditBranchAddress(e.target.value)}
+                                      placeholder="Calle, número y colonia"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                      Teléfono (opcional)
+                                    </label>
+                                    <input
+                                      type="tel"
+                                      value={editBranchPhone}
+                                      onChange={(e) => setEditBranchPhone(e.target.value)}
+                                      placeholder="Ej. 55 0000 0000"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                    />
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setEditingBranchId(null)}
+                                    className="px-3 py-1.5 text-xs border border-[#E5E0D8] bg-white rounded-lg hover:bg-[#EBE6DF]/50 cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleUpdateBranch(b)}
+                                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                                  >
+                                    <Save className="w-3.5 h-3.5" />
+                                    Guardar cambios
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : (
+                          <tr key={b.id}>
+                            <td className="py-3 px-4 font-semibold">{b.name}</td>
+                            <td className="py-3 px-4 font-mono text-[#9F1239]">{b.codePrefix}</td>
+                            <td className="py-3 px-4">{b.adminName || 'Por asignar'}</td>
+                            <td className="py-3 px-4 text-[#5C564F]">{b.address || '—'}</td>
+                            <td className="py-3 px-4 font-mono tabular-nums">{b.phone || '—'}</td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              {confirmDeleteBranchId === b.id ? (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleDeleteBranch(b)}
+                                    className="px-2.5 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                  >
+                                    Confirmar borrado total
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setConfirmDeleteBranchId(null)}
+                                    className="px-2.5 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-3">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => startEditBranch(b)}
+                                    className="inline-flex items-center gap-1 text-[#1C1917] hover:underline font-medium cursor-pointer"
+                                    title="Editar información de la sucursal"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setConfirmDeleteBranchId(b.id)}
+                                    className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                    title="Eliminar sucursal y todos sus registros"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Eliminar
+                                  </button>
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      )}
                     </tbody>
                   </table>
                 </div>
