@@ -60,6 +60,24 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
     }
 
+    function isPartnerOf(branchId) {
+      return isEmailVerified() &&
+        isValidId(branchId) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'partner' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    function isStudentOf(branchId) {
+      return isEmailVerified() &&
+        isValidId(branchId) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
     // ---------------------------------------------------------
     // Validation Blueprints
     // ---------------------------------------------------------
@@ -85,7 +103,7 @@ service cloud.firestore {
       return data.keys().hasAll(['code', 'role', 'branchId', 'branchName', 'branchCodePrefix', 'targetName', 'createdByUid', 'branchAdminUid', 'status', 'usedByUid', 'createdAt']) &&
         data.keys().hasOnly(['code', 'role', 'branchId', 'branchName', 'branchCodePrefix', 'targetName', 'createdByUid', 'branchAdminUid', 'status', 'usedByUid', 'createdAt', 'usedAt']) &&
         data.code is string && data.code.size() >= 6 && data.code.size() <= 64 && data.code.matches('^[A-Z0-9\\-]+$') &&
-        data.role in ['branch_admin', 'student'] &&
+        data.role in ['branch_admin', 'partner', 'student'] &&
         isValidId(data.branchId) &&
         data.branchName is string && data.branchName.size() >= 2 && data.branchName.size() <= 100 &&
         data.branchCodePrefix is string && data.branchCodePrefix.size() >= 2 && data.branchCodePrefix.size() <= 16 && data.branchCodePrefix.matches('^[A-Z0-9]+$') &&
@@ -102,7 +120,7 @@ service cloud.firestore {
         data.keys().hasOnly(['uid', 'displayName', 'role', 'branchId', 'branchName', 'branchAdminUid', 'instrument', 'studyPlanId', 'active', 'invitationCode', 'photoDataUrl', 'paymentSchedule', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
         data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100 &&
-        data.role in ['general_admin', 'branch_admin', 'student'] &&
+        data.role in ['general_admin', 'branch_admin', 'partner', 'student'] &&
         data.branchId is string && data.branchId.size() <= 128 &&
         data.branchName is string && data.branchName.size() <= 100 &&
         data.branchAdminUid is string && data.branchAdminUid.size() <= 128 &&
@@ -171,7 +189,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
         data.message is string && data.message.size() >= 3 && data.message.size() <= 800 &&
-        data.targetRole in ['all', 'branch_admin', 'student'] &&
+        data.targetRole in ['all', 'branch_admin', 'partner', 'student'] &&
         data.branchId is string && data.branchId.size() >= 1 && data.branchId.size() <= 128 &&
         data.branchAdminUid is string && data.branchAdminUid.size() <= 128 &&
         data.priority in ['normal', 'important'] &&
@@ -409,7 +427,7 @@ service cloud.firestore {
 
     // 1. Branches
     match /branches/{branchId} {
-      allow get: if isValidId(branchId) && (existing().isActive == true || isGeneralAdmin());
+      allow get: if isValidId(branchId) && (existing().isActive == true || isGeneralAdmin() || isMemberOfBranch(branchId));
       allow list: if existing().isActive == true || isBootstrappedAdmin();
       allow create: if isGeneralAdmin() && isValidId(branchId) && isValidBranch(incoming()) && incoming().id == branchId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isSignedIn() && isEmailVerified() && isValidId(branchId) && isValidBranch(incoming()) &&
@@ -420,6 +438,12 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['adminUid', 'adminName', 'updatedAt']) &&
             incoming().adminUid == request.auth.uid &&
             getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'branch_admin' &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId
+          ) ||
+          (
+            (!('partnerName' in existing()) || existing().partnerName == '') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['partnerName', 'updatedAt']) &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'partner' &&
             getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId
           )
         );
@@ -470,12 +494,14 @@ service cloud.firestore {
         request.auth.uid == userId ||
         isGeneralAdmin() ||
         existing().branchAdminUid == request.auth.uid ||
-        isBranchAdminOf(existing().branchId)
+        isBranchAdminOf(existing().branchId) ||
+        (existing().role == 'student' && isPartnerOf(existing().branchId))
       );
       allow list: if isSignedIn() && (
         isBootstrappedAdmin() ||
         existing().uid == request.auth.uid ||
-        existing().branchAdminUid == request.auth.uid
+        existing().branchAdminUid == request.auth.uid ||
+        (existing().role == 'student' && isPartnerOf(existing().branchId))
       );
       allow create: if isSignedIn() && isEmailVerified() && isValidId(userId) &&
         isValidUser(incoming()) &&
@@ -487,7 +513,7 @@ service cloud.firestore {
             request.auth.uid == userId && (
               (isBootstrappedAdmin() && incoming().role == 'general_admin') ||
               (
-                incoming().role in ['branch_admin', 'student'] &&
+                incoming().role in ['branch_admin', 'partner', 'student'] &&
                 incoming().invitationCode.size() >= 6 &&
                 exists(/databases/$(database)/documents/invitation_codes/$(incoming().invitationCode)) &&
                 get(/databases/$(database)/documents/invitation_codes/$(incoming().invitationCode)).data.status == 'active' &&
@@ -646,7 +672,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && isEmailVerified() && isValidId(scheduleId) && isValidWeekSchedule(incoming()) &&
         incoming().id == scheduleId &&
         incoming().updatedAt == request.time && (
-          isGeneralAdmin() || isMemberOfBranch(incoming().branchId)
+          isGeneralAdmin() || isBranchAdminOf(incoming().branchId) || isStudentOf(incoming().branchId)
         );
       allow update: if isSignedIn() && isEmailVerified() && isValidId(scheduleId) && isValidWeekSchedule(incoming()) &&
         incoming().id == existing().id &&
@@ -655,7 +681,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           isGeneralAdmin() ||
           isBranchAdminOf(existing().branchId) ||
-          (isMemberOfBranch(existing().branchId) && incoming().diff(existing()).affectedKeys().hasOnly(['bookings', 'updatedAt']))
+          (isStudentOf(existing().branchId) && incoming().diff(existing()).affectedKeys().hasOnly(['bookings', 'updatedAt']))
         );
       allow delete: if isGeneralAdmin() && isValidId(scheduleId);
     }
@@ -680,7 +706,7 @@ service cloud.firestore {
           isGeneralAdmin() ||
           isBranchAdminOf(incoming().branchId) ||
           (
-            isMemberOfBranch(incoming().branchId) &&
+            isStudentOf(incoming().branchId) &&
             incoming().studentUid == request.auth.uid &&
             incoming().isPermanent == false &&
             incoming().status == 'confirmed'
@@ -756,10 +782,13 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(incomeId) && (
         isGeneralAdmin() ||
         existing().branchAdminUid == request.auth.uid ||
-        isBranchAdminOf(existing().branchId)
+        isBranchAdminOf(existing().branchId) ||
+        isPartnerOf(existing().branchId)
       );
       allow list: if isSignedIn() && (
-        isBootstrappedAdmin() || existing().branchAdminUid == request.auth.uid
+        isBootstrappedAdmin() ||
+        existing().branchAdminUid == request.auth.uid ||
+        isPartnerOf(existing().branchId)
       );
       allow create: if isSignedIn() && isEmailVerified() && isValidId(incomeId) && isValidDailyIncome(incoming()) &&
         incoming().id == incomeId &&

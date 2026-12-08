@@ -1,4 +1,4 @@
-export type UserRole = 'general_admin' | 'branch_admin' | 'student';
+export type UserRole = 'general_admin' | 'branch_admin' | 'partner' | 'student';
 
 export type DayOfWeek = 'lunes' | 'martes' | 'miercoles' | 'jueves' | 'viernes';
 
@@ -102,7 +102,7 @@ export interface Branch {
 
 export interface InvitationCode {
   code: string;
-  role: 'branch_admin' | 'student';
+  role: 'branch_admin' | 'partner' | 'student';
   branchId: string;
   branchName: string;
   branchCodePrefix: string;
@@ -187,7 +187,7 @@ export interface Notice {
   id: string;
   title: string;
   message: string;
-  targetRole: 'all' | 'branch_admin' | 'student';
+  targetRole: 'all' | 'branch_admin' | 'partner' | 'student';
   branchId: string;
   branchAdminUid: string;
   priority: 'normal' | 'important';

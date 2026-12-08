@@ -147,9 +147,12 @@ export function createDefaultSlotConfig(branchId: string, branchAdminUid: string
   };
 }
 
-export function generateBranchInviteCode(branchCodePrefix: string, role: 'branch_admin' | 'student'): string {
+export function generateBranchInviteCode(
+  branchCodePrefix: string,
+  role: 'branch_admin' | 'partner' | 'student'
+): string {
   const cleanPrefix = branchCodePrefix.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'EPM';
-  const roleTag = role === 'branch_admin' ? 'ADM' : 'ALU';
+  const roleTag = role === 'branch_admin' ? 'ADM' : role === 'partner' ? 'SOC' : 'ALU';
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
   for (let i = 0; i < 4; i++) {

@@ -19,7 +19,7 @@ import {
 } from '../lib/scheduleUtils';
 
 interface ScheduleGridProps {
-  mode: 'general_admin' | 'branch_admin' | 'student';
+  mode: 'general_admin' | 'branch_admin' | 'partner' | 'student';
   weekKey: string;
   onWeekChange: (newWeekKey: string) => void;
   slotConfig: SlotConfig | null;

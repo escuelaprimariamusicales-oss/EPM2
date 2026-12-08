@@ -187,6 +187,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
   // Forms: New Invitation Code
   const [invBranchId, setInvBranchId] = useState('');
+  const [invRole, setInvRole] = useState<'branch_admin' | 'partner'>('branch_admin');
   const [invTargetName, setInvTargetName] = useState('');
 
   // Forms: Daily Agenda
@@ -210,7 +211,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeMessage, setNoticeMessage] = useState('');
   const [noticeBranchId, setNoticeBranchId] = useState('all');
-  const [noticeTargetRole, setNoticeTargetRole] = useState<'all' | 'branch_admin' | 'student'>('all');
+  const [noticeTargetRole, setNoticeTargetRole] = useState<'all' | 'branch_admin' | 'partner' | 'student'>('all');
   const [noticePriority, setNoticePriority] = useState<'normal' | 'important'>('normal');
 
   useEffect(() => {
@@ -820,16 +821,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
       setErrorMsg('Selecciona una sucursal válida.');
       return;
     }
-    const code = generateBranchInviteCode(branch.codePrefix, 'branch_admin');
+    const code = generateBranchInviteCode(branch.codePrefix, invRole);
     setBusy(true);
     try {
       await setDoc(doc(db, 'invitation_codes', code), {
         code,
-        role: 'branch_admin',
+        role: invRole,
         branchId: branch.id,
         branchName: branch.name,
         branchCodePrefix: branch.codePrefix,
-        targetName: invTargetName.trim().slice(0, 100) || 'Administrador invitado',
+        targetName:
+          invTargetName.trim().slice(0, 100) ||
+          (invRole === 'partner' ? 'Socio invitado' : 'Administrador invitado'),
         createdByUid: profile.uid,
         branchAdminUid: branch.adminUid || '',
         status: 'active',
@@ -837,7 +840,9 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         createdAt: serverTimestamp(),
       });
       setInvTargetName('');
-      setFeedback(`Código generado para ${branch.name}: ${code}`);
+      setFeedback(
+        `Código de ${invRole === 'partner' ? 'Socio' : 'Administrador'} generado para ${branch.name}: ${code}`
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'No se pudo generar el código.');
     } finally {
@@ -2191,7 +2196,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     Emitir código de invitación por sucursal
                   </h2>
                   <p className="text-xs text-[#5C564F]">
-                    Genera un código de invitación único para habilitar al Administrador de la sucursal seleccionada.
+                    Genera un código de invitación único para habilitar al Administrador o Socio de la sucursal seleccionada.
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2213,25 +2218,32 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     <div>
                       <label className="block text-xs font-medium mb-1">Rol asignado</label>
                       <select
-                        value="branch_admin"
-                        disabled
-                        className="w-full px-3 py-2 text-sm bg-[#EBE6DF]/60 border border-[#E5E0D8] rounded-lg text-[#1C1917] font-medium"
+                        value={invRole}
+                        onChange={(e) => setInvRole(e.target.value as 'branch_admin' | 'partner')}
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg text-[#1C1917] font-medium"
                       >
                         <option value="branch_admin">Administrador de Sucursal</option>
+                        <option value="partner">Socio</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium mb-1">
-                      Nombre de referencia del administrador
+                      {invRole === 'partner'
+                        ? 'Nombre de referencia del socio'
+                        : 'Nombre de referencia del administrador'}
                     </label>
                     <input
                       type="text"
                       required
                       value={invTargetName}
                       onChange={(e) => setInvTargetName(e.target.value)}
-                      placeholder="Nombre del administrador de sucursal"
+                      placeholder={
+                        invRole === 'partner'
+                          ? 'Nombre del socio de sucursal'
+                          : 'Nombre del administrador de sucursal'
+                      }
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
                     />
                   </div>
@@ -2464,7 +2476,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           <td className="py-3 px-4 font-mono font-semibold">{inv.code}</td>
                           <td className="py-3 px-4">{inv.branchName}</td>
                           <td className="py-3 px-4">
-                            {inv.role === 'branch_admin' ? 'Admin Sucursal' : 'Alumno'}
+                            {inv.role === 'branch_admin'
+                              ? 'Admin Sucursal'
+                              : inv.role === 'partner'
+                              ? 'Socio'
+                              : 'Alumno'}
                           </td>
                           <td className="py-3 px-4">{inv.targetName}</td>
                           <td className="py-3 px-4 font-semibold">
@@ -2901,12 +2917,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     <select
                       value={noticeTargetRole}
                       onChange={(e) =>
-                        setNoticeTargetRole(e.target.value as 'all' | 'branch_admin' | 'student')
+                        setNoticeTargetRole(e.target.value as 'all' | 'branch_admin' | 'partner' | 'student')
                       }
                       className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
                     >
                       <option value="all">Todos</option>
                       <option value="branch_admin">Solo Administradores</option>
+                      <option value="partner">Solo Socios</option>
                       <option value="student">Solo Alumnos</option>
                     </select>
                   </div>

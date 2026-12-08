@@ -7,7 +7,7 @@ import { Branch, InvitationCode, INSTRUMENTS_LIST } from '../types';
 
 interface InviteActivationGateProps {
   firebaseUser: User;
-  expectedRole?: 'branch_admin' | 'student' | null;
+  expectedRole?: 'branch_admin' | 'partner' | 'student' | null;
   initialCode?: string;
   onActivated: () => void;
   onSignOut: () => Promise<void>;
@@ -55,12 +55,13 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
           return;
         }
         if (expectedRole && invite.role !== expectedRole) {
-          const expectedLabel =
-            expectedRole === 'branch_admin' ? 'Administrador de Sucursal' : 'Alumno';
-          const actualLabel =
-            invite.role === 'branch_admin' ? 'Administrador de Sucursal' : 'Alumno';
+          const roleLabels: Record<'branch_admin' | 'partner' | 'student', string> = {
+            branch_admin: 'Administrador de Sucursal',
+            partner: 'Socio',
+            student: 'Alumno',
+          };
           setError(
-            `Seleccionaste ingresar como ${expectedLabel}, pero este código corresponde a ${actualLabel}.`
+            `Seleccionaste ingresar como ${roleLabels[expectedRole]}, pero este código corresponde a ${roleLabels[invite.role]}.`
           );
           setValidatedInvite(null);
           return;
@@ -109,6 +110,13 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
           ? firebaseUser.uid
           : branchData?.adminUid || validatedInvite.branchAdminUid || '';
 
+      const resolvedInstrument =
+        validatedInvite.role === 'student'
+          ? instrument
+          : validatedInvite.role === 'partner'
+          ? 'Socio de Sucursal'
+          : 'Dirección de Sucursal';
+
       const batch = writeBatch(db);
 
       const userRef = doc(db, 'users', firebaseUser.uid);
@@ -119,7 +127,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
         branchId: validatedInvite.branchId,
         branchName: validatedInvite.branchName,
         branchAdminUid: resolvedBranchAdminUid,
-        instrument: validatedInvite.role === 'student' ? instrument : 'Dirección de Sucursal',
+        instrument: resolvedInstrument,
         studyPlanId: '',
         active: true,
         invitationCode: validatedInvite.code,
@@ -151,6 +159,16 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
         batch.update(branchRef, {
           adminUid: firebaseUser.uid,
           adminName: displayName.trim().slice(0, 100),
+          updatedAt: serverTimestamp(),
+        });
+      } else if (
+        validatedInvite.role === 'partner' &&
+        branchData &&
+        (!branchData.partnerName || branchData.partnerName.trim() === '')
+      ) {
+        const branchRef = doc(db, 'branches', validatedInvite.branchId);
+        batch.update(branchRef, {
+          partnerName: displayName.trim().slice(0, 100),
           updatedAt: serverTimestamp(),
         });
       }
@@ -197,7 +215,8 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
         </div>
 
         <p className="text-sm text-[#5C564F] leading-relaxed mb-6">
-          Para ingresar como <strong className="text-[#1C1917]">Administrador de Sucursal</strong> o{' '}
+          Para ingresar como <strong className="text-[#1C1917]">Administrador de Sucursal</strong>,{' '}
+          <strong className="text-[#1C1917]">Socio</strong> o{' '}
           <strong className="text-[#1C1917]">Alumno Activo</strong> es obligatorio ingresar el código de invitación asignado a tu sucursal.
         </p>
 
@@ -241,7 +260,12 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
               <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">
-                  Código válido · {validatedInvite.role === 'branch_admin' ? 'Administrador de Sucursal' : 'Alumno Activo'}
+                  Código válido ·{' '}
+                  {validatedInvite.role === 'branch_admin'
+                    ? 'Administrador de Sucursal'
+                    : validatedInvite.role === 'partner'
+                    ? 'Socio de Sucursal'
+                    : 'Alumno Activo'}
                 </p>
                 <p className="mt-0.5">
                   Sucursal: {validatedInvite.branchName} ({validatedInvite.branchCodePrefix})
@@ -310,10 +334,12 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
               </>
             )}
 
-            {validatedInvite.role === 'branch_admin' && (
+            {(validatedInvite.role === 'branch_admin' || validatedInvite.role === 'partner') && (
               <div>
                 <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
-                  Teléfono de contacto de sucursal
+                  {validatedInvite.role === 'partner'
+                    ? 'Teléfono de contacto del socio (opcional)'
+                    : 'Teléfono de contacto de sucursal'}
                 </label>
                 <input
                   type="tel"

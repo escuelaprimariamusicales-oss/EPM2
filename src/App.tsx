@@ -13,6 +13,7 @@ import { PublicLanding } from './components/PublicLanding';
 import { InviteActivationGate } from './components/InviteActivationGate';
 import { GeneralAdminDashboard } from './components/GeneralAdminDashboard';
 import { BranchAdminDashboard } from './components/BranchAdminDashboard';
+import { PartnerDashboard } from './components/PartnerDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
 
 function AppShell() {
@@ -49,6 +50,7 @@ function AppShell() {
           const roleLabels: Record<UserRole, string> = {
             general_admin: 'Administrador General',
             branch_admin: 'Administrador de Sucursal',
+            partner: 'Socio',
             student: 'Alumno',
           };
           await signOut(auth);
@@ -178,7 +180,9 @@ function AppShell() {
       <InviteActivationGate
         firebaseUser={firebaseUser}
         expectedRole={
-          intendedRole === 'branch_admin' || intendedRole === 'student' ? intendedRole : null
+          intendedRole === 'branch_admin' || intendedRole === 'partner' || intendedRole === 'student'
+            ? intendedRole
+            : null
         }
         initialCode={pendingInviteCode}
         onActivated={() => void loadOrBootstrapProfile(firebaseUser, intendedRole)}
@@ -193,6 +197,10 @@ function AppShell() {
 
   if (profile.role === 'branch_admin') {
     return <BranchAdminDashboard profile={profile} onSignOut={handleSignOut} />;
+  }
+
+  if (profile.role === 'partner') {
+    return <PartnerDashboard profile={profile} onSignOut={handleSignOut} />;
   }
 
   return <StudentDashboard profile={profile} onSignOut={handleSignOut} />;

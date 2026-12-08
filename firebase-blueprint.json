@@ -27,7 +27,7 @@
       "type": "object",
       "properties": {
         "code": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[A-Z0-9\\-]+$" },
-        "role": { "type": "string", "enum": ["branch_admin", "student"] },
+        "role": { "type": "string", "enum": ["branch_admin", "partner", "student"] },
         "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
         "branchCodePrefix": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
@@ -48,7 +48,7 @@
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
-        "role": { "type": "string", "enum": ["general_admin", "branch_admin", "student"] },
+        "role": { "type": "string", "enum": ["general_admin", "branch_admin", "partner", "student"] },
         "branchId": { "type": "string", "maxLength": 128 },
         "branchName": { "type": "string", "maxLength": 100 },
         "branchAdminUid": { "type": "string", "maxLength": 128 },
@@ -129,7 +129,7 @@
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 2, "maxLength": 120 },
         "message": { "type": "string", "minLength": 3, "maxLength": 800 },
-        "targetRole": { "type": "string", "enum": ["all", "branch_admin", "student"] },
+        "targetRole": { "type": "string", "enum": ["all", "branch_admin", "partner", "student"] },
         "branchId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "branchAdminUid": { "type": "string", "maxLength": 128 },
         "priority": { "type": "string", "enum": ["normal", "important"] },

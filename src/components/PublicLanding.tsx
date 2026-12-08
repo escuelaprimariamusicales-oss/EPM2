@@ -13,6 +13,7 @@ import {
   BookOpen,
   Building2,
   GraduationCap,
+  Handshake,
   KeyRound,
   ShieldCheck,
   X,
@@ -898,6 +899,27 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  setSelectedRole('partner');
+                  setModalError(null);
+                }}
+                className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
+                  selectedRole === 'partner'
+                    ? 'border-[#9F1239] bg-[#9F1239]/5'
+                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                }`}
+              >
+                <Handshake className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-[#1C1917]">Socios</p>
+                  <p className="text-xs text-[#5C564F] mt-0.5">
+                    Para registrarte por primera vez necesitas un código de invitación de Socio emitido por Administración General.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   setSelectedRole('student');
                   setModalError(null);
                 }}
@@ -945,6 +967,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                         placeholder={
                           selectedRole === 'branch_admin'
                             ? 'Ej. EPM-CENTRAL-ADM-1234'
+                            : selectedRole === 'partner'
+                            ? 'Ej. EPM-CENTRAL-SOC-5678'
                             : 'Ej. EPM-CENTRAL-ALU-5678'
                         }
                         className="w-full pl-9 pr-3 py-2 text-xs font-mono uppercase bg-white border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
