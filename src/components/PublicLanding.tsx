@@ -370,19 +370,19 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
           {/* Interactive Institutional Slideshow */}
           <div id="instalaciones" className="lg:col-span-7 flex flex-col min-w-0">
-            <div className="relative w-full h-full min-h-[300px] sm:min-h-[380px] lg:min-h-[440px] rounded-2xl overflow-hidden border border-[#E5E0D8] bg-[#EBE6DF]">
+            <div className="relative w-full h-[260px] sm:h-[360px] lg:h-[440px] rounded-2xl overflow-hidden border border-[#E5E0D8] bg-[#EBE6DF] shrink-0">
               {!imgErrors[currentSlide.id] ? (
                 <img
                   src={currentSlide.imageUrl}
                   alt={currentSlide.title}
-                  className="w-full h-full object-cover"
+                  className="absolute inset-0 w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                   onError={() =>
                     setImgErrors((prev) => ({ ...prev, [currentSlide.id]: true }))
                   }
                 />
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-[#EBE6DF] text-[#5C564F] p-8">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#EBE6DF] text-[#5C564F] p-8">
                   <Music className="w-10 h-10 mb-3 text-[#9F1239]" />
                   <p className="text-base font-medium text-[#1C1917]">{currentSlide.title}</p>
                 </div>
@@ -392,13 +392,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
               <div className="absolute bottom-0 inset-x-0 p-4 sm:p-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
                 <div className="max-w-lg min-w-0">
-                  <p className="text-[11px] sm:text-xs text-white/80 mb-1">
+                  <p className="text-[11px] sm:text-xs text-white/80 mb-1 truncate">
                     {currentSlide.location} · Fotografía {safeSlideIdx + 1} de {activeSlides.length}
                   </p>
-                  <h2 className="text-lg sm:text-2xl font-serif font-semibold text-white">
+                  <h2 className="text-lg sm:text-2xl font-serif font-semibold text-white truncate">
                     {currentSlide.title}
                   </h2>
-                  <p className="text-xs sm:text-sm text-white/85 mt-1 leading-relaxed line-clamp-3 sm:line-clamp-none">
+                  <p className="text-xs sm:text-sm text-white/85 mt-1 leading-relaxed line-clamp-2 sm:line-clamp-3">
                     {currentSlide.caption}
                   </p>
                 </div>

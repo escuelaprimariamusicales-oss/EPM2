@@ -7,6 +7,7 @@ import {
   Calendar,
   ClipboardCheck,
   Copy,
+  Crop,
   FileDown,
   Globe,
   ImagePlus,
@@ -80,6 +81,7 @@ import {
 import { exportFundDistributionPdf } from '../lib/pdfExport';
 import { NoticeBell } from './NoticeBell';
 import { ScheduleGrid } from './ScheduleGrid';
+import { SlideImageAdjustModal } from './SlideImageAdjustModal';
 
 interface GeneralAdminDashboardProps {
   profile: UserProfile;
@@ -153,6 +155,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   const [hasCustomWebConfig, setHasCustomWebConfig] = useState(false);
   const [confirmResetWeb, setConfirmResetWeb] = useState(false);
   const [expandedOfferEditorIdx, setExpandedOfferEditorIdx] = useState<number | null>(null);
+  const [slideCropDraft, setSlideCropDraft] = useState<{
+    index: number;
+    imageSrc: string;
+    title: string;
+  } | null>(null);
 
   // Feedback & Delete Confirmations
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -1014,17 +1021,24 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     }
   };
 
-  const handleUploadSlideImage = async (index: number, file: File) => {
+  const handleUploadSlideImage = (index: number, file: File) => {
     setErrorMsg(null);
-    try {
-      const dataUrl = await compressImageFileToDataUrl(file, 760, 0.7);
-      setWebForm((prev) => ({
-        ...prev,
-        slides: prev.slides.map((s, i) => (i === index ? { ...s, imageUrl: dataUrl } : s)),
-      }));
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo procesar la fotografía.');
-    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setErrorMsg('No se pudo leer la fotografía seleccionada.');
+        return;
+      }
+      setSlideCropDraft({
+        index,
+        imageSrc: reader.result,
+        title: webForm.slides[index]?.title || `Fotografía ${index + 1}`,
+      });
+    };
+    reader.onerror = () => {
+      setErrorMsg('No se pudo cargar la fotografía seleccionada.');
+    };
+    reader.readAsDataURL(file);
   };
 
   const activeStudyPlansAsOffers: AcademicOfferItem[] = useMemo(
@@ -4366,26 +4380,44 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       key={slide.id || idx}
                       className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-4 flex flex-col md:flex-row gap-4 items-start"
                     >
-                      <div className="w-full md:w-44 shrink-0 space-y-2">
+                      <div className="w-full md:w-48 shrink-0 space-y-2">
                         <img
                           src={slide.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl}
                           alt={slide.title}
-                          className="w-full h-28 object-cover rounded-lg border border-[#E5E0D8] bg-white"
+                          className="w-full aspect-[16/10] object-cover rounded-lg border border-[#E5E0D8] bg-white"
                           referrerPolicy="no-referrer"
                         />
-                        <label className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer">
-                          <ImagePlus className="w-3.5 h-3.5 text-[#9F1239]" />
-                          Subir foto
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) void handleUploadSlideImage(idx, f);
-                            }}
-                          />
-                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <label className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer">
+                            <ImagePlus className="w-3.5 h-3.5 text-[#9F1239] shrink-0" />
+                            <span>Subir foto</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleUploadSlideImage(idx, f);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSlideCropDraft({
+                                index: idx,
+                                imageSrc: slide.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl,
+                                title: slide.title || `Fotografía ${idx + 1}`,
+                              })
+                            }
+                            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer"
+                            title="Ajustar encuadre en el cuadro"
+                          >
+                            <Crop className="w-3.5 h-3.5 text-[#1C1917] shrink-0" />
+                            <span>Ajustar</span>
+                          </button>
+                        </div>
                       </div>
 
                       <div className="flex-1 w-full space-y-2.5">
@@ -5144,6 +5176,25 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           )}
         </main>
       </div>
+
+      {slideCropDraft && (
+        <SlideImageAdjustModal
+          imageSrc={slideCropDraft.imageSrc}
+          slideTitle={slideCropDraft.title}
+          onCancel={() => setSlideCropDraft(null)}
+          onApply={(croppedDataUrl) => {
+            const targetIdx = slideCropDraft.index;
+            setWebForm((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s, i) =>
+                i === targetIdx ? { ...s, imageUrl: croppedDataUrl } : s
+              ),
+            }));
+            setSlideCropDraft(null);
+            setFeedback('Fotografía ajustada al cuadro del carrusel. Recuerda guardar los cambios en la Web.');
+          }}
+        />
+      )}
     </div>
   );
 };
