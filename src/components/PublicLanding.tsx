@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Handshake,
   KeyRound,
+  MonitorPlay,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -38,7 +39,7 @@ import {
   StudyPlan,
   UserRole,
 } from '../types';
-import { sanitizeId } from '../lib/scheduleUtils';
+import { isOnlineBranch, sanitizeId } from '../lib/scheduleUtils';
 
 interface PublicLandingProps {
   onGoogleSignIn: (intendedRole: UserRole, preEnteredCode?: string) => Promise<void>;
@@ -77,6 +78,19 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [submitFolio, setSubmitFolio] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Inscripción Online modal state (exclusivo sucursal EPM ONLINE)
+  const [onlineModalOpen, setOnlineModalOpen] = useState(false);
+  const [onlineStudentName, setOnlineStudentName] = useState('');
+  const [onlineStudentAge, setOnlineStudentAge] = useState('8');
+  const [onlineGuardianName, setOnlineGuardianName] = useState('');
+  const [onlineEmail, setOnlineEmail] = useState('');
+  const [onlinePhone, setOnlinePhone] = useState('');
+  const [onlineInstrument, setOnlineInstrument] = useState(INSTRUMENTS_LIST[0]);
+  const [onlineNotes, setOnlineNotes] = useState('');
+  const [onlineSubmitting, setOnlineSubmitting] = useState(false);
+  const [onlineSubmitFolio, setOnlineSubmitFolio] = useState<string | null>(null);
+  const [onlineFormError, setOnlineFormError] = useState<string | null>(null);
 
   const activeSlides =
     siteConfig.slides && siteConfig.slides.length > 0
@@ -133,8 +147,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
         snap.forEach((d) => list.push(d.data() as Branch));
         list.sort((a, b) => a.name.localeCompare(b.name));
         setBranches(list);
-        if (list.length > 0) {
-          setBranchId((prev) => (prev && list.some((b) => b.id === prev) ? prev : list[0].id));
+        const physicalOnly = list.filter((b) => !isOnlineBranch(b));
+        if (physicalOnly.length > 0) {
+          setBranchId((prev) =>
+            prev && physicalOnly.some((b) => b.id === prev) ? prev : physicalOnly[0].id
+          );
+        } else {
+          setBranchId('');
         }
       },
       (err) => {
@@ -185,14 +204,84 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
     ])
   );
 
+  const physicalBranches = branches.filter((b) => !isOnlineBranch(b));
+  const onlineBranch = branches.find((b) => isOnlineBranch(b)) || null;
+
+  const handleOnlineEnrollSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOnlineFormError(null);
+    setOnlineSubmitFolio(null);
+
+    if (!onlineBranch) {
+      setOnlineFormError(
+        'La sucursal EPM ONLINE aún no está habilitada por Administración General.'
+      );
+      return;
+    }
+
+    const parsedAge = Number(onlineStudentAge);
+    if (!Number.isFinite(parsedAge) || parsedAge < 3 || parsedAge > 99) {
+      setOnlineFormError('Ingresa una edad válida entre 3 y 99 años.');
+      return;
+    }
+
+    if (onlineStudentName.trim().length < 2 || onlineGuardianName.trim().length < 2) {
+      setOnlineFormError('Completa el nombre del alumno y del padre o tutor.');
+      return;
+    }
+
+    if (onlinePhone.trim().length < 6) {
+      setOnlineFormError('Ingresa un teléfono de contacto válido de al menos 6 dígitos.');
+      return;
+    }
+
+    const safeInstrument = (onlineInstrument || 'Piano').trim().slice(0, 80);
+    setOnlineSubmitting(true);
+    try {
+      const folio = sanitizeId(`ONL_${onlineBranch.codePrefix}_${Date.now()}`);
+      const composedNotes = onlineNotes.trim()
+        ? `[INSCRIPCIÓN ONLINE] ${onlineNotes.trim()}`
+        : '[INSCRIPCIÓN ONLINE] Solicitud de inscripción virtual EPM ONLINE';
+      await setDoc(doc(db, 'pre_enrollments', folio), {
+        id: folio,
+        studentName: onlineStudentName.trim().slice(0, 100),
+        studentAge: parsedAge,
+        guardianName: onlineGuardianName.trim().slice(0, 100),
+        email: onlineEmail.trim().slice(0, 140),
+        phone: onlinePhone.trim().slice(0, 30),
+        branchId: onlineBranch.id,
+        branchName: onlineBranch.name.slice(0, 100),
+        branchAdminUid: onlineBranch.adminUid || '',
+        instrument: safeInstrument,
+        preferredShift: 'morning',
+        notes: composedNotes.slice(0, 500),
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setOnlineSubmitFolio(folio);
+      setOnlineStudentName('');
+      setOnlineGuardianName('');
+      setOnlineEmail('');
+      setOnlinePhone('');
+      setOnlineNotes('');
+    } catch (err) {
+      setOnlineFormError(
+        err instanceof Error ? err.message : 'No pudimos completar tu inscripción online.'
+      );
+    } finally {
+      setOnlineSubmitting(false);
+    }
+  };
+
   const handlePreEnrollSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setSubmitFolio(null);
 
-    const selectedBranch = branches.find((b) => b.id === branchId);
+    const selectedBranch = physicalBranches.find((b) => b.id === branchId);
     if (!selectedBranch) {
-      setFormError('Por el momento no hay una sucursal activa seleccionada para recibir solicitudes.');
+      setFormError('Por el momento no hay una sucursal presencial activa seleccionada para recibir solicitudes.');
       return;
     }
 
@@ -204,6 +293,17 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
     if (studentName.trim().length < 2 || guardianName.trim().length < 2) {
       setFormError('Completa el nombre del alumno y del padre o tutor.');
+      return;
+    }
+
+    if (phone.trim().length < 6) {
+      setFormError('Ingresa un teléfono de contacto válido de al menos 6 dígitos.');
+      return;
+    }
+
+    const safeInstrument = (instrument || 'Piano').trim().slice(0, 80);
+    if (safeInstrument.length < 2) {
+      setFormError('Selecciona un instrumento o programa válido.');
       return;
     }
 
@@ -220,7 +320,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
         branchId: selectedBranch.id,
         branchName: selectedBranch.name.slice(0, 100),
         branchAdminUid: selectedBranch.adminUid || '',
-        instrument: instrument.slice(0, 80),
+        instrument: safeInstrument,
         preferredShift,
         notes: notes.trim().slice(0, 500),
         status: 'pending',
@@ -340,20 +440,41 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 {siteConfig.heroSubtitle}
               </p>
 
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
-                <a
-                  href="#preinscripcion"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] transition-colors whitespace-nowrap shrink-0"
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlineFormError(null);
+                    setOnlineSubmitFolio(null);
+                    setOnlineModalOpen(true);
+                  }}
+                  className="w-full inline-flex items-center justify-between gap-3 px-6 py-4 text-base font-semibold text-white bg-[#1C1917] border-2 border-[#9F1239] rounded-xl shadow-lg shadow-[#9F1239]/20 hover:bg-[#9F1239] transition-colors cursor-pointer"
                 >
-                  {siteConfig.heroPrimaryCta}
-                  <ArrowRight className="w-4 h-4" />
-                </a>
-                <a
-                  href="#oferta"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-[#1C1917] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] transition-colors whitespace-nowrap shrink-0"
-                >
-                  {siteConfig.heroSecondaryCta}
-                </a>
+                  <span className="inline-flex items-center gap-3 min-w-0">
+                    <MonitorPlay className="w-5 h-5 text-amber-300 shrink-0" />
+                    <span className="whitespace-nowrap">Inscripción Online</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90 whitespace-nowrap shrink-0">
+                    <span>EPM ONLINE</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </button>
+
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+                  <a
+                    href="#preinscripcion"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-[#9F1239] bg-[#9F1239]/10 border border-[#9F1239]/25 rounded-lg hover:bg-[#9F1239]/15 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {siteConfig.heroPrimaryCta}
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                  <a
+                    href="#oferta"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-[#5C564F] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {siteConfig.heroSecondaryCta}
+                  </a>
+                </div>
               </div>
             </div>
 
@@ -564,13 +685,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               {siteConfig.branchesDescription}
             </p>
 
-            {branches.length === 0 ? (
+            {physicalBranches.length === 0 ? (
               <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 text-sm text-[#5C564F]">
-                Las sucursales están siendo habilitadas por Administración General. Inicia sesión como administrador general para registrar la primera sede.
+                Las sucursales presenciales están siendo habilitadas por Administración General.
               </div>
             ) : (
               <div className="space-y-4">
-                {branches.map((branch) => (
+                {physicalBranches.map((branch) => (
                   <div
                     key={branch.id}
                     className="bg-white border border-[#E5E0D8] rounded-xl p-5"
@@ -714,7 +835,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
-                    Sucursal de preferencia
+                    Sucursal de preferencia (presencial)
                   </label>
                   <select
                     required
@@ -722,10 +843,10 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     onChange={(e) => setBranchId(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
                   >
-                    {branches.length === 0 ? (
-                      <option value="">Sin sucursales registradas</option>
+                    {physicalBranches.length === 0 ? (
+                      <option value="">Sin sucursales presenciales registradas</option>
                     ) : (
-                      branches.map((b) => (
+                      physicalBranches.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.name} ({b.codePrefix})
                         </option>
@@ -797,10 +918,24 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 </p>
                 <button
                   type="submit"
-                  disabled={submitting || branches.length === 0}
+                  disabled={submitting || physicalBranches.length === 0}
                   className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {submitting ? 'Enviando solicitud...' : siteConfig.preEnrollButtonText}
+                </button>
+              </div>
+              <div className="pt-3 border-t border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C564F]">
+                <span>¿Prefieres cursar tus módulos 100% en línea?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlineFormError(null);
+                    setOnlineSubmitFolio(null);
+                    setOnlineModalOpen(true);
+                  }}
+                  className="font-semibold text-[#1C1917] hover:text-[#9F1239] underline cursor-pointer"
+                >
+                  Ir a Inscripción Online (EPM ONLINE) →
                 </button>
               </div>
             </form>
@@ -1015,6 +1150,184 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 {signingIn ? 'Conectando...' : 'Continuar con Google'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Exclusivo Inscripción Online (EPM ONLINE) */}
+      {onlineModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white border border-[#E5E0D8] rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#E5E0D8]">
+              <div>
+                <p className="text-xs font-mono uppercase tracking-wider text-[#9F1239]">
+                  Sucursal Virtual · EPM ONLINE
+                </p>
+                <h3 className="text-2xl font-serif font-semibold text-[#1C1917] mt-0.5">
+                  Inscripción Online
+                </h3>
+                <p className="text-xs text-[#5C564F] mt-1">
+                  Completa tus datos para quedar inscrito en EPM ONLINE y recibir tu acceso al portal «Mis Clases» con 12 módulos virtuales.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOnlineModalOpen(false)}
+                aria-label="Cerrar inscripción online"
+                className="p-1.5 text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {onlineSubmitFolio && (
+              <div className="mb-5 bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="text-xs sm:text-sm text-emerald-950">
+                  <p className="font-semibold">¡Inscripción en EPM ONLINE registrada!</p>
+                  <p className="mt-1">
+                    Folio: <span className="font-mono font-semibold">{onlineSubmitFolio}</span>. El equipo de EPM ONLINE validará tu alta y te enviará tu código para ingresar con Google a «Mis Clases».
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {onlineFormError && (
+              <div className="mb-5 bg-red-50 border border-red-200 text-red-900 rounded-xl p-3.5 text-xs sm:text-sm">
+                {onlineFormError}
+              </div>
+            )}
+
+            <form onSubmit={handleOnlineEnrollSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                    Nombre completo del alumno
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={onlineStudentName}
+                    onChange={(e) => setOnlineStudentName(e.target.value)}
+                    placeholder="Ej. Mateo Ramírez"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                    Edad (años)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={3}
+                    max={99}
+                    value={onlineStudentAge}
+                    onChange={(e) => setOnlineStudentAge(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                    Nombre del padre, madre o tutor
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={onlineGuardianName}
+                    onChange={(e) => setOnlineGuardianName(e.target.value)}
+                    placeholder="Ej. Andrea Ramírez"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                    Teléfono / WhatsApp de contacto
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={onlinePhone}
+                    onChange={(e) => setOnlinePhone(e.target.value)}
+                    placeholder="Ej. 7123 4567"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                    Correo electrónico (opcional)
+                  </label>
+                  <input
+                    type="email"
+                    value={onlineEmail}
+                    onChange={(e) => setOnlineEmail(e.target.value)}
+                    placeholder="correo@ejemplo.com"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                    Instrumento o programa
+                  </label>
+                  <select
+                    value={onlineInstrument}
+                    onChange={(e) => setOnlineInstrument(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  >
+                    {availableInstruments.map((inst) => (
+                      <option key={inst} value={inst}>
+                        {inst}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg px-3.5 py-2.5 text-xs text-[#5C564F]">
+                Sucursal asignada:{' '}
+                <strong className="text-[#1C1917]">
+                  {onlineBranch ? `${onlineBranch.name} (${onlineBranch.codePrefix})` : 'EPM ONLINE'}
+                </strong>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  Nivel actual u observaciones (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={440}
+                  value={onlineNotes}
+                  onChange={(e) => setOnlineNotes(e.target.value)}
+                  placeholder="Cuéntanos si ya tienes instrumento o conocimientos previos."
+                  className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setOnlineModalOpen(false)}
+                  className="px-4 py-2.5 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="submit"
+                  disabled={onlineSubmitting}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-50 cursor-pointer"
+                >
+                  <MonitorPlay className="w-4 h-4" />
+                  <span>{onlineSubmitting ? 'Inscribiendo...' : 'Confirmar Inscripción Online'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

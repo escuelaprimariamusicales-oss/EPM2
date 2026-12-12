@@ -442,3 +442,109 @@ export function evaluateStudentSolvency(
   };
 }
 
+export function isOnlineBranch(
+  branchOrName?: { name?: string; codePrefix?: string } | string | null
+): boolean {
+  if (!branchOrName) return false;
+  if (typeof branchOrName === 'string') {
+    const clean = branchOrName.trim().toUpperCase().replace(/\s+/g, ' ');
+    return clean.includes('EPM ONLINE') || clean === 'EPMONLINE';
+  }
+  const nameClean = (branchOrName.name || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const prefixClean = (branchOrName.codePrefix || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return (
+    nameClean.includes('EPM ONLINE') ||
+    prefixClean === 'EPMONLINE' ||
+    prefixClean === 'ONLINE'
+  );
+}
+
+export function getOnlineClassOrder(moduleNumber: number, weekNumber: number): number {
+  return (moduleNumber - 1) * 4 + weekNumber;
+}
+
+export function makeOnlineClassDocId(
+  branchId: string,
+  moduleNumber: number,
+  weekNumber: number
+): string {
+  return sanitizeId(`${branchId}_M${String(moduleNumber).padStart(2, '0')}_W${weekNumber}`);
+}
+
+export function makeOnlineSubmissionDocId(
+  studentUid: string,
+  moduleNumber: number,
+  weekNumber: number
+): string {
+  return `${studentUid}_M${String(moduleNumber).padStart(2, '0')}_W${weekNumber}`.slice(0, 150);
+}
+
+export function computeMaxUnlockedOnlineClassOrder(
+  submissionsByOrder: Map<
+    number,
+    { activitySubmitted: boolean; evaluationSubmitted: boolean; status: string }
+  >
+): number {
+  let maxUnlocked = 1;
+  for (let order = 1; order <= 47; order++) {
+    const sub = submissionsByOrder.get(order);
+    const completed =
+      !!sub &&
+      ((sub.activitySubmitted && sub.evaluationSubmitted) || sub.status === 'approved');
+    if (!completed) break;
+    maxUnlocked = order + 1;
+  }
+  for (const [order, sub] of submissionsByOrder.entries()) {
+    const completed =
+      (sub.activitySubmitted && sub.evaluationSubmitted) || sub.status === 'approved';
+    if (completed && order + 1 > maxUnlocked) {
+      maxUnlocked = Math.min(48, order + 1);
+    }
+  }
+  return maxUnlocked;
+}
+
+export function parseVideoEmbedUrl(
+  rawUrl: string
+): { type: 'youtube' | 'vimeo' | 'drive' | 'direct' | 'external'; embedUrl: string } | null {
+  const url = (rawUrl || '').trim();
+  if (!url) return null;
+
+  // YouTube
+  const ytMatch = url.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/
+  );
+  if (ytMatch && ytMatch[1]) {
+    return {
+      type: 'youtube',
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`,
+    };
+  }
+
+  // Vimeo
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeoMatch && vimeoMatch[1]) {
+    return {
+      type: 'vimeo',
+      embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}`,
+    };
+  }
+
+  // Google Drive preview
+  const driveMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return {
+      type: 'drive',
+      embedUrl: `https://drive.google.com/file/d/${driveMatch[1]}/preview`,
+    };
+  }
+
+  // Direct MP4 / WebM / Ogg
+  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
+    return { type: 'direct', embedUrl: url };
+  }
+
+  return { type: 'external', embedUrl: url };
+}
+
+

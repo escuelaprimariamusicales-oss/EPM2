@@ -7,6 +7,7 @@ import {
   FileBarChart2,
   LogOut,
   Menu,
+  Video,
   X,
 } from 'lucide-react';
 import {
@@ -24,6 +25,8 @@ import {
   DayOfWeek,
   HourSlot,
   MonthlyReport,
+  OnlineClassContent,
+  OnlineStudentSubmission,
   SlotBooking,
   SlotConfig,
   StudentAttendance,
@@ -32,8 +35,9 @@ import {
   UserProfile,
   WeekSchedule,
 } from '../types';
-import { getWeekKey, makeBookingKey, sanitizeId } from '../lib/scheduleUtils';
+import { getWeekKey, isOnlineBranch, makeBookingKey, sanitizeId } from '../lib/scheduleUtils';
 import { NoticeBell } from './NoticeBell';
+import { OnlineStudentClasses } from './OnlineStudentClasses';
 import { ScheduleGrid } from './ScheduleGrid';
 
 interface StudentDashboardProps {
@@ -41,10 +45,13 @@ interface StudentDashboardProps {
   onSignOut: () => Promise<void>;
 }
 
-type StudentTab = 'horario' | 'progreso' | 'asistencia' | 'reportes';
+type StudentTab = 'mis_clases' | 'horario' | 'progreso' | 'asistencia' | 'reportes';
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onSignOut }) => {
-  const [activeTab, setActiveTab] = useState<StudentTab>('horario');
+  const isOnlineStudent = isOnlineBranch(profile.branchName);
+  const [activeTab, setActiveTab] = useState<StudentTab>(() =>
+    isOnlineBranch(profile.branchName) ? 'mis_clases' : 'horario'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [weekKey, setWeekKey] = useState<string>(() => getWeekKey());
   const [slotConfig, setSlotConfig] = useState<SlotConfig | null>(null);
@@ -54,6 +61,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
   const [progress, setProgress] = useState<StudentProgress | null>(null);
   const [assignedPlan, setAssignedPlan] = useState<StudyPlan | null>(null);
   const [reports, setReports] = useState<MonthlyReport[]>([]);
+  const [onlineClassContents, setOnlineClassContents] = useState<OnlineClassContent[]>([]);
+  const [onlineSubmissions, setOnlineSubmissions] = useState<OnlineStudentSubmission[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -150,6 +159,38 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
     return () => unsub();
   }, [profile.uid]);
 
+  useEffect(() => {
+    if (!isOnlineStudent) {
+      setOnlineClassContents([]);
+      setOnlineSubmissions([]);
+      return;
+    }
+    const unsubContents = onSnapshot(
+      query(collection(db, 'online_class_contents'), where('branchId', '==', profile.branchId)),
+      (snap) => {
+        const list: OnlineClassContent[] = [];
+        snap.forEach((d) => list.push(d.data() as OnlineClassContent));
+        list.sort((a, b) => a.classOrder - b.classOrder);
+        setOnlineClassContents(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'online_class_contents')
+    );
+    const unsubSubs = onSnapshot(
+      query(collection(db, 'online_student_submissions'), where('studentUid', '==', profile.uid)),
+      (snap) => {
+        const list: OnlineStudentSubmission[] = [];
+        snap.forEach((d) => list.push(d.data() as OnlineStudentSubmission));
+        list.sort((a, b) => a.classOrder - b.classOrder);
+        setOnlineSubmissions(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'online_student_submissions')
+    );
+    return () => {
+      unsubContents();
+      unsubSubs();
+    };
+  }, [isOnlineStudent, profile.branchId, profile.uid]);
+
   const handleBookSlot = async (day: DayOfWeek, hour: HourSlot, slotIndex: 1 | 2) => {
     setFeedback(null);
     const scheduleId = `${profile.branchId}_${weekKey}`;
@@ -235,6 +276,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
   }, [attendanceList]);
 
   const navItems: { id: StudentTab; label: string; icon: React.ReactNode }[] = [
+    ...(isOnlineStudent
+      ? [{ id: 'mis_clases' as StudentTab, label: 'Mis Clases', icon: <Video className="w-4 h-4" /> }]
+      : []),
     { id: 'horario', label: 'Horario y reservas', icon: <Calendar className="w-4 h-4" /> },
     { id: 'progreso', label: 'Plan de estudio', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'asistencia', label: 'Mi asistencia', icon: <ClipboardList className="w-4 h-4" /> },
@@ -364,6 +408,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
               <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>{feedback}</span>
             </div>
+          )}
+
+          {activeTab === 'mis_clases' && isOnlineStudent && (
+            <OnlineStudentClasses
+              profile={profile}
+              classContents={onlineClassContents}
+              submissions={onlineSubmissions}
+              onFeedback={(msg) => setFeedback(msg)}
+            />
           )}
 
           {activeTab === 'horario' && (

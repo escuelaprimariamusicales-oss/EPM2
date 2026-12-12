@@ -1143,15 +1143,16 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
       return;
     }
 
+    const ensureMin2 = (val: string | undefined, fallback: string, maxLen: number) => {
+      const cleaned = (val || '').trim().slice(0, maxLen);
+      return cleaned.length >= 2 ? cleaned : fallback;
+    };
+
     const payload = {
       id: 'landing',
-      brandName:
-        (webForm.brandName || DEFAULT_SITE_CONFIG.brandName).trim().slice(0, 100) ||
-        DEFAULT_SITE_CONFIG.brandName,
+      brandName: ensureMin2(webForm.brandName, DEFAULT_SITE_CONFIG.brandName, 100),
       logoUrl: (webForm.logoUrl || DEFAULT_SITE_CONFIG.logoUrl).trim().slice(0, 145000),
-      loginButtonText:
-        (webForm.loginButtonText || DEFAULT_SITE_CONFIG.loginButtonText).trim().slice(0, 60) ||
-        DEFAULT_SITE_CONFIG.loginButtonText,
+      loginButtonText: ensureMin2(webForm.loginButtonText, DEFAULT_SITE_CONFIG.loginButtonText, 60),
       navOfferLabel:
         (webForm.navOfferLabel || DEFAULT_SITE_CONFIG.navOfferLabel).trim().slice(0, 40) ||
         DEFAULT_SITE_CONFIG.navOfferLabel,
@@ -1167,9 +1168,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           .trim()
           .slice(0, 40) || DEFAULT_SITE_CONFIG.navPreEnrollLabel,
       heroEyebrow: webForm.heroEyebrow.trim().slice(0, 140),
-      heroTitle:
-        (webForm.heroTitle || DEFAULT_SITE_CONFIG.heroTitle).trim().slice(0, 200) ||
-        DEFAULT_SITE_CONFIG.heroTitle,
+      heroTitle: ensureMin2(webForm.heroTitle, DEFAULT_SITE_CONFIG.heroTitle, 200),
       heroSubtitle: webForm.heroSubtitle.trim().slice(0, 600),
       heroPrimaryCta:
         (webForm.heroPrimaryCta || DEFAULT_SITE_CONFIG.heroPrimaryCta).trim().slice(0, 60) ||
@@ -1181,34 +1180,30 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
       heroStats: cleanStats,
       slides: cleanSlides,
       offerEyebrow: webForm.offerEyebrow.trim().slice(0, 80),
-      offerTitle:
-        (webForm.offerTitle || DEFAULT_SITE_CONFIG.offerTitle).trim().slice(0, 120) ||
-        DEFAULT_SITE_CONFIG.offerTitle,
+      offerTitle: ensureMin2(webForm.offerTitle, DEFAULT_SITE_CONFIG.offerTitle, 120),
       offerDescription: webForm.offerDescription.trim().slice(0, 400),
       academicOffers: cleanOffers,
       branchesEyebrow: webForm.branchesEyebrow.trim().slice(0, 80),
-      branchesTitle:
-        (webForm.branchesTitle || DEFAULT_SITE_CONFIG.branchesTitle).trim().slice(0, 120) ||
-        DEFAULT_SITE_CONFIG.branchesTitle,
+      branchesTitle: ensureMin2(webForm.branchesTitle, DEFAULT_SITE_CONFIG.branchesTitle, 120),
       branchesDescription: webForm.branchesDescription.trim().slice(0, 400),
       branchScheduleLabel: webForm.branchScheduleLabel.trim().slice(0, 120),
       preEnrollEyebrow: webForm.preEnrollEyebrow.trim().slice(0, 80),
-      preEnrollTitle:
-        (webForm.preEnrollTitle || DEFAULT_SITE_CONFIG.preEnrollTitle).trim().slice(0, 120) ||
-        DEFAULT_SITE_CONFIG.preEnrollTitle,
+      preEnrollTitle: ensureMin2(webForm.preEnrollTitle, DEFAULT_SITE_CONFIG.preEnrollTitle, 120),
       preEnrollDescription: webForm.preEnrollDescription.trim().slice(0, 400),
       preEnrollButtonText:
         (webForm.preEnrollButtonText || DEFAULT_SITE_CONFIG.preEnrollButtonText)
           .trim()
           .slice(0, 60) || DEFAULT_SITE_CONFIG.preEnrollButtonText,
-      morningShiftLabel:
-        (webForm.morningShiftLabel || DEFAULT_SITE_CONFIG.morningShiftLabel)
-          .trim()
-          .slice(0, 80) || DEFAULT_SITE_CONFIG.morningShiftLabel,
-      afternoonShiftLabel:
-        (webForm.afternoonShiftLabel || DEFAULT_SITE_CONFIG.afternoonShiftLabel)
-          .trim()
-          .slice(0, 80) || DEFAULT_SITE_CONFIG.afternoonShiftLabel,
+      morningShiftLabel: ensureMin2(
+        webForm.morningShiftLabel,
+        DEFAULT_SITE_CONFIG.morningShiftLabel,
+        80
+      ),
+      afternoonShiftLabel: ensureMin2(
+        webForm.afternoonShiftLabel,
+        DEFAULT_SITE_CONFIG.afternoonShiftLabel,
+        80
+      ),
       footerText: webForm.footerText.trim().slice(0, 160),
     };
 
@@ -2985,6 +2980,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       <div key={pe.id} className="p-4 text-xs space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-sm text-[#1C1917]">
+                            {pe.notes?.startsWith('[INSCRIPCIÓN ONLINE]') && (
+                              <span className="text-[#9F1239] font-mono text-xs mr-1.5">
+                                [INSCRIPCIÓN ONLINE]
+                              </span>
+                            )}
                             {pe.studentName} ({pe.studentAge} años)
                           </span>
                           <span className="font-mono text-[#5C564F]">{pe.id}</span>

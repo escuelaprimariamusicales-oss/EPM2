@@ -19,6 +19,7 @@ import {
   Search,
   Upload,
   Users,
+  Video,
   Wallet,
   X,
 } from 'lucide-react';
@@ -49,6 +50,8 @@ import {
   INSTRUMENTS_LIST,
   InvitationCode,
   MonthlyReport,
+  OnlineClassContent,
+  OnlineStudentSubmission,
   PaymentSchedule,
   PreEnrollment,
   SlotConfig,
@@ -68,11 +71,14 @@ import {
   getCurrentMonthKey,
   getTodayDateStr,
   getWeekKey,
+  isOnlineBranch,
   makeBookingKey,
   makeCellKey,
   sanitizeId,
 } from '../lib/scheduleUtils';
 import { NoticeBell } from './NoticeBell';
+import { OnlineModulesAdmin } from './OnlineModulesAdmin';
+import { OnlineStudentProgressPanel } from './OnlineStudentProgressPanel';
 import { ScheduleGrid } from './ScheduleGrid';
 
 interface BranchAdminDashboardProps {
@@ -84,6 +90,7 @@ type BranchTab =
   | 'resumen'
   | 'asistencia_gps'
   | 'horario'
+  | 'modulos'
   | 'expedientes'
   | 'reportes'
   | 'operacion';
@@ -110,6 +117,8 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
   const [weekKey, setWeekKey] = useState<string>(() => getWeekKey());
   const [slotConfig, setSlotConfig] = useState<SlotConfig | null>(null);
   const [weekSchedule, setWeekSchedule] = useState<WeekSchedule | null>(null);
+  const [onlineClassContents, setOnlineClassContents] = useState<OnlineClassContent[]>([]);
+  const [onlineSubmissions, setOnlineSubmissions] = useState<OnlineStudentSubmission[]>([]);
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -303,6 +312,40 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
     ];
     return () => unsubs.forEach((u) => u());
   }, [profile.uid, profile.branchId]);
+
+  const isOnlineBranchAccount =
+    isOnlineBranch(branchInfo) || isOnlineBranch(profile.branchName);
+
+  useEffect(() => {
+    if (!isOnlineBranchAccount) {
+      setOnlineClassContents([]);
+      setOnlineSubmissions([]);
+      return;
+    }
+    const unsubContents = onSnapshot(
+      query(collection(db, 'online_class_contents'), where('branchId', '==', profile.branchId)),
+      (snap) => {
+        const list: OnlineClassContent[] = [];
+        snap.forEach((d) => list.push(d.data() as OnlineClassContent));
+        list.sort((a, b) => a.classOrder - b.classOrder);
+        setOnlineClassContents(list);
+      },
+      (e) => handleFirestoreError(e, OperationType.LIST, 'online_class_contents')
+    );
+    const unsubSubs = onSnapshot(
+      query(collection(db, 'online_student_submissions'), where('branchId', '==', profile.branchId)),
+      (snap) => {
+        const list: OnlineStudentSubmission[] = [];
+        snap.forEach((d) => list.push(d.data() as OnlineStudentSubmission));
+        setOnlineSubmissions(list);
+      },
+      (e) => handleFirestoreError(e, OperationType.LIST, 'online_student_submissions')
+    );
+    return () => {
+      unsubContents();
+      unsubSubs();
+    };
+  }, [isOnlineBranchAccount, profile.branchId]);
 
   useEffect(() => {
     const sId = `${profile.branchId}_${weekKey}`;
@@ -1109,6 +1152,9 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
     { id: 'resumen', label: 'Resumen de Sucursal', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'asistencia_gps', label: 'Asistencia GPS + Selfie', icon: <Camera className="w-4 h-4" /> },
     { id: 'horario', label: 'Horario general', icon: <Calendar className="w-4 h-4" /> },
+    ...(isOnlineBranchAccount
+      ? [{ id: 'modulos' as BranchTab, label: 'Módulos de clases', icon: <Video className="w-4 h-4" /> }]
+      : []),
     { id: 'expedientes', label: 'Alumnos y expedientes', icon: <FolderKanban className="w-4 h-4" /> },
     { id: 'reportes', label: 'Reportes mensuales', icon: <FileBarChart2 className="w-4 h-4" /> },
     { id: 'operacion', label: 'Clases e ingresos', icon: <ClipboardCheck className="w-4 h-4" /> },
@@ -1808,6 +1854,19 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             />
           )}
 
+          {/* TAB EPM ONLINE: Módulos de clases (12 módulos x 4 semanas) */}
+          {activeTab === 'modulos' && isOnlineBranchAccount && (
+            <OnlineModulesAdmin
+              branchId={profile.branchId}
+              branchAdminUid={profile.uid}
+              classContents={onlineClassContents}
+              onSavedFeedback={(msg) => {
+                setErrorMsg(null);
+                setFeedback(msg);
+              }}
+            />
+          )}
+
           {/* TAB 3: Alumnos y expedientes (Diseño de dos columnas) */}
           {activeTab === 'expedientes' && (() => {
             const q = studentSearch.trim().toLowerCase();
@@ -2134,6 +2193,11 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                           >
                             <div>
                               <p className="font-semibold text-[#1C1917]">
+                                {pe.notes?.startsWith('[INSCRIPCIÓN ONLINE]') && (
+                                  <span className="text-[#9F1239] font-mono mr-1.5">
+                                    [INSCRIPCIÓN ONLINE]
+                                  </span>
+                                )}
                                 {pe.studentName} ({pe.studentAge} años) · {pe.instrument}
                               </p>
                               <p className="text-[#5C564F]">
@@ -2570,6 +2634,20 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             })}
                           </div>
                         </div>
+                      )}
+
+                      {isOnlineBranchAccount && (
+                        <OnlineStudentProgressPanel
+                          student={selectedStudent}
+                          branchId={profile.branchId}
+                          branchAdminUid={profile.uid}
+                          classContents={onlineClassContents}
+                          submissions={onlineSubmissions}
+                          onFeedback={(msg) => {
+                            setErrorMsg(null);
+                            setFeedback(msg);
+                          }}
+                        />
                       )}
 
                       {/* Recent attendance history for selected student */}

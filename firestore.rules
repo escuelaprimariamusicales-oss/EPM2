@@ -421,6 +421,79 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidOnlineClassContent(data) {
+      return data.keys().hasAll([
+          'id', 'branchId', 'branchAdminUid', 'moduleNumber', 'weekNumber', 'classOrder',
+          'moduleTitle', 'classTitle', 'videoUrl', 'readingTitle', 'readingUrl', 'readingContent',
+          'activityTitle', 'activityInstructions', 'evaluationTitle', 'evaluationInstructions',
+          'isPublished', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'branchId', 'branchAdminUid', 'moduleNumber', 'weekNumber', 'classOrder',
+          'moduleTitle', 'classTitle', 'videoUrl', 'readingTitle', 'readingUrl', 'readingContent',
+          'activityTitle', 'activityInstructions', 'evaluationTitle', 'evaluationInstructions',
+          'isPublished', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.branchId) &&
+        data.branchAdminUid is string && data.branchAdminUid.size() <= 128 &&
+        data.moduleNumber is number && data.moduleNumber >= 1 && data.moduleNumber <= 12 &&
+        data.weekNumber is number && data.weekNumber >= 1 && data.weekNumber <= 4 &&
+        data.classOrder is number && data.classOrder >= 1 && data.classOrder <= 48 &&
+        data.moduleTitle is string && data.moduleTitle.size() <= 100 &&
+        data.classTitle is string && data.classTitle.size() <= 140 &&
+        data.videoUrl is string && data.videoUrl.size() <= 600 &&
+        data.readingTitle is string && data.readingTitle.size() <= 140 &&
+        data.readingUrl is string && data.readingUrl.size() <= 600 &&
+        data.readingContent is string && data.readingContent.size() <= 4000 &&
+        data.activityTitle is string && data.activityTitle.size() <= 140 &&
+        data.activityInstructions is string && data.activityInstructions.size() <= 2500 &&
+        data.evaluationTitle is string && data.evaluationTitle.size() <= 140 &&
+        data.evaluationInstructions is string && data.evaluationInstructions.size() <= 2500 &&
+        data.isPublished is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineStudentSubmission(data) {
+      return data.keys().hasAll([
+          'id', 'branchId', 'branchAdminUid', 'studentUid', 'studentName',
+          'moduleNumber', 'weekNumber', 'classOrder',
+          'activitySubmitted', 'activityResponse', 'activityAttachmentUrl', 'activityGrade', 'activityFeedback',
+          'evaluationSubmitted', 'evaluationResponse', 'evaluationAttachmentUrl', 'evaluationGrade', 'evaluationFeedback',
+          'status', 'submittedAtIso', 'gradedAtIso', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'branchId', 'branchAdminUid', 'studentUid', 'studentName',
+          'moduleNumber', 'weekNumber', 'classOrder',
+          'activitySubmitted', 'activityResponse', 'activityAttachmentUrl', 'activityGrade', 'activityFeedback',
+          'evaluationSubmitted', 'evaluationResponse', 'evaluationAttachmentUrl', 'evaluationGrade', 'evaluationFeedback',
+          'status', 'submittedAtIso', 'gradedAtIso', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.branchId) &&
+        data.branchAdminUid is string && data.branchAdminUid.size() <= 128 &&
+        isValidId(data.studentUid) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100 &&
+        data.moduleNumber is number && data.moduleNumber >= 1 && data.moduleNumber <= 12 &&
+        data.weekNumber is number && data.weekNumber >= 1 && data.weekNumber <= 4 &&
+        data.classOrder is number && data.classOrder >= 1 && data.classOrder <= 48 &&
+        data.activitySubmitted is bool &&
+        data.activityResponse is string && data.activityResponse.size() <= 3000 &&
+        data.activityAttachmentUrl is string && data.activityAttachmentUrl.size() <= 600 &&
+        data.activityGrade is number && data.activityGrade >= -1 && data.activityGrade <= 100 &&
+        data.activityFeedback is string && data.activityFeedback.size() <= 800 &&
+        data.evaluationSubmitted is bool &&
+        data.evaluationResponse is string && data.evaluationResponse.size() <= 3000 &&
+        data.evaluationAttachmentUrl is string && data.evaluationAttachmentUrl.size() <= 600 &&
+        data.evaluationGrade is number && data.evaluationGrade >= -1 && data.evaluationGrade <= 100 &&
+        data.evaluationFeedback is string && data.evaluationFeedback.size() <= 800 &&
+        data.status in ['in_progress', 'submitted', 'approved', 'needs_revision'] &&
+        data.submittedAtIso is string && data.submittedAtIso.size() <= 40 &&
+        data.gradedAtIso is string && data.gradedAtIso.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Collection Match Rules
     // ---------------------------------------------------------
@@ -918,6 +991,102 @@ service cloud.firestore {
         incoming().id == configId &&
         incoming().updatedAt == request.time;
       allow delete: if isGeneralAdmin() && isValidId(configId);
+    }
+
+    // 16. EPM ONLINE Class Contents (12 modules x 4 weeks)
+    match /online_class_contents/{classId} {
+      allow get: if isSignedIn() && isValidId(classId) && (
+        isGeneralAdmin() ||
+        isBranchAdminOf(existing().branchId) ||
+        isStudentOf(existing().branchId) ||
+        isPartnerOf(existing().branchId)
+      );
+      allow list: if isSignedIn() && (
+        isBootstrappedAdmin() ||
+        existing().branchAdminUid == request.auth.uid ||
+        isBranchAdminOf(existing().branchId) ||
+        isStudentOf(existing().branchId)
+      );
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(classId) &&
+        isValidOnlineClassContent(incoming()) &&
+        incoming().id == classId &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/branches/$(incoming().branchId)) && (
+          isGeneralAdmin() || isBranchAdminOf(incoming().branchId)
+        );
+      allow update: if isSignedIn() && isEmailVerified() && isValidId(classId) &&
+        isValidOnlineClassContent(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().moduleNumber == existing().moduleNumber &&
+        incoming().weekNumber == existing().weekNumber &&
+        incoming().classOrder == existing().classOrder &&
+        incoming().updatedAt == request.time && (
+          isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+        );
+      allow delete: if isSignedIn() && isEmailVerified() && isValidId(classId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
+    }
+
+    // 17. EPM ONLINE Student Submissions & Grades
+    match /online_student_submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (
+        isGeneralAdmin() ||
+        existing().studentUid == request.auth.uid ||
+        existing().branchAdminUid == request.auth.uid ||
+        isBranchAdminOf(existing().branchId)
+      );
+      allow list: if isSignedIn() && (
+        isBootstrappedAdmin() ||
+        existing().studentUid == request.auth.uid ||
+        existing().branchAdminUid == request.auth.uid ||
+        isBranchAdminOf(existing().branchId)
+      );
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(submissionId) &&
+        isValidOnlineStudentSubmission(incoming()) &&
+        incoming().id == submissionId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/branches/$(incoming().branchId)) && (
+          isGeneralAdmin() ||
+          isBranchAdminOf(incoming().branchId) ||
+          (
+            isStudentOf(incoming().branchId) &&
+            incoming().studentUid == request.auth.uid &&
+            incoming().activityGrade == -1 &&
+            incoming().evaluationGrade == -1 &&
+            incoming().activityFeedback == '' &&
+            incoming().evaluationFeedback == '' &&
+            incoming().gradedAtIso == '' &&
+            incoming().status in ['in_progress', 'submitted']
+          )
+        );
+      allow update: if isSignedIn() && isEmailVerified() && isValidId(submissionId) &&
+        isValidOnlineStudentSubmission(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().studentUid == existing().studentUid &&
+        incoming().moduleNumber == existing().moduleNumber &&
+        incoming().weekNumber == existing().weekNumber &&
+        incoming().classOrder == existing().classOrder &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isGeneralAdmin() ||
+          isBranchAdminOf(existing().branchId) ||
+          (
+            existing().studentUid == request.auth.uid &&
+            existing().status != 'approved' &&
+            isStudentOf(existing().branchId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'activitySubmitted', 'activityResponse', 'activityAttachmentUrl',
+              'evaluationSubmitted', 'evaluationResponse', 'evaluationAttachmentUrl',
+              'status', 'submittedAtIso', 'updatedAt'
+            ]) &&
+            incoming().status in ['in_progress', 'submitted']
+          )
+        );
+      allow delete: if isGeneralAdmin() && isValidId(submissionId);
     }
   }
 }

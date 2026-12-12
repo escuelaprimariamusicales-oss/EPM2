@@ -355,6 +355,59 @@ export interface MonthlyReport {
   createdAt?: unknown;
 }
 
+export interface OnlineClassContent {
+  id: string; // `${branchId}_M${pad2(moduleNumber)}_W${weekNumber}`
+  branchId: string;
+  branchAdminUid: string;
+  moduleNumber: number; // 1..12
+  weekNumber: number; // 1..4
+  classOrder: number; // 1..48
+  moduleTitle: string;
+  classTitle: string;
+  videoUrl: string;
+  readingTitle: string;
+  readingUrl: string;
+  readingContent: string;
+  activityTitle: string;
+  activityInstructions: string;
+  evaluationTitle: string;
+  evaluationInstructions: string;
+  isPublished: boolean;
+  updatedAt?: unknown;
+}
+
+export type OnlineSubmissionStatus =
+  | 'in_progress'
+  | 'submitted'
+  | 'approved'
+  | 'needs_revision';
+
+export interface OnlineStudentSubmission {
+  id: string; // `${studentUid}_M${pad2(moduleNumber)}_W${weekNumber}`
+  branchId: string;
+  branchAdminUid: string;
+  studentUid: string;
+  studentName: string;
+  moduleNumber: number; // 1..12
+  weekNumber: number; // 1..4
+  classOrder: number; // 1..48
+  activitySubmitted: boolean;
+  activityResponse: string;
+  activityAttachmentUrl: string;
+  activityGrade: number; // -1 = sin calificar, 0..100
+  activityFeedback: string;
+  evaluationSubmitted: boolean;
+  evaluationResponse: string;
+  evaluationAttachmentUrl: string;
+  evaluationGrade: number; // -1 = sin calificar, 0..100
+  evaluationFeedback: string;
+  status: OnlineSubmissionStatus;
+  submittedAtIso: string;
+  gradedAtIso: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export const INSTRUMENTS_LIST = [
   'Piano',
   'Violín',

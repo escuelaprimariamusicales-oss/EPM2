@@ -386,6 +386,74 @@
         "preEnrollEyebrow", "preEnrollTitle", "preEnrollDescription", "preEnrollButtonText",
         "morningShiftLabel", "afternoonShiftLabel", "footerText", "updatedAt"
       ]
+    },
+    "OnlineClassContent": {
+      "title": "OnlineClassContent",
+      "description": "Contenido de clase semanal (12 módulos x 4 semanas) exclusivo de la sucursal EPM ONLINE.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 150, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "moduleNumber": { "type": "number" },
+        "weekNumber": { "type": "number" },
+        "classOrder": { "type": "number" },
+        "moduleTitle": { "type": "string", "maxLength": 100 },
+        "classTitle": { "type": "string", "maxLength": 140 },
+        "videoUrl": { "type": "string", "maxLength": 600 },
+        "readingTitle": { "type": "string", "maxLength": 140 },
+        "readingUrl": { "type": "string", "maxLength": 600 },
+        "readingContent": { "type": "string", "maxLength": 4000 },
+        "activityTitle": { "type": "string", "maxLength": 140 },
+        "activityInstructions": { "type": "string", "maxLength": 2500 },
+        "evaluationTitle": { "type": "string", "maxLength": 140 },
+        "evaluationInstructions": { "type": "string", "maxLength": 2500 },
+        "isPublished": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "branchId", "branchAdminUid", "moduleNumber", "weekNumber", "classOrder",
+        "moduleTitle", "classTitle", "videoUrl", "readingTitle", "readingUrl", "readingContent",
+        "activityTitle", "activityInstructions", "evaluationTitle", "evaluationInstructions",
+        "isPublished", "updatedAt"
+      ]
+    },
+    "OnlineStudentSubmission": {
+      "title": "OnlineStudentSubmission",
+      "description": "Entregas y calificaciones de actividad y evaluación semanal para alumnos de EPM ONLINE.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 150, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "moduleNumber": { "type": "number" },
+        "weekNumber": { "type": "number" },
+        "classOrder": { "type": "number" },
+        "activitySubmitted": { "type": "boolean" },
+        "activityResponse": { "type": "string", "maxLength": 3000 },
+        "activityAttachmentUrl": { "type": "string", "maxLength": 600 },
+        "activityGrade": { "type": "number" },
+        "activityFeedback": { "type": "string", "maxLength": 800 },
+        "evaluationSubmitted": { "type": "boolean" },
+        "evaluationResponse": { "type": "string", "maxLength": 3000 },
+        "evaluationAttachmentUrl": { "type": "string", "maxLength": 600 },
+        "evaluationGrade": { "type": "number" },
+        "evaluationFeedback": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["in_progress", "submitted", "approved", "needs_revision"] },
+        "submittedAtIso": { "type": "string", "maxLength": 40 },
+        "gradedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "branchId", "branchAdminUid", "studentUid", "studentName",
+        "moduleNumber", "weekNumber", "classOrder",
+        "activitySubmitted", "activityResponse", "activityAttachmentUrl", "activityGrade", "activityFeedback",
+        "evaluationSubmitted", "evaluationResponse", "evaluationAttachmentUrl", "evaluationGrade", "evaluationFeedback",
+        "status", "submittedAtIso", "gradedAtIso", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -407,6 +475,8 @@
     "/admin_agendas/{agendaId}": { "schema": { "$ref": "#/entities/AdminAgenda" }, "description": "Agenda diaria asignada a administradores de sucursal" },
     "/student_progress/{studentUid}": { "schema": { "$ref": "#/entities/StudentProgress" }, "description": "Avance de plan de estudio por alumno" },
     "/monthly_reports/{reportId}": { "schema": { "$ref": "#/entities/MonthlyReport" }, "description": "Reportes mensuales de desempeño" },
-    "/site_config/{configId}": { "schema": { "$ref": "#/entities/SiteLandingConfig" }, "description": "Configuración pública editable de la portada web" }
+    "/site_config/{configId}": { "schema": { "$ref": "#/entities/SiteLandingConfig" }, "description": "Configuración pública editable de la portada web" },
+    "/online_class_contents/{classId}": { "schema": { "$ref": "#/entities/OnlineClassContent" }, "description": "Módulos semanales de clases para EPM ONLINE" },
+    "/online_student_submissions/{submissionId}": { "schema": { "$ref": "#/entities/OnlineStudentSubmission" }, "description": "Entregas y calificaciones de alumnos de EPM ONLINE" }
   }
 }
