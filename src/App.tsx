@@ -5,9 +5,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './lib/firebase';
-import { GENERAL_ADMIN_EMAIL, UserProfile, UserRole } from './types';
+import { applySalvadoranThemeToDocument } from './lib/salvadoranThemes';
+import { GENERAL_ADMIN_EMAIL, SiteLandingConfig, UserProfile, UserRole } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PublicLanding } from './components/PublicLanding';
 import { InviteActivationGate } from './components/InviteActivationGate';
@@ -107,6 +108,24 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'site_config', 'landing'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as Partial<SiteLandingConfig>;
+          applySalvadoranThemeToDocument(data.holidayTheme || 'default');
+        } else {
+          applySalvadoranThemeToDocument('default');
+        }
+      },
+      () => {
+        applySalvadoranThemeToDocument('default');
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
@@ -149,7 +168,7 @@ function AppShell() {
 
   if (!authReady || (firebaseUser && profileLoading)) {
     return (
-      <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <img
             src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
@@ -157,7 +176,7 @@ function AppShell() {
             className="w-14 h-14 object-contain"
             referrerPolicy="no-referrer"
           />
-          <p className="text-sm font-medium text-[#5C564F]">
+          <p className="text-sm font-medium text-epm-muted">
             Cargando plataforma Escuela Primaria Musical...
           </p>
         </div>

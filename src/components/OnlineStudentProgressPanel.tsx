@@ -169,30 +169,30 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
   };
 
   return (
-    <div className="pt-4 border-t border-[#E5E0D8] space-y-4">
+    <div className="pt-4 border-t border-epm-border space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-[#1C1917]">
+          <h3 className="text-sm font-semibold text-epm-ink">
             Avance en Módulos de clases (EPM ONLINE)
           </h3>
-          <p className="text-[11px] text-[#5C564F]">
+          <p className="text-[11px] text-epm-muted">
             Revisa actividades y evaluaciones por semana o aprueba módulos superados.
           </p>
         </div>
         <div className="text-right">
-          <span className="text-xs font-mono tabular-nums font-semibold text-[#9F1239]">
+          <span className="text-xs font-mono tabular-nums font-semibold text-epm-accent">
             {completedCount}/48 semanas
           </span>
-          <p className="text-[10px] text-[#5C564F] font-mono tabular-nums">
+          <p className="text-[10px] text-epm-muted font-mono tabular-nums">
             Habilitado hasta clase #{maxUnlockedOrder}
           </p>
         </div>
       </div>
 
       {/* Progress bar */}
-      <div className="w-full h-2 bg-[#FAF8F4] border border-[#E5E0D8] rounded-full overflow-hidden">
+      <div className="w-full h-2 bg-epm-canvas border border-epm-border rounded-full overflow-hidden">
         <div
-          className="h-full bg-[#9F1239] transition-all"
+          className="h-full bg-epm-accent transition-all"
           style={{ width: `${Math.round((completedCount / 48) * 100)}%` }}
         />
       </div>
@@ -246,18 +246,18 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
               }}
               className={`px-2 py-1.5 rounded-lg border text-center transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#9F1239] text-white border-[#9F1239]'
+                  ? 'bg-epm-accent text-white border-epm-accent'
                   : hasPending
                     ? 'bg-amber-50 text-amber-950 border-amber-300'
                     : doneWeeks === 4
                       ? 'bg-emerald-50 text-emerald-950 border-emerald-200'
-                      : 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8]'
+                      : 'bg-epm-canvas text-epm-ink border-epm-border'
               }`}
             >
               <p className="text-[11px] font-semibold">M{mod}</p>
               <p
                 className={`text-[10px] font-mono tabular-nums ${
-                  active ? 'text-white/85' : 'text-[#5C564F]'
+                  active ? 'text-white/85' : 'text-epm-muted'
                 }`}
               >
                 {doneWeeks}/4
@@ -289,14 +289,14 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
               onClick={() => setSelectedWeek(wk)}
               className={`px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                  : 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8] hover:bg-white'
+                  ? 'bg-epm-ink text-white border-epm-ink'
+                  : 'bg-epm-canvas text-epm-ink border-epm-border hover:bg-white'
               }`}
             >
               <p className="text-[11px] font-semibold">Semana {wk}</p>
               <p
                 className={`text-[10px] truncate ${
-                  active ? 'text-white/80' : 'text-[#5C564F]'
+                  active ? 'text-white/80' : 'text-epm-muted'
                 }`}
               >
                 {statusLabel}
@@ -307,14 +307,14 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
       </div>
 
       {/* Grading & Review Card for selected module + week */}
-      <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E0D8] pb-2.5">
+      <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-epm-border pb-2.5">
           <div>
-            <p className="text-xs font-semibold text-[#1C1917]">
+            <p className="text-xs font-semibold text-epm-ink">
               Módulo {selectedModule} · Semana {selectedWeek}
               {currentClassContent?.classTitle ? ` — ${currentClassContent.classTitle}` : ''}
             </p>
-            <p className="text-[11px] text-[#5C564F]">
+            <p className="text-[11px] text-epm-muted">
               {currentSub?.submittedAtIso
                 ? `Última entrega: ${currentSub.submittedAtIso}`
                 : 'El alumno aún no ha enviado evidencia en esta semana.'}
@@ -327,7 +327,7 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
             </span>
           )}
           {currentSub?.status === 'needs_revision' && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#9F1239]">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-epm-accent">
               <AlertTriangle className="w-3.5 h-3.5" />
               Corrección solicitada
             </span>
@@ -335,28 +335,28 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
         </div>
 
         {/* Activity Review */}
-        <div className="bg-white border border-[#E5E0D8] rounded-lg p-3 space-y-2">
+        <div className="bg-white border border-epm-border rounded-lg p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#1C1917]">
+            <p className="text-xs font-semibold text-epm-ink">
               Actividad{currentClassContent?.activityTitle ? `: ${currentClassContent.activityTitle}` : ''}
             </p>
-            <span className="text-[11px] font-medium text-[#5C564F]">
+            <span className="text-[11px] font-medium text-epm-muted">
               {currentSub?.activitySubmitted ? 'Enviada' : 'Sin enviar'}
             </span>
           </div>
           {currentSub?.activityResponse ? (
-            <p className="text-xs text-[#1C1917] bg-[#FAF8F4] p-2.5 rounded border border-[#E5E0D8] whitespace-pre-wrap">
+            <p className="text-xs text-epm-ink bg-epm-canvas p-2.5 rounded border border-epm-border whitespace-pre-wrap">
               {currentSub.activityResponse}
             </p>
           ) : (
-            <p className="text-[11px] text-[#5C564F]">Sin respuesta escrita del alumno.</p>
+            <p className="text-[11px] text-epm-muted">Sin respuesta escrita del alumno.</p>
           )}
           {currentSub?.activityAttachmentUrl && (
             <a
               href={currentSub.activityAttachmentUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9F1239] hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-epm-accent hover:underline"
             >
               <ExternalLink className="w-3 h-3" />
               Ver enlace adjunto de actividad
@@ -364,7 +364,7 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
           )}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
             <div>
-              <label className="block text-[10px] font-medium text-[#5C564F] mb-1">
+              <label className="block text-[10px] font-medium text-epm-muted mb-1">
                 Nota actividad (0–100)
               </label>
               <input
@@ -374,11 +374,11 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
                 value={activityGradeInput}
                 onChange={(e) => setActivityGradeInput(e.target.value)}
                 placeholder="100"
-                className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                className="w-full px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-medium text-[#5C564F] mb-1">
+              <label className="block text-[10px] font-medium text-epm-muted mb-1">
                 Retroalimentación de actividad
               </label>
               <input
@@ -387,35 +387,35 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
                 value={activityFeedbackInput}
                 onChange={(e) => setActivityFeedbackInput(e.target.value)}
                 placeholder="Comentarios sobre la práctica..."
-                className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                className="w-full px-2.5 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
               />
             </div>
           </div>
         </div>
 
         {/* Evaluation Review */}
-        <div className="bg-white border border-[#E5E0D8] rounded-lg p-3 space-y-2">
+        <div className="bg-white border border-epm-border rounded-lg p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#1C1917]">
+            <p className="text-xs font-semibold text-epm-ink">
               Evaluación{currentClassContent?.evaluationTitle ? `: ${currentClassContent.evaluationTitle}` : ''}
             </p>
-            <span className="text-[11px] font-medium text-[#5C564F]">
+            <span className="text-[11px] font-medium text-epm-muted">
               {currentSub?.evaluationSubmitted ? 'Enviada' : 'Sin enviar'}
             </span>
           </div>
           {currentSub?.evaluationResponse ? (
-            <p className="text-xs text-[#1C1917] bg-[#FAF8F4] p-2.5 rounded border border-[#E5E0D8] whitespace-pre-wrap">
+            <p className="text-xs text-epm-ink bg-epm-canvas p-2.5 rounded border border-epm-border whitespace-pre-wrap">
               {currentSub.evaluationResponse}
             </p>
           ) : (
-            <p className="text-[11px] text-[#5C564F]">Sin respuesta escrita del alumno.</p>
+            <p className="text-[11px] text-epm-muted">Sin respuesta escrita del alumno.</p>
           )}
           {currentSub?.evaluationAttachmentUrl && (
             <a
               href={currentSub.evaluationAttachmentUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9F1239] hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-epm-accent hover:underline"
             >
               <ExternalLink className="w-3 h-3" />
               Ver enlace adjunto de evaluación
@@ -423,7 +423,7 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
           )}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
             <div>
-              <label className="block text-[10px] font-medium text-[#5C564F] mb-1">
+              <label className="block text-[10px] font-medium text-epm-muted mb-1">
                 Nota evaluación (0–100)
               </label>
               <input
@@ -433,11 +433,11 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
                 value={evaluationGradeInput}
                 onChange={(e) => setEvaluationGradeInput(e.target.value)}
                 placeholder="100"
-                className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                className="w-full px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-medium text-[#5C564F] mb-1">
+              <label className="block text-[10px] font-medium text-epm-muted mb-1">
                 Retroalimentación de evaluación
               </label>
               <input
@@ -446,7 +446,7 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
                 value={evaluationFeedbackInput}
                 onChange={(e) => setEvaluationFeedbackInput(e.target.value)}
                 placeholder="Observaciones finales de la evaluación..."
-                className="w-full px-2.5 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                className="w-full px-2.5 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
               />
             </div>
           </div>
@@ -457,7 +457,7 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
             type="button"
             disabled={saving}
             onClick={() => void handleSaveGrade('approved')}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black disabled:opacity-50 cursor-pointer"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black disabled:opacity-50 cursor-pointer"
           >
             <Award className="w-3.5 h-3.5" />
             <span>
@@ -470,7 +470,7 @@ export const OnlineStudentProgressPanel: React.FC<OnlineStudentProgressPanelProp
             type="button"
             disabled={saving || !currentSub}
             onClick={() => void handleSaveGrade('needs_revision')}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium border border-[#E5E0D8] bg-white text-[#9F1239] rounded-lg hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium border border-epm-border bg-white text-epm-accent rounded-lg hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Solicitar corrección</span>

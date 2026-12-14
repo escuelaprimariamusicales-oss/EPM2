@@ -1,3 +1,5 @@
+import type { SalvadoranThemeId } from './lib/salvadoranThemes';
+
 export type UserRole = 'general_admin' | 'branch_admin' | 'partner' | 'student';
 
 export type DayOfWeek = 'lunes' | 'martes' | 'miercoles' | 'jueves' | 'viernes';
@@ -520,6 +522,7 @@ export interface SiteLandingConfig {
   morningShiftLabel: string;
   afternoonShiftLabel: string;
   footerText: string;
+  holidayTheme?: SalvadoranThemeId;
   updatedAt?: unknown;
 }
 
@@ -562,5 +565,6 @@ export const DEFAULT_SITE_CONFIG: SiteLandingConfig = {
   morningShiftLabel: 'Matutino (08:00 – 12:00)',
   afternoonShiftLabel: 'Vespertino (13:30 – 16:00)',
   footerText: 'Escuela Primaria Musical · Gestión Académica',
+  holidayTheme: 'default',
 };
 

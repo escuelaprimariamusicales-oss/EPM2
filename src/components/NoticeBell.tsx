@@ -114,22 +114,22 @@ export const NoticeBell: React.FC<NoticeBellProps> = ({ uid, role, branchId, onM
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Campana de avisos"
-        className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#E5E0D8] bg-white text-[#1C1917] hover:bg-[#FAF8F4] transition-colors cursor-pointer"
+        className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg border border-epm-border bg-white text-epm-ink hover:bg-epm-canvas transition-colors cursor-pointer"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-md bg-[#9F1239] text-white text-[11px] font-mono tabular-nums font-semibold flex items-center justify-center">
+          <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-md bg-epm-accent text-white text-[11px] font-mono tabular-nums font-semibold flex items-center justify-center">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 bg-white border border-[#E5E0D8] rounded-xl shadow-lg z-50 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5E0D8] bg-[#FAF8F4]">
+        <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 bg-white border border-epm-border rounded-xl shadow-lg z-50 overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-epm-border bg-epm-canvas">
             <div>
-              <h3 className="text-sm font-semibold text-[#1C1917]">Campana de avisos</h3>
-              <p className="text-xs text-[#5C564F]">
+              <h3 className="text-sm font-semibold text-epm-ink">Campana de avisos</h3>
+              <p className="text-xs text-epm-muted">
                 {unreadCount > 0 ? `${unreadCount} sin leer` : 'Todos los avisos al día'}
               </p>
             </div>
@@ -138,7 +138,7 @@ export const NoticeBell: React.FC<NoticeBellProps> = ({ uid, role, branchId, onM
                 <button
                   type="button"
                   onClick={markAllRead}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-epm-accent hover:underline cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   Leer todo
@@ -148,16 +148,16 @@ export const NoticeBell: React.FC<NoticeBellProps> = ({ uid, role, branchId, onM
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Cerrar avisos"
-                className="p-1 text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+                className="p-1 text-epm-muted hover:text-epm-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-[#E5E0D8]">
+          <div className="max-h-80 overflow-y-auto divide-y divide-epm-border">
             {visibleNotices.length === 0 ? (
-              <div className="p-6 text-center text-sm text-[#5C564F]">
+              <div className="p-6 text-center text-sm text-epm-muted">
                 No hay avisos publicados por el momento.
               </div>
             ) : (
@@ -166,16 +166,16 @@ export const NoticeBell: React.FC<NoticeBellProps> = ({ uid, role, branchId, onM
                 return (
                   <div
                     key={notice.id}
-                    className={`p-4 transition-colors ${isUnread ? 'bg-[#FAF8F4]/70' : 'bg-white'}`}
+                    className={`p-4 transition-colors ${isUnread ? 'bg-epm-canvas/70' : 'bg-white'}`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#5C564F] mb-1">
+                    <div className="flex items-center justify-between gap-2 text-xs text-epm-muted mb-1">
                       <span>
                         {notice.priority === 'important' ? 'Aviso prioritario' : 'Comunicado'} · {notice.authorName}
                       </span>
-                      {isUnread && <span className="font-semibold text-[#9F1239]">Nuevo</span>}
+                      {isUnread && <span className="font-semibold text-epm-accent">Nuevo</span>}
                     </div>
-                    <p className="text-sm font-semibold text-[#1C1917] mb-1">{notice.title}</p>
-                    <p className="text-xs text-[#5C564F] leading-relaxed">{notice.message}</p>
+                    <p className="text-sm font-semibold text-epm-ink mb-1">{notice.title}</p>
+                    <p className="text-xs text-epm-muted leading-relaxed">{notice.message}</p>
                   </div>
                 );
               })
@@ -183,14 +183,14 @@ export const NoticeBell: React.FC<NoticeBellProps> = ({ uid, role, branchId, onM
           </div>
 
           {onManageClick && (
-            <div className="px-4 py-2.5 border-t border-[#E5E0D8] bg-[#FAF8F4] flex justify-end">
+            <div className="px-4 py-2.5 border-t border-epm-border bg-epm-canvas flex justify-end">
               <button
                 type="button"
                 onClick={() => {
                   setOpen(false);
                   onManageClick();
                 }}
-                className="text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                className="text-xs font-medium text-epm-accent hover:underline cursor-pointer"
               >
                 Publicar o administrar avisos
               </button>

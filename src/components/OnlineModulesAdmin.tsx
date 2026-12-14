@@ -144,31 +144,31 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
   return (
     <div className="space-y-6">
       {/* Header summary */}
-      <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-wider text-[#5C564F]">
+          <p className="text-xs uppercase tracking-wider text-epm-muted">
             Aula Virtual Exclusiva · EPM ONLINE
           </p>
-          <h2 className="text-xl sm:text-2xl font-serif font-semibold text-[#1C1917] mt-0.5">
+          <h2 className="text-xl sm:text-2xl font-serif font-semibold text-epm-ink mt-0.5">
             Módulos de clases (12 módulos · 4 semanas por módulo)
           </h2>
-          <p className="text-xs text-[#5C564F] mt-1">
+          <p className="text-xs text-epm-muted mt-1">
             Carga 1 video, 1 material de lectura, 1 actividad y 1 evaluación por cada semana. Las clases sin publicar mostrarán «Contenido exclusivo próximamente».
           </p>
         </div>
-        <div className="shrink-0 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl px-4 py-3 text-left sm:text-right">
-          <p className="text-[11px] text-[#5C564F]">Clases publicadas</p>
-          <p className="text-2xl font-serif font-semibold text-[#9F1239] tabular-nums">
+        <div className="shrink-0 bg-epm-canvas border border-epm-border rounded-xl px-4 py-3 text-left sm:text-right">
+          <p className="text-[11px] text-epm-muted">Clases publicadas</p>
+          <p className="text-2xl font-serif font-semibold text-epm-accent tabular-nums">
             {totalPublishedCount} / 48
           </p>
         </div>
       </div>
 
       {/* 12-Module Selector */}
-      <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 space-y-4">
+      <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[#1C1917]">1. Selecciona el módulo</h3>
-          <span className="text-xs text-[#5C564F] tabular-nums">
+          <h3 className="text-sm font-semibold text-epm-ink">1. Selecciona el módulo</h3>
+          <span className="text-xs text-epm-muted tabular-nums">
             Módulo {selectedModule} de 12
           </span>
         </div>
@@ -189,14 +189,14 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                 }}
                 className={`text-left p-3 rounded-xl border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#9F1239] text-white border-[#9F1239]'
-                    : 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8] hover:border-[#9F1239]/50'
+                    ? 'bg-epm-accent text-white border-epm-accent'
+                    : 'bg-epm-canvas text-epm-ink border-epm-border hover:border-epm-accent/50'
                 }`}
               >
                 <p className="text-xs font-semibold">Módulo {modNum}</p>
                 <p
                   className={`text-[11px] mt-1 font-mono tabular-nums ${
-                    active ? 'text-white/85' : 'text-[#5C564F]'
+                    active ? 'text-white/85' : 'text-epm-muted'
                   }`}
                 >
                   {publishedWeeks}/4 semanas
@@ -207,9 +207,9 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
         </div>
 
         {/* 4-Week Selector */}
-        <div className="pt-4 border-t border-[#E5E0D8] space-y-3">
+        <div className="pt-4 border-t border-epm-border space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-[#1C1917]">
+            <h3 className="text-sm font-semibold text-epm-ink">
               2. Semanas del Módulo {selectedModule}
             </h3>
             <div className="grid grid-cols-2 sm:flex items-center gap-2">
@@ -224,8 +224,8 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                     onClick={() => setSelectedWeek(wk)}
                     className={`px-3.5 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                        : 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8] hover:bg-white'
+                        ? 'bg-epm-ink text-white border-epm-ink'
+                        : 'bg-epm-canvas text-epm-ink border-epm-border hover:bg-white'
                     }`}
                   >
                     {isPub ? (
@@ -237,7 +237,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                     ) : (
                       <EyeOff
                         className={`w-3.5 h-3.5 shrink-0 ${
-                          active ? 'text-white/70' : 'text-[#5C564F]'
+                          active ? 'text-white/70' : 'text-epm-muted'
                         }`}
                       />
                     )}
@@ -256,20 +256,20 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
           e.preventDefault();
           void persistClass(true);
         }}
-        className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-6"
+        className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-6"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E0D8]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-epm-border">
           <div>
-            <p className="text-xs font-mono text-[#9F1239]">
+            <p className="text-xs font-mono text-epm-accent">
               Módulo {selectedModule} · Semana {selectedWeek} (Clase {getOnlineClassOrder(selectedModule, selectedWeek)} de 48)
             </p>
-            <h3 className="text-lg font-serif font-semibold text-[#1C1917]">
+            <h3 className="text-lg font-serif font-semibold text-epm-ink">
               Contenido semanal de la clase
             </h3>
           </div>
           <span
             className={`text-xs font-medium ${
-              currentDoc?.isPublished ? 'text-emerald-800' : 'text-[#5C564F]'
+              currentDoc?.isPublished ? 'text-emerald-800' : 'text-epm-muted'
             }`}
           >
             Estado actual: {currentDoc?.isPublished ? 'Publicado para alumnos' : 'Sin publicar (Próximamente)'}
@@ -284,7 +284,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-[#1C1917] mb-1">
+            <label className="block text-xs font-medium text-epm-ink mb-1">
               Nombre del Módulo {selectedModule}
             </label>
             <input
@@ -293,11 +293,11 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               value={moduleTitle}
               onChange={(e) => setModuleTitle(e.target.value)}
               placeholder={`Módulo ${selectedModule}`}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#1C1917] mb-1">
+            <label className="block text-xs font-medium text-epm-ink mb-1">
               Título de la clase (Semana {selectedWeek})
             </label>
             <input
@@ -306,7 +306,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               value={classTitle}
               onChange={(e) => setClassTitle(e.target.value)}
               placeholder={`Ej. Postura, digitación y lectura rítmica`}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
             />
           </div>
         </div>
@@ -314,13 +314,13 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
         {/* 4 Content Boxes: Video, Lectura, Actividad, Evaluación */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Cuadro 1: Video */}
-          <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917]">
-              <Video className="w-4 h-4 text-[#9F1239]" />
+          <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-epm-ink">
+              <Video className="w-4 h-4 text-epm-accent" />
               <span>1. Video de la clase</span>
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">
+              <label className="block text-xs text-epm-muted mb-1">
                 Enlace del video (YouTube, Vimeo, Google Drive o MP4)
               </label>
               <input
@@ -329,16 +329,16 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
                 placeholder="https://www.youtube.com/watch?v=..."
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
 
             {videoPreview && (
-              <div className="rounded-lg overflow-hidden border border-[#E5E0D8] bg-black aspect-video">
+              <div className="rounded-lg overflow-hidden border border-epm-border bg-black aspect-video">
                 {videoPreview.type === 'direct' ? (
                   <video controls className="w-full h-full" src={videoPreview.embedUrl} />
                 ) : videoPreview.type === 'external' ? (
-                  <div className="w-full h-full bg-[#1C1917] text-white flex flex-col items-center justify-center p-4 text-center gap-2">
+                  <div className="w-full h-full bg-epm-ink text-white flex flex-col items-center justify-center p-4 text-center gap-2">
                     <PlayCircle className="w-8 h-8 text-white/80" />
                     <p className="text-xs text-white/80">Enlace externo configurado</p>
                     <a
@@ -364,24 +364,24 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
           </div>
 
           {/* Cuadro 2: Material de lectura */}
-          <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917]">
-              <BookOpen className="w-4 h-4 text-[#9F1239]" />
+          <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-epm-ink">
+              <BookOpen className="w-4 h-4 text-epm-accent" />
               <span>2. Material de lectura (1 recurso)</span>
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">Título del material</label>
+              <label className="block text-xs text-epm-muted mb-1">Título del material</label>
               <input
                 type="text"
                 maxLength={140}
                 value={readingTitle}
                 onChange={(e) => setReadingTitle(e.target.value)}
                 placeholder="Ej. Partitura y guía de estudio Semana 1"
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">
+              <label className="block text-xs text-epm-muted mb-1">
                 Enlace a PDF / documento (opcional)
               </label>
               <input
@@ -390,11 +390,11 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                 value={readingUrl}
                 onChange={(e) => setReadingUrl(e.target.value)}
                 placeholder="https://drive.google.com/..."
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">
+              <label className="block text-xs text-epm-muted mb-1">
                 Contenido o resumen de lectura
               </label>
               <textarea
@@ -403,30 +403,30 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                 value={readingContent}
                 onChange={(e) => setReadingContent(e.target.value)}
                 placeholder="Redacta aquí la explicación teórica o las indicaciones de lectura para el alumno..."
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
           </div>
 
           {/* Cuadro 3: Actividad */}
-          <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917]">
-              <ClipboardCheck className="w-4 h-4 text-[#9F1239]" />
+          <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-epm-ink">
+              <ClipboardCheck className="w-4 h-4 text-epm-accent" />
               <span>3. Actividad práctica (1 entrega)</span>
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">Título de la actividad</label>
+              <label className="block text-xs text-epm-muted mb-1">Título de la actividad</label>
               <input
                 type="text"
                 maxLength={140}
                 value={activityTitle}
                 onChange={(e) => setActivityTitle(e.target.value)}
                 placeholder="Ej. Ejercicio rítmico y práctica de digitación"
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">
+              <label className="block text-xs text-epm-muted mb-1">
                 Instrucciones de la actividad para el alumno
               </label>
               <textarea
@@ -435,30 +435,30 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                 value={activityInstructions}
                 onChange={(e) => setActivityInstructions(e.target.value)}
                 placeholder="Describe qué debe practicar o enviar el alumno (por ejemplo: enlace a video corto o descripción del ejercicio)..."
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
           </div>
 
           {/* Cuadro 4: Evaluación */}
-          <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917]">
-              <FileCheck2 className="w-4 h-4 text-[#9F1239]" />
+          <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-epm-ink">
+              <FileCheck2 className="w-4 h-4 text-epm-accent" />
               <span>4. Evaluación semanal (1 entrega)</span>
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">Título de la evaluación</label>
+              <label className="block text-xs text-epm-muted mb-1">Título de la evaluación</label>
               <input
                 type="text"
                 maxLength={140}
                 value={evaluationTitle}
                 onChange={(e) => setEvaluationTitle(e.target.value)}
                 placeholder="Ej. Evaluación de lectura y repertorio semanal"
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#5C564F] mb-1">
+              <label className="block text-xs text-epm-muted mb-1">
                 Preguntas o criterios de evaluación
               </label>
               <textarea
@@ -467,7 +467,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
                 value={evaluationInstructions}
                 onChange={(e) => setEvaluationInstructions(e.target.value)}
                 placeholder="Escribe las preguntas o reto evaluativo que el alumno debe enviar para desbloquear la siguiente clase..."
-                className="w-full px-3 py-2 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
           </div>
@@ -479,19 +479,19 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               type="button"
               disabled={saving}
               onClick={() => void persistClass(false)}
-              className="px-4 py-2.5 text-xs font-medium border border-[#E5E0D8] text-[#5C564F] hover:text-[#1C1917] rounded-lg cursor-pointer"
+              className="px-4 py-2.5 text-xs font-medium border border-epm-border text-epm-muted hover:text-epm-ink rounded-lg cursor-pointer"
             >
               Ocultar clase (volver a Próximamente)
             </button>
           ) : (
-            <span className="text-xs text-[#5C564F]">
+            <span className="text-xs text-epm-muted">
               Al publicar, esta clase quedará disponible según el avance del alumno.
             </span>
           )}
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Save className="w-4 h-4" />
             <span>

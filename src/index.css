@@ -1,15 +1,40 @@
 @import "tailwindcss";
 
-@theme {
+:root {
+  --epm-canvas: #FAF8F4;
+  --epm-surface: #FFFFFF;
+  --epm-surface-alt: #EBE6DF;
+  --epm-surface-soft: #F3EFE8;
+  --epm-border: #E5E0D8;
+  --epm-ink: #1C1917;
+  --epm-muted: #5C564F;
+  --epm-accent: #9F1239;
+  --epm-accent-hover: #881337;
+  --epm-secondary: #1C1917;
+  --epm-bg-pattern: none;
+}
+
+@theme inline {
   --font-serif: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-epm-canvas: var(--epm-canvas);
+  --color-epm-surface: var(--epm-surface);
+  --color-epm-surface-alt: var(--epm-surface-alt);
+  --color-epm-surface-soft: var(--epm-surface-soft);
+  --color-epm-border: var(--epm-border);
+  --color-epm-ink: var(--epm-ink);
+  --color-epm-muted: var(--epm-muted);
+  --color-epm-accent: var(--epm-accent);
+  --color-epm-accent-hover: var(--epm-accent-hover);
 }
 
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
+    background-color: var(--epm-canvas);
+    color: var(--epm-ink);
     scroll-behavior: smooth;
     overflow-x: clip;
     max-width: 100%;
@@ -19,6 +44,13 @@
     font-family: var(--font-serif);
     text-wrap: balance;
   }
+}
+
+.epm-festive-bg {
+  background-color: var(--epm-canvas);
+  background-image: var(--epm-bg-pattern);
+  background-repeat: repeat;
+  background-size: 240px 240px;
 }
 
 .tabular-nums {
@@ -38,8 +70,13 @@
   .no-print {
     display: none !important;
   }
+  .epm-festive-bg {
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
   body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #000000 !important;
   }
 }

@@ -88,14 +88,14 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
   };
 
   return (
-    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
+    <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
       {/* Week Header Bar */}
-      <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8] bg-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="px-4 sm:px-6 py-4 border-b border-epm-border bg-epm-canvas flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="text-base font-semibold text-[#1C1917]">
+          <h3 className="text-base font-semibold text-epm-ink">
             Horario general · Lunes a Viernes (08:00 – 16:00)
           </h3>
-          <p className="text-xs text-[#5C564F] mt-0.5">
+          <p className="text-xs text-epm-muted mt-0.5">
             2 cupos por sesión · 30 min libres entre sesiones · Almuerzo libre 12:00 – 13:30
           </p>
         </div>
@@ -104,18 +104,18 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
           <button
             type="button"
             onClick={() => onWeekChange(shiftWeekKey(weekKey, -1))}
-            className="p-2 border border-[#E5E0D8] bg-white rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+            className="p-2 border border-epm-border bg-white rounded-lg hover:bg-epm-canvas cursor-pointer"
             aria-label="Semana anterior"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <span className="px-3 py-1.5 text-xs font-mono tabular-nums bg-white border border-[#E5E0D8] rounded-lg whitespace-nowrap">
+          <span className="px-3 py-1.5 text-xs font-mono tabular-nums bg-white border border-epm-border rounded-lg whitespace-nowrap">
             {formatWeekRangeLabel(weekKey)}
           </span>
           <button
             type="button"
             onClick={() => onWeekChange(shiftWeekKey(weekKey, 1))}
-            className="p-2 border border-[#E5E0D8] bg-white rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+            className="p-2 border border-epm-border bg-white rounded-lg hover:bg-epm-canvas cursor-pointer"
             aria-label="Semana siguiente"
           >
             <ChevronRight className="w-4 h-4" />
@@ -127,32 +127,32 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] border-collapse text-left">
           <thead>
-            <tr className="border-b border-[#E5E0D8] bg-[#FAF8F4]/60 text-xs text-[#5C564F]">
+            <tr className="border-b border-epm-border bg-epm-canvas/60 text-xs text-epm-muted">
               <th className="py-3 px-4 font-semibold w-44">Bloque horario</th>
               {DAYS_OF_WEEK.map((d, idx) => (
-                <th key={d.key} className="py-3 px-3 font-semibold border-l border-[#E5E0D8]">
-                  <span className="text-[#1C1917]">{d.label}</span>
-                  <span className="ml-2 font-mono tabular-nums text-[11px] text-[#5C564F]">
+                <th key={d.key} className="py-3 px-3 font-semibold border-l border-epm-border">
+                  <span className="text-epm-ink">{d.label}</span>
+                  <span className="ml-2 font-mono tabular-nums text-[11px] text-epm-muted">
                     {getDayDateInWeek(weekKey, idx)}
                   </span>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E5E0D8]">
+          <tbody className="divide-y divide-epm-border">
             {SCHEDULE_TIMELINE.map((row) => {
               if (row.type === 'break' || row.type === 'lunch') {
                 return (
                   <tr
                     key={row.id}
-                    className={row.type === 'lunch' ? 'bg-amber-50/50' : 'bg-[#FAF8F4]/70'}
+                    className={row.type === 'lunch' ? 'bg-amber-50/50' : 'bg-epm-canvas/70'}
                   >
-                    <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-[#5C564F]">
+                    <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-epm-muted">
                       {row.timeRange}
                     </td>
                     <td
                       colSpan={5}
-                      className="py-2.5 px-4 border-l border-[#E5E0D8] text-xs font-medium text-[#5C564F] text-center"
+                      className="py-2.5 px-4 border-l border-epm-border text-xs font-medium text-epm-muted text-center"
                     >
                       {row.label}
                     </td>
@@ -163,11 +163,11 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
               const hour = row.hourSlot!;
               return (
                 <tr key={row.id} className="align-top">
-                  <td className="py-4 px-4 bg-[#FAF8F4]/30">
-                    <p className="text-xs font-mono tabular-nums font-semibold text-[#1C1917]">
+                  <td className="py-4 px-4 bg-epm-canvas/30">
+                    <p className="text-xs font-mono tabular-nums font-semibold text-epm-ink">
                       {row.timeRange}
                     </p>
-                    <p className="text-[11px] text-[#5C564F] mt-0.5">{row.label}</p>
+                    <p className="text-[11px] text-epm-muted mt-0.5">{row.label}</p>
                   </td>
 
                   {DAYS_OF_WEEK.map((d) => {
@@ -177,11 +177,11 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                     return (
                       <td
                         key={d.key}
-                        className="py-3 px-3 border-l border-[#E5E0D8] space-y-2 min-w-[140px]"
+                        className="py-3 px-3 border-l border-epm-border space-y-2 min-w-[140px]"
                       >
                         {mode === 'branch_admin' && onToggleCellCapacity && (
-                          <div className="flex items-center justify-between gap-1 pb-1.5 border-b border-[#E5E0D8]/70">
-                            <span className="text-[11px] text-[#5C564F] flex items-center gap-1">
+                          <div className="flex items-center justify-between gap-1 pb-1.5 border-b border-epm-border/70">
+                            <span className="text-[11px] text-epm-muted flex items-center gap-1">
                               <Users className="w-3 h-3" />
                               Cupos:
                             </span>
@@ -201,8 +201,8 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                                   }}
                                   className={`px-1.5 py-0.5 text-[11px] font-mono rounded cursor-pointer transition-colors ${
                                     cell.enabledCount === cap
-                                      ? 'bg-[#1C1917] text-white'
-                                      : 'bg-[#FAF8F4] text-[#5C564F] hover:bg-[#EBE6DF]'
+                                      ? 'bg-epm-ink text-white'
+                                      : 'bg-epm-canvas text-epm-muted hover:bg-epm-surface-alt'
                                   }`}
                                 >
                                   {cap}
@@ -223,7 +223,7 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                             return (
                               <div
                                 key={idx}
-                                className="px-2.5 py-2 rounded-lg border border-dashed border-[#E5E0D8] bg-[#FAF8F4]/50 text-[11px] text-[#5C564F]"
+                                className="px-2.5 py-2 rounded-lg border border-dashed border-epm-border bg-epm-canvas/50 text-[11px] text-epm-muted"
                               >
                                 Espacio {idx} deshabilitado
                               </div>
@@ -237,13 +237,13 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                                 key={idx}
                                 className={`px-2.5 py-2 rounded-lg border text-xs ${
                                   isMine
-                                    ? 'bg-[#9F1239]/5 border-[#9F1239]/30'
-                                    : 'bg-[#FAF8F4] border-[#E5E0D8]'
+                                    ? 'bg-epm-accent/5 border-epm-accent/30'
+                                    : 'bg-epm-canvas border-epm-border'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-1 text-[11px] text-[#5C564F] mb-0.5">
-                                  <span className="inline-flex items-center gap-1 font-medium text-[#1C1917]">
-                                    <Lock className="w-3 h-3 text-[#9F1239]" />
+                                <div className="flex items-center justify-between gap-1 text-[11px] text-epm-muted mb-0.5">
+                                  <span className="inline-flex items-center gap-1 font-medium text-epm-ink">
+                                    <Lock className="w-3 h-3 text-epm-accent" />
                                     Permanente
                                   </span>
                                   {mode === 'branch_admin' && onAssignPermanent && (
@@ -259,16 +259,16 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                                         }
                                       }}
                                       title="Liberar espacio permanente"
-                                      className="text-[#5C564F] hover:text-red-700 cursor-pointer"
+                                      className="text-epm-muted hover:text-red-700 cursor-pointer"
                                     >
                                       <Trash2 className="w-3 h-3" />
                                     </button>
                                   )}
                                 </div>
-                                <p className="font-medium text-[#1C1917] truncate">
+                                <p className="font-medium text-epm-ink truncate">
                                   {mode === 'student' && !isMine ? 'Cupo ocupado' : perm.studentName}
                                 </p>
-                                <p className="text-[11px] text-[#5C564F] truncate">
+                                <p className="text-[11px] text-epm-muted truncate">
                                   {perm.instrument}
                                 </p>
                               </div>
@@ -283,10 +283,10 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                                 className={`px-2.5 py-2 rounded-lg border text-xs ${
                                   isMine
                                     ? 'bg-emerald-50 border-emerald-200'
-                                    : 'bg-[#FAF8F4] border-[#E5E0D8]'
+                                    : 'bg-epm-canvas border-epm-border'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-1 text-[11px] text-[#5C564F] mb-0.5">
+                                <div className="flex items-center justify-between gap-1 text-[11px] text-epm-muted mb-0.5">
                                   <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
                                     <UserCheck className="w-3 h-3" />
                                     {isMine ? 'Tu reserva' : 'Reservado'}
@@ -331,18 +331,18 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                                         }
                                       }}
                                       title="Liberar reserva semanal"
-                                      className="text-[#5C564F] hover:text-red-700 cursor-pointer"
+                                      className="text-epm-muted hover:text-red-700 cursor-pointer"
                                     >
                                       <Trash2 className="w-3 h-3" />
                                     </button>
                                   )}
                                 </div>
-                                <p className="font-medium text-[#1C1917] truncate">
+                                <p className="font-medium text-epm-ink truncate">
                                   {mode === 'student' && !isMine
                                     ? 'Cupo ocupado'
                                     : weeklyBooking.studentName}
                                 </p>
-                                <p className="text-[11px] text-[#5C564F] truncate">
+                                <p className="text-[11px] text-epm-muted truncate">
                                   {weeklyBooking.instrument}
                                 </p>
                               </div>
@@ -353,7 +353,7 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                           return (
                             <div
                               key={idx}
-                              className="px-2.5 py-2 rounded-lg border border-[#E5E0D8] bg-white flex flex-col gap-1.5"
+                              className="px-2.5 py-2 rounded-lg border border-epm-border bg-white flex flex-col gap-1.5"
                             >
                               <div className="flex items-center justify-between text-[11px]">
                                 <span className="text-emerald-700 font-medium">
@@ -372,7 +372,7 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                                       setBusyKey(null);
                                     }
                                   }}
-                                  className="w-full py-1 px-2 text-[11px] font-medium bg-[#9F1239] text-white rounded hover:bg-[#881337] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                                  className="w-full py-1 px-2 text-[11px] font-medium bg-epm-accent text-white rounded hover:bg-epm-accent-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   {busyKey === actionKey ? 'Reservando...' : 'Reservar cupo'}
                                 </button>
@@ -386,7 +386,7 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                                       setSelectedStudentUid(branchStudents[0].uid);
                                     }
                                   }}
-                                  className="inline-flex items-center justify-center gap-1 w-full py-1 px-2 text-[11px] font-medium border border-[#E5E0D8] text-[#1C1917] rounded hover:bg-[#FAF8F4] transition-colors cursor-pointer whitespace-nowrap"
+                                  className="inline-flex items-center justify-center gap-1 w-full py-1 px-2 text-[11px] font-medium border border-epm-border text-epm-ink rounded hover:bg-epm-canvas transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   <Plus className="w-3 h-3" />
                                   Fijar permanente
@@ -408,29 +408,29 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
       {/* Assign Permanent Student Modal */}
       {assignModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E5E0D8] rounded-2xl max-w-md w-full p-6">
-            <h4 className="text-lg font-serif font-semibold text-[#1C1917] mb-1">
+          <div className="bg-white border border-epm-border rounded-2xl max-w-md w-full p-6">
+            <h4 className="text-lg font-serif font-semibold text-epm-ink mb-1">
               Asignar cupo permanente
             </h4>
-            <p className="text-xs text-[#5C564F] mb-4">
+            <p className="text-xs text-epm-muted mb-4">
               Día {assignModal.day} · {assignModal.hour} · Espacio {assignModal.slotIndex}
             </p>
 
             {branchStudents.length === 0 ? (
-              <div className="text-sm text-[#5C564F] mb-5">
+              <div className="text-sm text-epm-muted mb-5">
                 Aún no hay alumnos registrados en esta sucursal. Genera un código de invitación para alumno primero.
               </div>
             ) : (
               <form onSubmit={handleAssignSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Seleccionar alumno activo
                   </label>
                   <select
                     required
                     value={selectedStudentUid}
                     onChange={(e) => setSelectedStudentUid(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   >
                     {branchStudents.map((st) => (
                       <option key={st.uid} value={st.uid}>
@@ -443,14 +443,14 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                   <button
                     type="button"
                     onClick={() => setAssignModal(null)}
-                    className="px-4 py-2 text-xs font-medium border border-[#E5E0D8] rounded-lg cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium border border-epm-border rounded-lg cursor-pointer"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={busyKey !== null}
-                    className="px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer"
                   >
                     Confirmar cupo permanente
                   </button>
@@ -463,7 +463,7 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
                 <button
                   type="button"
                   onClick={() => setAssignModal(null)}
-                  className="px-4 py-2 text-xs font-medium border border-[#E5E0D8] rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium border border-epm-border rounded-lg cursor-pointer"
                 >
                   Cerrar
                 </button>

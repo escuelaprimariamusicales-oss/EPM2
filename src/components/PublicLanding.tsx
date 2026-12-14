@@ -341,13 +341,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col overflow-x-clip">
+    <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex flex-col overflow-x-clip">
       {/* Top Bar Contract: 3 zones separated cleanly */}
-      <header className="sticky top-0 z-40 bg-[#FAF8F4]/95 backdrop-blur-sm border-b border-[#E5E0D8]">
+      <header className="sticky top-0 z-40 bg-epm-canvas/95 backdrop-blur-sm border-b border-epm-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-8">
           <a
             href="#inicio"
-            className="flex items-center gap-2 sm:gap-3 min-w-0 text-sm sm:text-lg font-serif font-semibold tracking-tight text-[#1C1917]"
+            className="flex items-center gap-2 sm:gap-3 min-w-0 text-sm sm:text-lg font-serif font-semibold tracking-tight text-epm-ink"
           >
             <img
               src={siteConfig.logoUrl || DEFAULT_SITE_CONFIG.logoUrl}
@@ -358,28 +358,28 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             <span className="truncate">{siteConfig.brandName}</span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5C564F]">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-epm-muted">
             <a
               href="#oferta"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-epm-ink transition-colors whitespace-nowrap shrink-0"
             >
               {siteConfig.navOfferLabel}
             </a>
             <a
               href="#instalaciones"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-epm-ink transition-colors whitespace-nowrap shrink-0"
             >
               {siteConfig.navFacilitiesLabel}
             </a>
             <a
               href="#sucursales"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-epm-ink transition-colors whitespace-nowrap shrink-0"
             >
               {siteConfig.navBranchesLabel}
             </a>
             <a
               href="#preinscripcion"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-epm-ink transition-colors whitespace-nowrap shrink-0"
             >
               {siteConfig.navPreEnrollLabel}
             </a>
@@ -393,23 +393,23 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 setRoleModalOpen(true);
               }}
               disabled={signingIn}
-              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-[11px] sm:text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-[11px] sm:text-sm font-medium text-white bg-epm-accent rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {signingIn ? 'Conectando...' : siteConfig.loginButtonText}
             </button>
           </div>
         </div>
-        <nav className="md:hidden border-t border-[#E5E0D8]/70 px-4 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar text-xs font-medium text-[#5C564F]">
-          <a href="#oferta" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+        <nav className="md:hidden border-t border-epm-border/70 px-4 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar text-xs font-medium text-epm-muted">
+          <a href="#oferta" className="hover:text-epm-ink whitespace-nowrap shrink-0">
             {siteConfig.navOfferLabel}
           </a>
-          <a href="#instalaciones" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+          <a href="#instalaciones" className="hover:text-epm-ink whitespace-nowrap shrink-0">
             {siteConfig.navFacilitiesLabel}
           </a>
-          <a href="#sucursales" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+          <a href="#sucursales" className="hover:text-epm-ink whitespace-nowrap shrink-0">
             {siteConfig.navBranchesLabel}
           </a>
-          <a href="#preinscripcion" className="hover:text-[#1C1917] whitespace-nowrap shrink-0">
+          <a href="#preinscripcion" className="hover:text-epm-ink whitespace-nowrap shrink-0">
             {siteConfig.navPreEnrollLabel}
           </a>
         </nav>
@@ -429,14 +429,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
           <div className="lg:col-span-5 flex flex-col justify-between py-1 sm:py-2 min-w-0">
             <div>
               {siteConfig.heroEyebrow && (
-                <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-3 sm:mb-4">
+                <p className="text-xs uppercase tracking-widest text-epm-muted mb-3 sm:mb-4">
                   {siteConfig.heroEyebrow}
                 </p>
               )}
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-semibold text-[#1C1917] leading-[1.1] mb-4 sm:mb-6">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-semibold text-epm-ink leading-[1.1] mb-4 sm:mb-6">
                 {siteConfig.heroTitle}
               </h1>
-              <p className="text-sm sm:text-base text-[#5C564F] leading-relaxed mb-6 sm:mb-8 max-w-xl">
+              <p className="text-sm sm:text-base text-epm-muted leading-relaxed mb-6 sm:mb-8 max-w-xl">
                 {siteConfig.heroSubtitle}
               </p>
 
@@ -448,7 +448,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     setOnlineSubmitFolio(null);
                     setOnlineModalOpen(true);
                   }}
-                  className="w-full inline-flex items-center justify-between gap-3 px-6 py-4 text-base font-semibold text-white bg-[#1C1917] border-2 border-[#9F1239] rounded-xl shadow-lg shadow-[#9F1239]/20 hover:bg-[#9F1239] transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-between gap-3 px-6 py-4 text-base font-semibold text-white bg-epm-ink border-2 border-epm-accent rounded-xl shadow-lg shadow-epm-accent/20 hover:bg-epm-accent transition-colors cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-3 min-w-0">
                     <MonitorPlay className="w-5 h-5 text-amber-300 shrink-0" />
@@ -463,14 +463,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
                   <a
                     href="#preinscripcion"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-[#9F1239] bg-[#9F1239]/10 border border-[#9F1239]/25 rounded-lg hover:bg-[#9F1239]/15 transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-epm-accent bg-epm-accent/10 border border-epm-accent/25 rounded-lg hover:bg-epm-accent/15 transition-colors whitespace-nowrap shrink-0"
                   >
                     {siteConfig.heroPrimaryCta}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </a>
                   <a
                     href="#oferta"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-[#5C564F] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium text-epm-muted bg-white border border-epm-border rounded-lg hover:bg-epm-surface-soft hover:text-epm-ink transition-colors whitespace-nowrap shrink-0"
                   >
                     {siteConfig.heroSecondaryCta}
                   </a>
@@ -478,13 +478,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               </div>
             </div>
 
-            <div className="mt-8 sm:mt-10 pt-6 border-t border-[#E5E0D8] grid grid-cols-3 gap-2 sm:gap-4">
+            <div className="mt-8 sm:mt-10 pt-6 border-t border-epm-border grid grid-cols-3 gap-2 sm:gap-4">
               {siteConfig.heroStats.map((stat, idx) => (
                 <div key={idx} className="min-w-0">
-                  <p className="text-lg sm:text-2xl font-serif font-semibold text-[#1C1917] tabular-nums break-words">
+                  <p className="text-lg sm:text-2xl font-serif font-semibold text-epm-ink tabular-nums break-words">
                     {stat.value}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-[#5C564F] mt-1 leading-snug break-words">{stat.label}</p>
+                  <p className="text-[11px] sm:text-xs text-epm-muted mt-1 leading-snug break-words">{stat.label}</p>
                 </div>
               ))}
             </div>
@@ -492,7 +492,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
           {/* Interactive Institutional Slideshow */}
           <div id="instalaciones" className="lg:col-span-7 flex flex-col min-w-0">
-            <div className="relative w-full h-[260px] sm:h-[360px] lg:h-[440px] rounded-2xl overflow-hidden border border-[#E5E0D8] bg-[#EBE6DF] shrink-0">
+            <div className="relative w-full h-[260px] sm:h-[360px] lg:h-[440px] rounded-2xl overflow-hidden border border-epm-border bg-epm-surface-alt shrink-0">
               {!imgErrors[currentSlide.id] ? (
                 <img
                   src={currentSlide.imageUrl}
@@ -504,9 +504,9 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   }
                 />
               ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#EBE6DF] text-[#5C564F] p-8">
-                  <Music className="w-10 h-10 mb-3 text-[#9F1239]" />
-                  <p className="text-base font-medium text-[#1C1917]">{currentSlide.title}</p>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-epm-surface-alt text-epm-muted p-8">
+                  <Music className="w-10 h-10 mb-3 text-epm-accent" />
+                  <p className="text-base font-medium text-epm-ink">{currentSlide.title}</p>
                 </div>
               )}
 
@@ -572,8 +572,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   }}
                   className={`text-left px-3 py-2 rounded-lg border text-xs transition-colors cursor-pointer truncate ${
                     idx === safeSlideIdx
-                      ? 'bg-white border-[#9F1239] text-[#1C1917] font-semibold'
-                      : 'bg-transparent border-[#E5E0D8] text-[#5C564F] hover:bg-white/70'
+                      ? 'bg-white border-epm-accent text-epm-ink font-semibold'
+                      : 'bg-transparent border-epm-border text-epm-muted hover:bg-white/70'
                   }`}
                 >
                   0{idx + 1}. {s.title}
@@ -585,20 +585,20 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       </section>
 
       {/* Academic Offerings Section */}
-      <section id="oferta" className="border-t border-[#E5E0D8] bg-white py-12 sm:py-16">
+      <section id="oferta" className="border-t border-epm-border bg-white/92 backdrop-blur-[1px] py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
             <div>
               {siteConfig.offerEyebrow && (
-                <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+                <p className="text-xs uppercase tracking-widest text-epm-muted mb-2">
                   {siteConfig.offerEyebrow}
                 </p>
               )}
-              <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1C1917]">
+              <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-epm-ink">
                 {siteConfig.offerTitle}
               </h2>
             </div>
-            <p className="text-sm text-[#5C564F] max-w-md">
+            <p className="text-sm text-epm-muted max-w-md">
               {siteConfig.offerDescription}
             </p>
           </div>
@@ -609,32 +609,32 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               return (
                 <article
                   key={program.id}
-                  className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-5 sm:p-6 flex flex-col justify-between min-w-0"
+                  className="bg-epm-canvas border border-epm-border rounded-xl p-5 sm:p-6 flex flex-col justify-between min-w-0"
                 >
                   <div>
-                    <p className="text-xs text-[#5C564F] mb-2">
+                    <p className="text-xs text-epm-muted mb-2">
                       {program.instrument} · Nivel {program.level} · {program.ageRange}
                     </p>
-                    <h3 className="text-lg sm:text-xl font-serif font-semibold text-[#1C1917] mb-2">
+                    <h3 className="text-lg sm:text-xl font-serif font-semibold text-epm-ink mb-2">
                       {program.title}
                     </h3>
-                    <p className="text-sm text-[#5C564F] leading-relaxed mb-4">
+                    <p className="text-sm text-epm-muted leading-relaxed mb-4">
                       {program.description}
                     </p>
 
                     {isExpanded && program.modules && program.modules.length > 0 && (
-                      <div className="mt-4 pt-4 border-t border-[#E5E0D8] space-y-3">
-                        <p className="text-xs font-semibold text-[#1C1917]">
+                      <div className="mt-4 pt-4 border-t border-epm-border space-y-3">
+                        <p className="text-xs font-semibold text-epm-ink">
                           Módulos del plan ({program.modules.length})
                         </p>
                         {program.modules.map((mod, mIdx) => (
-                          <div key={mIdx} className="text-xs text-[#5C564F]">
-                            <p className="font-semibold text-[#1C1917]">
+                          <div key={mIdx} className="text-xs text-epm-muted">
+                            <p className="font-semibold text-epm-ink">
                               {mIdx + 1}. {mod.title}
                             </p>
                             <p>{mod.objective}</p>
                             {mod.repertoire && (
-                              <p className="text-[#9F1239] mt-0.5">Repertorio: {mod.repertoire}</p>
+                              <p className="text-epm-accent mt-0.5">Repertorio: {mod.repertoire}</p>
                             )}
                           </div>
                         ))}
@@ -642,13 +642,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     )}
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                  <div className="mt-5 pt-4 border-t border-epm-border flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                     <button
                       type="button"
                       onClick={() =>
                         setExpandedOfferId(isExpanded ? null : program.id)
                       }
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] hover:text-[#9F1239] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-epm-ink hover:text-epm-accent cursor-pointer"
                     >
                       <BookOpen className="w-3.5 h-3.5 shrink-0" />
                       <span>{isExpanded ? 'Ocultar plan de estudios' : 'Ver plan de estudios'}</span>
@@ -656,7 +656,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     <a
                       href="#preinscripcion"
                       onClick={() => setInstrument(program.instrument)}
-                      className="text-xs font-semibold text-[#9F1239] hover:underline"
+                      className="text-xs font-semibold text-epm-accent hover:underline"
                     >
                       Preinscribirse en {program.instrument}
                     </a>
@@ -674,19 +674,19 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
           {/* Active Branches Directory */}
           <div id="sucursales" className="lg:col-span-5 min-w-0">
             {siteConfig.branchesEyebrow && (
-              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+              <p className="text-xs uppercase tracking-widest text-epm-muted mb-2">
                 {siteConfig.branchesEyebrow}
               </p>
             )}
-            <h2 className="text-3xl font-serif font-semibold text-[#1C1917] mb-3">
+            <h2 className="text-3xl font-serif font-semibold text-epm-ink mb-3">
               {siteConfig.branchesTitle}
             </h2>
-            <p className="text-sm text-[#5C564F] leading-relaxed mb-6">
+            <p className="text-sm text-epm-muted leading-relaxed mb-6">
               {siteConfig.branchesDescription}
             </p>
 
             {physicalBranches.length === 0 ? (
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 text-sm text-[#5C564F]">
+              <div className="bg-white border border-epm-border rounded-xl p-6 text-sm text-epm-muted">
                 Las sucursales presenciales están siendo habilitadas por Administración General.
               </div>
             ) : (
@@ -694,17 +694,17 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 {physicalBranches.map((branch) => (
                   <div
                     key={branch.id}
-                    className="bg-white border border-[#E5E0D8] rounded-xl p-5"
+                    className="bg-white border border-epm-border rounded-xl p-5"
                   >
                     <div className="flex items-baseline justify-between gap-3 mb-2">
-                      <h3 className="text-base font-semibold text-[#1C1917]">
+                      <h3 className="text-base font-semibold text-epm-ink">
                         {branch.name}
                       </h3>
-                      <span className="text-xs font-mono text-[#9F1239] shrink-0">
+                      <span className="text-xs font-mono text-epm-accent shrink-0">
                         Código {branch.codePrefix}
                       </span>
                     </div>
-                    <div className="space-y-1.5 text-xs text-[#5C564F]">
+                    <div className="space-y-1.5 text-xs text-epm-muted">
                       {branch.address && (
                         <p className="flex items-center gap-2">
                           <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -729,16 +729,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
           </div>
 
           {/* Simple Pre-Enrollment Form */}
-          <div id="preinscripcion" className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-2xl p-5 sm:p-8 min-w-0">
+          <div id="preinscripcion" className="lg:col-span-7 bg-white border border-epm-border rounded-2xl p-5 sm:p-8 min-w-0">
             {siteConfig.preEnrollEyebrow && (
-              <p className="text-xs uppercase tracking-widest text-[#5C564F] mb-2">
+              <p className="text-xs uppercase tracking-widest text-epm-muted mb-2">
                 {siteConfig.preEnrollEyebrow}
               </p>
             )}
-            <h2 className="text-3xl font-serif font-semibold text-[#1C1917] mb-2">
+            <h2 className="text-3xl font-serif font-semibold text-epm-ink mb-2">
               {siteConfig.preEnrollTitle}
             </h2>
-            <p className="text-sm text-[#5C564F] mb-6">
+            <p className="text-sm text-epm-muted mb-6">
               {siteConfig.preEnrollDescription}
             </p>
 
@@ -763,7 +763,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             <form onSubmit={handlePreEnrollSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Nombre completo del alumno
                   </label>
                   <input
@@ -772,11 +772,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
                     placeholder="Ej. Sofía Hernández López"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Edad (años)
                   </label>
                   <input
@@ -786,14 +786,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     max={99}
                     value={studentAge}
                     onChange={(e) => setStudentAge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Nombre del padre, madre o tutor
                   </label>
                   <input
@@ -802,11 +802,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={guardianName}
                     onChange={(e) => setGuardianName(e.target.value)}
                     placeholder="Ej. Laura López Mendoza"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Teléfono de contacto
                   </label>
                   <input
@@ -815,14 +815,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="Ej. 55 1234 5678"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Correo electrónico (opcional)
                   </label>
                   <input
@@ -830,18 +830,18 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="correo@ejemplo.com (opcional)"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Sucursal de preferencia (presencial)
                   </label>
                   <select
                     required
                     value={branchId}
                     onChange={(e) => setBranchId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   >
                     {physicalBranches.length === 0 ? (
                       <option value="">Sin sucursales presenciales registradas</option>
@@ -858,13 +858,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Instrumento o programa
                   </label>
                   <select
                     value={instrument}
                     onChange={(e) => setInstrument(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   >
                     {availableInstruments.map((inst) => (
                       <option key={inst} value={inst}>
@@ -874,13 +874,13 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Turno preferido
                   </label>
                   <select
                     value={preferredShift}
                     onChange={(e) => setPreferredShift(e.target.value as 'morning' | 'afternoon')}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   >
                     <option value="morning">{siteConfig.morningShiftLabel}</option>
                     <option value="afternoon">{siteConfig.afternoonShiftLabel}</option>
@@ -889,7 +889,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                <label className="block text-xs font-medium text-epm-ink mb-1.5">
                   Experiencia previa u observaciones (opcional)
                 </label>
                 <textarea
@@ -898,12 +898,12 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Indica si el alumno ya cuenta con instrumento en casa o conocimientos previos."
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                 />
               </div>
 
               <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <p className="text-xs text-[#5C564F]">
+                <p className="text-xs text-epm-muted">
                   ¿Ya cuentas con código de invitación?{' '}
                   <button
                     type="button"
@@ -911,7 +911,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                       setModalError(null);
                       setRoleModalOpen(true);
                     }}
-                    className="text-[#9F1239] font-medium hover:underline cursor-pointer"
+                    className="text-epm-accent font-medium hover:underline cursor-pointer"
                   >
                     Ingresa con Google aquí
                   </button>
@@ -919,12 +919,12 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 <button
                   type="submit"
                   disabled={submitting || physicalBranches.length === 0}
-                  className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium text-white bg-[#9F1239] rounded-lg hover:bg-[#881337] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium text-white bg-epm-accent rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {submitting ? 'Enviando solicitud...' : siteConfig.preEnrollButtonText}
                 </button>
               </div>
-              <div className="pt-3 border-t border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C564F]">
+              <div className="pt-3 border-t border-epm-border flex flex-wrap items-center justify-between gap-2 text-xs text-epm-muted">
                 <span>¿Prefieres cursar tus módulos 100% en línea?</span>
                 <button
                   type="button"
@@ -933,7 +933,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     setOnlineSubmitFolio(null);
                     setOnlineModalOpen(true);
                   }}
-                  className="font-semibold text-[#1C1917] hover:text-[#9F1239] underline cursor-pointer"
+                  className="font-semibold text-epm-ink hover:text-epm-accent underline cursor-pointer"
                 >
                   Ir a Inscripción Online (EPM ONLINE) →
                 </button>
@@ -943,17 +943,17 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
         </div>
       </section>
 
-      <footer className="mt-auto border-t border-[#E5E0D8] bg-white py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C564F] text-center sm:text-left">
+      <footer className="mt-auto border-t border-epm-border bg-white py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-epm-muted text-center sm:text-left">
           <p>© {new Date().getFullYear()} {siteConfig.footerText}</p>
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-            <a href="#oferta" className="hover:text-[#1C1917]">
+            <a href="#oferta" className="hover:text-epm-ink">
               {siteConfig.navOfferLabel}
             </a>
-            <a href="#sucursales" className="hover:text-[#1C1917]">
+            <a href="#sucursales" className="hover:text-epm-ink">
               {siteConfig.navBranchesLabel}
             </a>
-            <a href="#preinscripcion" className="hover:text-[#1C1917]">
+            <a href="#preinscripcion" className="hover:text-epm-ink">
               {siteConfig.navPreEnrollLabel}
             </a>
           </div>
@@ -963,11 +963,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       {/* Pre-Google Role Selection Modal */}
       {roleModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white border border-[#E5E0D8] rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-8 shadow-xl">
-            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#E5E0D8]">
+          <div className="bg-white border border-epm-border rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-8 shadow-xl">
+            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-epm-border">
               <div>
-                <p className="text-xs text-[#5C564F]">Paso previo a Google</p>
-                <h3 className="text-xl font-serif font-semibold text-[#1C1917]">
+                <p className="text-xs text-epm-muted">Paso previo a Google</p>
+                <h3 className="text-xl font-serif font-semibold text-epm-ink">
                   Selecciona tu tipo de usuario
                 </h3>
               </div>
@@ -975,7 +975,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 type="button"
                 onClick={() => setRoleModalOpen(false)}
                 aria-label="Cerrar selector"
-                className="p-1.5 text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+                className="p-1.5 text-epm-muted hover:text-epm-ink cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -996,16 +996,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 }}
                 className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
                   selectedRole === 'general_admin'
-                    ? 'border-[#9F1239] bg-[#9F1239]/5'
-                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                    ? 'border-epm-accent bg-epm-accent/5'
+                    : 'border-epm-border bg-epm-canvas/50 hover:bg-epm-canvas'
                 }`}
               >
-                <ShieldCheck className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <ShieldCheck className="w-5 h-5 text-epm-accent shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-[#1C1917]">Administrador General</p>
-                  <p className="text-xs text-[#5C564F] mt-0.5">
+                  <p className="text-sm font-semibold text-epm-ink">Administrador General</p>
+                  <p className="text-xs text-epm-muted mt-0.5">
                     Acceso libre sin código de invitación, exclusivo para el correo{' '}
-                    <span className="font-mono text-[#1C1917]">{GENERAL_ADMIN_EMAIL}</span>.
+                    <span className="font-mono text-epm-ink">{GENERAL_ADMIN_EMAIL}</span>.
                   </p>
                 </div>
               </button>
@@ -1018,14 +1018,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 }}
                 className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
                   selectedRole === 'branch_admin'
-                    ? 'border-[#9F1239] bg-[#9F1239]/5'
-                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                    ? 'border-epm-accent bg-epm-accent/5'
+                    : 'border-epm-border bg-epm-canvas/50 hover:bg-epm-canvas'
                 }`}
               >
-                <Building2 className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <Building2 className="w-5 h-5 text-epm-accent shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-[#1C1917]">Administrador de Sucursal</p>
-                  <p className="text-xs text-[#5C564F] mt-0.5">
+                  <p className="text-sm font-semibold text-epm-ink">Administrador de Sucursal</p>
+                  <p className="text-xs text-epm-muted mt-0.5">
                     Para registrarte por primera vez necesitas un código de invitación emitido por Administración General.
                   </p>
                 </div>
@@ -1039,14 +1039,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 }}
                 className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
                   selectedRole === 'partner'
-                    ? 'border-[#9F1239] bg-[#9F1239]/5'
-                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                    ? 'border-epm-accent bg-epm-accent/5'
+                    : 'border-epm-border bg-epm-canvas/50 hover:bg-epm-canvas'
                 }`}
               >
-                <Handshake className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <Handshake className="w-5 h-5 text-epm-accent shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-[#1C1917]">Socios</p>
-                  <p className="text-xs text-[#5C564F] mt-0.5">
+                  <p className="text-sm font-semibold text-epm-ink">Socios</p>
+                  <p className="text-xs text-epm-muted mt-0.5">
                     Para registrarte por primera vez necesitas un código de invitación de Socio emitido por Administración General.
                   </p>
                 </div>
@@ -1060,14 +1060,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 }}
                 className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start gap-3.5 ${
                   selectedRole === 'student'
-                    ? 'border-[#9F1239] bg-[#9F1239]/5'
-                    : 'border-[#E5E0D8] bg-[#FAF8F4]/50 hover:bg-[#FAF8F4]'
+                    ? 'border-epm-accent bg-epm-accent/5'
+                    : 'border-epm-border bg-epm-canvas/50 hover:bg-epm-canvas'
                 }`}
               >
-                <GraduationCap className="w-5 h-5 text-[#9F1239] shrink-0 mt-0.5" />
+                <GraduationCap className="w-5 h-5 text-epm-accent shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-[#1C1917]">Alumno</p>
-                  <p className="text-xs text-[#5C564F] mt-0.5">
+                  <p className="text-sm font-semibold text-epm-ink">Alumno</p>
+                  <p className="text-xs text-epm-muted mt-0.5">
                     Para registrarte por primera vez necesitas un código de invitación de tu sucursal.
                   </p>
                 </div>
@@ -1075,8 +1075,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             </div>
 
             {selectedRole !== 'general_admin' && (
-              <div className="mb-5 p-4 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl space-y-3">
-                <label className="flex items-center gap-2 text-xs text-[#1C1917] cursor-pointer">
+              <div className="mb-5 p-4 bg-epm-canvas border border-epm-border rounded-xl space-y-3">
+                <label className="flex items-center gap-2 text-xs text-epm-ink cursor-pointer">
                   <input
                     type="checkbox"
                     checked={alreadyRegistered}
@@ -1090,11 +1090,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
 
                 {!alreadyRegistered && (
                   <div>
-                    <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    <label className="block text-xs font-medium text-epm-ink mb-1.5">
                       Código de invitación de sucursal
                     </label>
                     <div className="relative">
-                      <KeyRound className="w-4 h-4 text-[#5C564F] absolute left-3 top-2.5" />
+                      <KeyRound className="w-4 h-4 text-epm-muted absolute left-3 top-2.5" />
                       <input
                         type="text"
                         value={preInviteCode}
@@ -1106,7 +1106,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                             ? 'Ej. EPM-CENTRAL-SOC-5678'
                             : 'Ej. EPM-CENTRAL-ALU-5678'
                         }
-                        className="w-full pl-9 pr-3 py-2 text-xs font-mono uppercase bg-white border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                        className="w-full pl-9 pr-3 py-2 text-xs font-mono uppercase bg-white border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                       />
                     </div>
                   </div>
@@ -1118,7 +1118,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
               <button
                 type="button"
                 onClick={() => setRoleModalOpen(false)}
-                className="px-4 py-2.5 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                className="px-4 py-2.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
               >
                 Cancelar
               </button>
@@ -1145,7 +1145,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                       : preInviteCode.trim().toUpperCase()
                   );
                 }}
-                className="px-5 py-2.5 text-xs sm:text-sm font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
+                className="px-5 py-2.5 text-xs sm:text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {signingIn ? 'Conectando...' : 'Continuar con Google'}
               </button>
@@ -1157,16 +1157,16 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       {/* Modal Exclusivo Inscripción Online (EPM ONLINE) */}
       {onlineModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white border border-[#E5E0D8] rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#E5E0D8]">
+          <div className="bg-white border border-epm-border rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-epm-border">
               <div>
-                <p className="text-xs font-mono uppercase tracking-wider text-[#9F1239]">
+                <p className="text-xs font-mono uppercase tracking-wider text-epm-accent">
                   Sucursal Virtual · EPM ONLINE
                 </p>
-                <h3 className="text-2xl font-serif font-semibold text-[#1C1917] mt-0.5">
+                <h3 className="text-2xl font-serif font-semibold text-epm-ink mt-0.5">
                   Inscripción Online
                 </h3>
-                <p className="text-xs text-[#5C564F] mt-1">
+                <p className="text-xs text-epm-muted mt-1">
                   Completa tus datos para quedar inscrito en EPM ONLINE y recibir tu acceso al portal «Mis Clases» con 12 módulos virtuales.
                 </p>
               </div>
@@ -1174,7 +1174,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 type="button"
                 onClick={() => setOnlineModalOpen(false)}
                 aria-label="Cerrar inscripción online"
-                className="p-1.5 text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+                className="p-1.5 text-epm-muted hover:text-epm-ink cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1201,7 +1201,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             <form onSubmit={handleOnlineEnrollSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Nombre completo del alumno
                   </label>
                   <input
@@ -1210,11 +1210,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={onlineStudentName}
                     onChange={(e) => setOnlineStudentName(e.target.value)}
                     placeholder="Ej. Mateo Ramírez"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Edad (años)
                   </label>
                   <input
@@ -1224,14 +1224,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     max={99}
                     value={onlineStudentAge}
                     onChange={(e) => setOnlineStudentAge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Nombre del padre, madre o tutor
                   </label>
                   <input
@@ -1240,11 +1240,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={onlineGuardianName}
                     onChange={(e) => setOnlineGuardianName(e.target.value)}
                     placeholder="Ej. Andrea Ramírez"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Teléfono / WhatsApp de contacto
                   </label>
                   <input
@@ -1253,14 +1253,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={onlinePhone}
                     onChange={(e) => setOnlinePhone(e.target.value)}
                     placeholder="Ej. 7123 4567"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg tabular-nums focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Correo electrónico (opcional)
                   </label>
                   <input
@@ -1268,17 +1268,17 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                     value={onlineEmail}
                     onChange={(e) => setOnlineEmail(e.target.value)}
                     placeholder="correo@ejemplo.com"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Instrumento o programa
                   </label>
                   <select
                     value={onlineInstrument}
                     onChange={(e) => setOnlineInstrument(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   >
                     {availableInstruments.map((inst) => (
                       <option key={inst} value={inst}>
@@ -1289,15 +1289,15 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg px-3.5 py-2.5 text-xs text-[#5C564F]">
+              <div className="bg-epm-canvas border border-epm-border rounded-lg px-3.5 py-2.5 text-xs text-epm-muted">
                 Sucursal asignada:{' '}
-                <strong className="text-[#1C1917]">
+                <strong className="text-epm-ink">
                   {onlineBranch ? `${onlineBranch.name} (${onlineBranch.codePrefix})` : 'EPM ONLINE'}
                 </strong>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                <label className="block text-xs font-medium text-epm-ink mb-1">
                   Nivel actual u observaciones (opcional)
                 </label>
                 <textarea
@@ -1306,7 +1306,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   value={onlineNotes}
                   onChange={(e) => setOnlineNotes(e.target.value)}
                   placeholder="Cuéntanos si ya tienes instrumento o conocimientos previos."
-                  className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  className="w-full px-3.5 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                 />
               </div>
 
@@ -1314,14 +1314,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 <button
                   type="button"
                   onClick={() => setOnlineModalOpen(false)}
-                  className="px-4 py-2.5 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                  className="px-4 py-2.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
                 >
                   Cerrar
                 </button>
                 <button
                   type="submit"
                   disabled={onlineSubmitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer"
                 >
                   <MonitorPlay className="w-4 h-4" />
                   <span>{onlineSubmitting ? 'Inscribiendo...' : 'Confirmar Inscripción Online'}</span>

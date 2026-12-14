@@ -207,31 +207,31 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Progress Overview */}
-      <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white border border-epm-border rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-wider text-[#5C564F]">
+          <p className="text-xs uppercase tracking-wider text-epm-muted">
             EPM ONLINE · Módulos de clases
           </p>
-          <h2 className="text-2xl font-serif font-semibold text-[#1C1917] mt-0.5">
+          <h2 className="text-2xl font-serif font-semibold text-epm-ink mt-0.5">
             Mis Clases Virtuales
           </h2>
-          <p className="text-xs text-[#5C564F] mt-1">
+          <p className="text-xs text-epm-muted mt-1">
             Avanza semana a semana: envía tu actividad y evaluación para desbloquear la siguiente clase. Puedes volver a ver cualquier clase superada las veces que quieras.
           </p>
         </div>
-        <div className="shrink-0 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl px-4 py-3 text-left sm:text-right">
-          <p className="text-[11px] text-[#5C564F]">Clases completadas</p>
-          <p className="text-2xl font-serif font-semibold text-[#9F1239] tabular-nums">
+        <div className="shrink-0 bg-epm-canvas border border-epm-border rounded-xl px-4 py-3 text-left sm:text-right">
+          <p className="text-[11px] text-epm-muted">Clases completadas</p>
+          <p className="text-2xl font-serif font-semibold text-epm-accent tabular-nums">
             {completedClassesCount} / 48
           </p>
         </div>
       </div>
 
       {/* 12 Modules & 4 Weeks Navigator */}
-      <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 space-y-4">
+      <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[#1C1917]">Módulos (12 módulos)</h3>
-          <span className="text-xs text-[#5C564F] font-mono tabular-nums">
+          <h3 className="text-sm font-semibold text-epm-ink">Módulos (12 módulos)</h3>
+          <span className="text-xs text-epm-muted font-mono tabular-nums">
             Desbloqueado hasta clase #{maxUnlockedOrder}
           </span>
         </div>
@@ -259,12 +259,12 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 }}
                 className={`text-left p-3 rounded-xl border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#9F1239] text-white border-[#9F1239]'
+                    ? 'bg-epm-accent text-white border-epm-accent'
                     : modDoneCount === 4
                       ? 'bg-emerald-50 text-emerald-950 border-emerald-200'
                       : modUnlocked
-                        ? 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8] hover:border-[#9F1239]/50'
-                        : 'bg-[#FAF8F4]/60 text-[#5C564F] border-[#E5E0D8]'
+                        ? 'bg-epm-canvas text-epm-ink border-epm-border hover:border-epm-accent/50'
+                        : 'bg-epm-canvas/60 text-epm-muted border-epm-border'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -277,13 +277,13 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     />
                   ) : !modUnlocked && modPublishedCount > 0 ? (
                     <Lock
-                      className={`w-3 h-3 shrink-0 ${active ? 'text-white/80' : 'text-[#5C564F]'}`}
+                      className={`w-3 h-3 shrink-0 ${active ? 'text-white/80' : 'text-epm-muted'}`}
                     />
                   ) : null}
                 </div>
                 <p
                   className={`text-[11px] mt-1 font-mono tabular-nums ${
-                    active ? 'text-white/85' : 'text-[#5C564F]'
+                    active ? 'text-white/85' : 'text-epm-muted'
                   }`}
                 >
                   {modPublishedCount === 0
@@ -296,7 +296,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
         </div>
 
         {/* 4 Weeks inside selected Module */}
-        <div className="pt-4 border-t border-[#E5E0D8] grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="pt-4 border-t border-epm-border grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {WEEKS.map((wk) => {
             const ord = getOnlineClassOrder(selectedModule, wk);
             const wkContent = contentsByOrder.get(ord);
@@ -316,8 +316,8 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 onClick={() => setSelectedWeek(wk)}
                 className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                    : 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8] hover:bg-white'
+                    ? 'bg-epm-ink text-white border-epm-ink'
+                    : 'bg-epm-canvas text-epm-ink border-epm-border hover:bg-white'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -325,13 +325,13 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                   {!wkPublished ? (
                     <Sparkles
                       className={`w-3.5 h-3.5 shrink-0 ${
-                        active ? 'text-amber-300' : 'text-[#5C564F]'
+                        active ? 'text-amber-300' : 'text-epm-muted'
                       }`}
                     />
                   ) : !wkUnlocked ? (
                     <Lock
                       className={`w-3.5 h-3.5 shrink-0 ${
-                        active ? 'text-white/75' : 'text-[#5C564F]'
+                        active ? 'text-white/75' : 'text-epm-muted'
                       }`}
                     />
                   ) : wkCompleted ? (
@@ -343,14 +343,14 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                   ) : (
                     <PlayCircle
                       className={`w-3.5 h-3.5 shrink-0 ${
-                        active ? 'text-rose-300' : 'text-[#9F1239]'
+                        active ? 'text-rose-300' : 'text-epm-accent'
                       }`}
                     />
                   )}
                 </div>
                 <p
                   className={`text-[11px] mt-1 truncate ${
-                    active ? 'text-white/80' : 'text-[#5C564F]'
+                    active ? 'text-white/80' : 'text-epm-muted'
                   }`}
                 >
                   {!wkPublished
@@ -369,32 +369,32 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
 
       {/* Main Class Viewport */}
       {!isPublished ? (
-        <div className="bg-white border border-[#E5E0D8] rounded-xl p-8 sm:p-12 text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-[#FAF8F4] border border-[#E5E0D8] flex items-center justify-center text-[#9F1239]">
+        <div className="bg-white border border-epm-border rounded-xl p-8 sm:p-12 text-center space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center text-epm-accent">
             <Sparkles className="w-6 h-6" />
           </div>
-          <p className="text-xs font-mono uppercase tracking-wider text-[#5C564F]">
+          <p className="text-xs font-mono uppercase tracking-wider text-epm-muted">
             Módulo {selectedModule} · Semana {selectedWeek}
           </p>
-          <h3 className="text-2xl font-serif font-semibold text-[#1C1917]">
+          <h3 className="text-2xl font-serif font-semibold text-epm-ink">
             Contenido exclusivo próximamente
           </h3>
-          <p className="text-sm text-[#5C564F] max-w-md mx-auto">
+          <p className="text-sm text-epm-muted max-w-md mx-auto">
             El administrador de EPM ONLINE aún está preparando esta clase. En cuanto sea publicada aparecerá aquí lista para tu estudio.
           </p>
         </div>
       ) : !isUnlocked ? (
-        <div className="bg-white border border-[#E5E0D8] rounded-xl p-8 sm:p-12 text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-[#FAF8F4] border border-[#E5E0D8] flex items-center justify-center text-[#5C564F]">
+        <div className="bg-white border border-epm-border rounded-xl p-8 sm:p-12 text-center space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center text-epm-muted">
             <Lock className="w-6 h-6" />
           </div>
-          <p className="text-xs font-mono uppercase tracking-wider text-[#5C564F]">
+          <p className="text-xs font-mono uppercase tracking-wider text-epm-muted">
             Módulo {selectedModule} · Semana {selectedWeek}
           </p>
-          <h3 className="text-2xl font-serif font-semibold text-[#1C1917]">
+          <h3 className="text-2xl font-serif font-semibold text-epm-ink">
             Clase bloqueada
           </h3>
-          <p className="text-sm text-[#5C564F] max-w-md mx-auto">
+          <p className="text-sm text-epm-muted max-w-md mx-auto">
             Esta clase se desbloqueará automáticamente cuando envíes tu actividad y evaluación de la clase anterior.
           </p>
           <button
@@ -404,7 +404,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
               setSelectedModule(Math.ceil(targetOrder / 4));
               setSelectedWeek(((targetOrder - 1) % 4) + 1);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer"
           >
             Ir a mi clase actual habilitada
           </button>
@@ -412,12 +412,12 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
       ) : (
         <div className="space-y-6">
           {/* Class Header */}
-          <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-white border border-epm-border rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-mono text-[#9F1239]">
+              <p className="text-xs font-mono text-epm-accent">
                 {currentContent?.moduleTitle || `Módulo ${selectedModule}`} · Semana {selectedWeek}
               </p>
-              <h3 className="text-xl sm:text-2xl font-serif font-semibold text-[#1C1917]">
+              <h3 className="text-xl sm:text-2xl font-serif font-semibold text-epm-ink">
                 {currentContent?.classTitle || `Clase Semana ${selectedWeek}`}
               </h3>
             </div>
@@ -432,13 +432,13 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 Entregada · Pendiente de calificación
               </span>
             ) : currentSub?.status === 'needs_revision' ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9F1239]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-epm-accent">
                 <ClipboardCheck className="w-4 h-4" />
                 El maestro solicitó corrección
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C564F]">
-                <PlayCircle className="w-4 h-4 text-[#9F1239]" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-epm-muted">
+                <PlayCircle className="w-4 h-4 text-epm-accent" />
                 Clase habilitada
               </span>
             )}
@@ -453,10 +453,10 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
           {/* Video + Reading Material */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Video Player */}
-            <div className="lg:col-span-7 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 space-y-3">
+            <div className="lg:col-span-7 bg-white border border-epm-border rounded-xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-[#1C1917] flex items-center gap-2">
-                  <Video className="w-4 h-4 text-[#9F1239]" />
+                <h4 className="text-sm font-semibold text-epm-ink flex items-center gap-2">
+                  <Video className="w-4 h-4 text-epm-accent" />
                   <span>Video de la clase</span>
                 </h4>
                 {currentContent?.videoUrl && (
@@ -464,7 +464,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     href={currentContent.videoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-[#9F1239] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-epm-accent hover:underline"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Abrir enlace
@@ -473,18 +473,18 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
               </div>
 
               {videoEmbed ? (
-                <div className="rounded-xl overflow-hidden border border-[#E5E0D8] bg-black aspect-video">
+                <div className="rounded-xl overflow-hidden border border-epm-border bg-black aspect-video">
                   {videoEmbed.type === 'direct' ? (
                     <video controls className="w-full h-full" src={videoEmbed.embedUrl} />
                   ) : videoEmbed.type === 'external' ? (
-                    <div className="w-full h-full bg-[#1C1917] text-white flex flex-col items-center justify-center p-6 text-center gap-3">
+                    <div className="w-full h-full bg-epm-ink text-white flex flex-col items-center justify-center p-6 text-center gap-3">
                       <PlayCircle className="w-10 h-10 text-amber-300" />
                       <p className="text-sm font-medium">Video alojado en plataforma externa</p>
                       <a
                         href={videoEmbed.embedUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337]"
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         Ver video ahora
@@ -501,27 +501,27 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="rounded-xl border border-[#E5E0D8] bg-[#FAF8F4] p-8 text-center text-xs text-[#5C564F]">
+                <div className="rounded-xl border border-epm-border bg-epm-canvas p-8 text-center text-xs text-epm-muted">
                   Esta clase no incluye video; revisa el material de lectura y las asignaciones.
                 </div>
               )}
             </div>
 
             {/* Reading Material */}
-            <div className="lg:col-span-5 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 space-y-3">
+            <div className="lg:col-span-5 bg-white border border-epm-border rounded-xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#9F1239]" />
-                <h4 className="text-sm font-semibold text-[#1C1917]">
+                <BookOpen className="w-4 h-4 text-epm-accent" />
+                <h4 className="text-sm font-semibold text-epm-ink">
                   {currentContent?.readingTitle || 'Material de lectura'}
                 </h4>
               </div>
 
               {currentContent?.readingContent ? (
-                <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 text-xs sm:text-sm text-[#1C1917] leading-relaxed whitespace-pre-wrap max-h-72 overflow-y-auto">
+                <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 text-xs sm:text-sm text-epm-ink leading-relaxed whitespace-pre-wrap max-h-72 overflow-y-auto">
                   {currentContent.readingContent}
                 </div>
               ) : (
-                <p className="text-xs text-[#5C564F]">
+                <p className="text-xs text-epm-muted">
                   Sin texto adicional de lectura para esta semana.
                 </p>
               )}
@@ -531,7 +531,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                   href={currentContent.readingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   Abrir material de lectura
@@ -543,13 +543,13 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
           {/* Activity & Evaluation Submission Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Actividad */}
-            <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E5E0D8]">
+            <div className="bg-white border border-epm-border rounded-xl p-5 space-y-4">
+              <div className="flex items-start justify-between gap-2 pb-3 border-b border-epm-border">
                 <div>
-                  <p className="text-[11px] font-mono uppercase text-[#5C564F]">
+                  <p className="text-[11px] font-mono uppercase text-epm-muted">
                     1. Actividad práctica
                   </p>
-                  <h4 className="text-base font-serif font-semibold text-[#1C1917]">
+                  <h4 className="text-base font-serif font-semibold text-epm-ink">
                     {currentContent?.activityTitle || 'Actividad de la semana'}
                   </h4>
                 </div>
@@ -561,7 +561,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 )}
               </div>
 
-              <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3.5 text-xs sm:text-sm text-[#1C1917] whitespace-pre-wrap">
+              <div className="bg-epm-canvas border border-epm-border rounded-lg p-3.5 text-xs sm:text-sm text-epm-ink whitespace-pre-wrap">
                 {currentContent?.activityInstructions ||
                   'Realiza la práctica explicada en el video y comparte tu evidencia o comentarios.'}
               </div>
@@ -579,7 +579,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Tu respuesta / notas de práctica
                   </label>
                   <textarea
@@ -589,11 +589,11 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     value={activityResponse}
                     onChange={(e) => setActivityResponse(e.target.value)}
                     placeholder="Escribe cómo te fue con el ejercicio o describe tu entrega..."
-                    className="w-full px-3 py-2 text-xs sm:text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg disabled:opacity-70"
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-epm-canvas border border-epm-border rounded-lg disabled:opacity-70"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Enlace de video o archivo (opcional)
                   </label>
                   <input
@@ -603,7 +603,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     value={activityAttachmentUrl}
                     onChange={(e) => setActivityAttachmentUrl(e.target.value)}
                     placeholder="https://drive.google.com/... o https://youtu.be/..."
-                    className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg disabled:opacity-70"
+                    className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg disabled:opacity-70"
                   />
                 </div>
                 {currentSub?.status !== 'approved' && (
@@ -611,7 +611,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     type="button"
                     disabled={submittingType !== null}
                     onClick={() => void handleSubmitPart('activity')}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>
@@ -627,13 +627,13 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
             </div>
 
             {/* Evaluación */}
-            <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E5E0D8]">
+            <div className="bg-white border border-epm-border rounded-xl p-5 space-y-4">
+              <div className="flex items-start justify-between gap-2 pb-3 border-b border-epm-border">
                 <div>
-                  <p className="text-[11px] font-mono uppercase text-[#5C564F]">
+                  <p className="text-[11px] font-mono uppercase text-epm-muted">
                     2. Evaluación semanal
                   </p>
-                  <h4 className="text-base font-serif font-semibold text-[#1C1917]">
+                  <h4 className="text-base font-serif font-semibold text-epm-ink">
                     {currentContent?.evaluationTitle || 'Evaluación de la semana'}
                   </h4>
                 </div>
@@ -645,7 +645,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 )}
               </div>
 
-              <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3.5 text-xs sm:text-sm text-[#1C1917] whitespace-pre-wrap">
+              <div className="bg-epm-canvas border border-epm-border rounded-lg p-3.5 text-xs sm:text-sm text-epm-ink whitespace-pre-wrap">
                 {currentContent?.evaluationInstructions ||
                   'Responde o adjunta la demostración evaluativa de esta semana.'}
               </div>
@@ -663,7 +663,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Tu respuesta de evaluación
                   </label>
                   <textarea
@@ -673,11 +673,11 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     value={evaluationResponse}
                     onChange={(e) => setEvaluationResponse(e.target.value)}
                     placeholder="Redacta tus respuestas o comentarios de la evaluación..."
-                    className="w-full px-3 py-2 text-xs sm:text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg disabled:opacity-70"
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-epm-canvas border border-epm-border rounded-lg disabled:opacity-70"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1">
+                  <label className="block text-xs font-medium text-epm-ink mb-1">
                     Enlace de video o archivo (opcional)
                   </label>
                   <input
@@ -687,7 +687,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     value={evaluationAttachmentUrl}
                     onChange={(e) => setEvaluationAttachmentUrl(e.target.value)}
                     placeholder="https://drive.google.com/... o https://youtu.be/..."
-                    className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg disabled:opacity-70"
+                    className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg disabled:opacity-70"
                   />
                 </div>
                 {currentSub?.status !== 'approved' && (
@@ -695,7 +695,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     type="button"
                     disabled={submittingType !== null}
                     onClick={() => void handleSubmitPart('evaluation')}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>

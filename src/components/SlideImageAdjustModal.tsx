@@ -231,20 +231,20 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
       aria-modal="true"
       aria-label="Ajustar fotografía en el cuadro del carrusel"
     >
-      <div className="bg-white border border-[#E5E0D8] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl my-auto">
-        <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8] flex items-center justify-between gap-3">
+      <div className="bg-white border border-epm-border rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl my-auto">
+        <div className="px-4 sm:px-6 py-4 border-b border-epm-border flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-base font-serif font-semibold text-[#1C1917] truncate">
+            <h3 className="text-base font-serif font-semibold text-epm-ink truncate">
               Ajustar fotografía en el cuadro
             </h3>
-            <p className="text-xs text-[#5C564F] truncate">
+            <p className="text-xs text-epm-muted truncate">
               {slideTitle ? `${slideTitle} · ` : ''}Arrastra la imagen y ajusta el zoom para encuadrarla en el carrusel.
             </p>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 rounded-lg border border-[#E5E0D8] text-[#5C564F] hover:text-[#1C1917] hover:bg-[#FAF8F4] cursor-pointer shrink-0"
+            className="p-1.5 rounded-lg border border-epm-border text-epm-muted hover:text-epm-ink hover:bg-epm-canvas cursor-pointer shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
@@ -265,7 +265,7 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative w-full aspect-[16/10] rounded-xl overflow-hidden border-2 border-[#9F1239] bg-[#1C1917] select-none touch-none cursor-grab active:cursor-grabbing"
+            className="relative w-full aspect-[16/10] rounded-xl overflow-hidden border-2 border-epm-accent bg-epm-ink select-none touch-none cursor-grab active:cursor-grabbing"
           >
             {imgSize ? (
               <>
@@ -325,13 +325,13 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
           </div>
 
           {/* Controls */}
-          <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-3.5 space-y-3">
+          <div className="bg-epm-canvas border border-epm-border rounded-xl p-3.5 space-y-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => handleZoomChange(zoom - 0.15)}
                 disabled={!imgSize || zoom <= minZoom}
-                className="p-1.5 bg-white border border-[#E5E0D8] rounded-lg disabled:opacity-40 cursor-pointer"
+                className="p-1.5 bg-white border border-epm-border rounded-lg disabled:opacity-40 cursor-pointer"
                 title="Alejar"
               >
                 <ZoomOut className="w-4 h-4" />
@@ -345,18 +345,18 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
                 disabled={!imgSize}
                 onChange={(e) => handleZoomChange(Number(e.target.value))}
                 aria-label="Zoom de la fotografía"
-                className="flex-1 accent-[#9F1239] cursor-pointer"
+                className="flex-1 accent-epm-accent cursor-pointer"
               />
               <button
                 type="button"
                 onClick={() => handleZoomChange(zoom + 0.15)}
                 disabled={!imgSize || zoom >= maxZoom}
-                className="p-1.5 bg-white border border-[#E5E0D8] rounded-lg disabled:opacity-40 cursor-pointer"
+                className="p-1.5 bg-white border border-epm-border rounded-lg disabled:opacity-40 cursor-pointer"
                 title="Acercar"
               >
                 <ZoomIn className="w-4 h-4" />
               </button>
-              <span className="text-xs font-mono tabular-nums text-[#5C564F] w-12 text-right">
+              <span className="text-xs font-mono tabular-nums text-epm-muted w-12 text-right">
                 {Math.round(zoom * 100)}%
               </span>
             </div>
@@ -371,8 +371,8 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer transition-colors ${
                   Math.abs(zoom - 1) < 0.03
-                    ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                    : 'bg-white text-[#1C1917] border-[#E5E0D8] hover:bg-[#F3EFE8]'
+                    ? 'bg-epm-ink text-white border-epm-ink'
+                    : 'bg-white text-epm-ink border-epm-border hover:bg-epm-surface-soft'
                 }`}
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -389,8 +389,8 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer transition-colors ${
                   zoom < 0.98
-                    ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                    : 'bg-white text-[#1C1917] border-[#E5E0D8] hover:bg-[#F3EFE8]'
+                    ? 'bg-epm-ink text-white border-epm-ink'
+                    : 'bg-white text-epm-ink border-epm-border hover:bg-epm-surface-soft'
                 }`}
               >
                 <Minimize2 className="w-3.5 h-3.5" />
@@ -401,7 +401,7 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
                 type="button"
                 disabled={!imgSize}
                 onClick={handleRotate}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white text-[#1C1917] border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white text-epm-ink border border-epm-border rounded-lg hover:bg-epm-surface-soft cursor-pointer"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 Rotar 90°
@@ -411,7 +411,7 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
                 type="button"
                 disabled={!imgSize}
                 onClick={() => setOffset({ x: 0, y: 0 })}
-                className="px-3 py-1.5 text-xs text-[#5C564F] bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer"
+                className="px-3 py-1.5 text-xs text-epm-muted bg-white border border-epm-border rounded-lg hover:bg-epm-surface-soft cursor-pointer"
               >
                 Centrar
               </button>
@@ -419,12 +419,12 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
           </div>
         </div>
 
-        <div className="px-4 sm:px-6 py-3.5 border-t border-[#E5E0D8] bg-[#FAF8F4] flex flex-wrap items-center justify-end gap-2">
+        <div className="px-4 sm:px-6 py-3.5 border-t border-epm-border bg-epm-canvas flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             disabled={saving}
             onClick={onCancel}
-            className="px-4 py-2 text-xs font-medium border border-[#E5E0D8] bg-white rounded-lg hover:bg-[#F3EFE8] cursor-pointer"
+            className="px-4 py-2 text-xs font-medium border border-epm-border bg-white rounded-lg hover:bg-epm-surface-soft cursor-pointer"
           >
             Cancelar
           </button>
@@ -432,7 +432,7 @@ export const SlideImageAdjustModal: React.FC<SlideImageAdjustModalProps> = ({
             type="button"
             disabled={!imgSize || saving}
             onClick={handleApply}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
             {saving ? 'Aplicando...' : 'Aplicar ajuste al cuadro'}

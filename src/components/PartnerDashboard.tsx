@@ -375,10 +375,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
     : null;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col lg:flex-row overflow-x-clip">
+    <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex flex-col lg:flex-row overflow-x-clip">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-[#E5E0D8] p-5 shrink-0 no-print">
-        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#E5E0D8]">
+      <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-epm-border p-5 shrink-0 no-print">
+        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-epm-border">
           <img
             src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
             alt="Logo EPM"
@@ -387,7 +387,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
           />
           <div className="min-w-0">
             <p className="text-sm font-serif font-semibold truncate">Portal de Socios</p>
-            <p className="text-xs text-[#5C564F] truncate">{profile.branchName}</p>
+            <p className="text-xs text-epm-muted truncate">{profile.branchName}</p>
           </div>
         </div>
 
@@ -399,8 +399,8 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === item.id
-                  ? 'bg-[#9F1239] text-white'
-                  : 'text-[#5C564F] hover:bg-[#FAF8F4] hover:text-[#1C1917]'
+                  ? 'bg-epm-accent text-white'
+                  : 'text-epm-muted hover:bg-epm-canvas hover:text-epm-ink'
               }`}
             >
               {item.icon}
@@ -408,11 +408,11 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
             </button>
           ))}
 
-          <div className="pt-3 mt-3 border-t border-[#E5E0D8]">
+          <div className="pt-3 mt-3 border-t border-epm-border">
             <button
               type="button"
               onClick={() => void onSignOut()}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -420,10 +420,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
           </div>
         </nav>
 
-        <div className="pt-4 border-t border-[#E5E0D8]">
+        <div className="pt-4 border-t border-epm-border">
           <div className="text-xs">
-            <p className="font-semibold text-[#1C1917] truncate">{profile.displayName}</p>
-            <p className="text-[#5C564F] truncate">
+            <p className="font-semibold text-epm-ink truncate">{profile.displayName}</p>
+            <p className="text-epm-muted truncate">
               Socio · {branchInfo?.codePrefix || '...'} · {students.length} alumnos
             </p>
           </div>
@@ -432,19 +432,19 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="bg-white border-b border-[#E5E0D8] px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 no-print">
+        <header className="bg-white border-b border-epm-border px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 no-print">
           <div className="flex items-center justify-between gap-3 min-w-0 w-full lg:w-auto">
             <div className="flex items-center gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                className="lg:hidden p-2 border border-[#E5E0D8] rounded-lg cursor-pointer shrink-0"
+                className="lg:hidden p-2 border border-epm-border rounded-lg cursor-pointer shrink-0"
                 aria-label="Abrir menú"
               >
                 {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               </button>
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-[#5C564F] truncate">
+                <p className="text-xs text-epm-muted truncate">
                   {profile.branchName} · Socio: {profile.displayName}
                 </p>
                 <h1 className="text-base sm:text-lg font-serif font-semibold truncate">
@@ -468,8 +468,8 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === item.id
-                    ? 'bg-[#9F1239] text-white'
-                    : 'border border-[#E5E0D8] bg-[#FAF8F4] text-[#1C1917] hover:bg-white'
+                    ? 'bg-epm-accent text-white'
+                    : 'border border-epm-border bg-epm-canvas text-epm-ink hover:bg-white'
                 }`}
               >
                 {item.icon}
@@ -484,7 +484,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-[#E5E0D8] p-4 space-y-1 no-print">
+          <div className="lg:hidden bg-white border-b border-epm-border p-4 space-y-1 no-print">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -494,7 +494,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                   setMobileMenuOpen(false);
                 }}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
-                  activeTab === item.id ? 'bg-[#9F1239] text-white' : 'text-[#5C564F]'
+                  activeTab === item.id ? 'bg-epm-accent text-white' : 'text-epm-muted'
                 }`}
               >
                 {item.icon}
@@ -507,7 +507,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                 setMobileMenuOpen(false);
                 void onSignOut();
               }}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -520,18 +520,18 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
           {activeTab === 'resumen' && (
             <div className="space-y-6">
               {/* Branch Identity Banner */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="bg-white border border-epm-border rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-4 min-w-0">
-                  <div className="w-12 h-12 rounded-xl bg-[#9F1239]/10 text-[#9F1239] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-epm-accent/10 text-epm-accent flex items-center justify-center shrink-0">
                     <Handshake className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg sm:text-xl font-serif font-semibold text-[#1C1917]">
+                      <h2 className="text-lg sm:text-xl font-serif font-semibold text-epm-ink">
                         {branchInfo?.name || profile.branchName}
                       </h2>
                       {branchInfo?.codePrefix && (
-                        <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-[#FAF8F4] border border-[#E5E0D8] rounded">
+                        <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-epm-canvas border border-epm-border rounded">
                           {branchInfo.codePrefix}
                         </span>
                       )}
@@ -545,9 +545,9 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                         {branchInfo?.isActive !== false ? 'Sede Activa' : 'Inactiva'}
                       </span>
                     </div>
-                    <p className="text-xs text-[#5C564F] mt-1">
+                    <p className="text-xs text-epm-muted mt-1">
                       Administrador de sede:{' '}
-                      <strong className="text-[#1C1917]">
+                      <strong className="text-epm-ink">
                         {branchInfo?.adminName || 'Por asignar'}
                       </strong>
                       {branchInfo?.address ? ` · ${branchInfo.address}` : ''}
@@ -555,9 +555,9 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                     </p>
                   </div>
                 </div>
-                <div className="text-xs text-[#5C564F] md:text-right shrink-0">
+                <div className="text-xs text-epm-muted md:text-right shrink-0">
                   <p>Esquema de participación vigente</p>
-                  <p className="font-semibold text-[#1C1917] mt-0.5">
+                  <p className="font-semibold text-epm-ink mt-0.5">
                     35% Colegiaturas · 50% Matrículas
                   </p>
                 </div>
@@ -565,44 +565,44 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
 
               {/* 4 KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <div className="flex items-center justify-between text-xs text-[#5C564F] mb-2">
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <div className="flex items-center justify-between text-xs text-epm-muted mb-2">
                     <span>Alumnos en sucursal</span>
-                    <GraduationCap className="w-4 h-4 text-[#9F1239]" />
+                    <GraduationCap className="w-4 h-4 text-epm-accent" />
                   </div>
-                  <p className="text-2xl font-mono tabular-nums font-bold text-[#1C1917]">
+                  <p className="text-2xl font-mono tabular-nums font-bold text-epm-ink">
                     {executiveMetrics.activeStudentsCount}
                   </p>
-                  <p className="text-xs text-[#5C564F] mt-1">
+                  <p className="text-xs text-epm-muted mt-1">
                     {executiveMetrics.totalStudents} registrados en total
                   </p>
                 </div>
 
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <div className="flex items-center justify-between text-xs text-[#5C564F] mb-2">
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <div className="flex items-center justify-between text-xs text-epm-muted mb-2">
                     <span>Ocupación semanal ({weekKey})</span>
-                    <Calendar className="w-4 h-4 text-[#9F1239]" />
+                    <Calendar className="w-4 h-4 text-epm-accent" />
                   </div>
-                  <p className="text-2xl font-mono tabular-nums font-bold text-[#1C1917]">
+                  <p className="text-2xl font-mono tabular-nums font-bold text-epm-ink">
                     {executiveMetrics.occupiedSlots} / {executiveMetrics.enabledSlots}
                   </p>
-                  <p className="text-xs text-[#5C564F] mt-1">Cupos asignados o reservados</p>
+                  <p className="text-xs text-epm-muted mt-1">Cupos asignados o reservados</p>
                 </div>
 
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <div className="flex items-center justify-between text-xs text-[#5C564F] mb-2">
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <div className="flex items-center justify-between text-xs text-epm-muted mb-2">
                     <span>Ingresos brutos ({currentMonth})</span>
-                    <Building2 className="w-4 h-4 text-[#1C1917]" />
+                    <Building2 className="w-4 h-4 text-epm-ink" />
                   </div>
-                  <p className="text-2xl font-mono tabular-nums font-bold text-[#1C1917]">
+                  <p className="text-2xl font-mono tabular-nums font-bold text-epm-ink">
                     {formatCurrencyUSD(executiveMetrics.monthStats.gross)}
                   </p>
-                  <p className="text-xs text-[#5C564F] mt-1">
+                  <p className="text-xs text-epm-muted mt-1">
                     Acumulado total: {formatCurrencyUSD(executiveMetrics.totalStats.gross)}
                   </p>
                 </div>
 
-                <div className="bg-[#9F1239] text-white rounded-xl p-5">
+                <div className="bg-epm-accent text-white rounded-xl p-5">
                   <div className="flex items-center justify-between text-xs text-white/80 mb-2">
                     <span>Mi participación ({currentMonth})</span>
                     <Wallet className="w-4 h-4 text-white" />
@@ -619,65 +619,65 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
               {/* Executive Detail Split */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Current Month Participation Summary */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 sm:p-6 space-y-4">
+                <div className="bg-white border border-epm-border rounded-xl p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <h3 className="text-base font-serif font-semibold">
                         Distribución de ingresos ({currentMonth})
                       </h3>
-                      <p className="text-xs text-[#5C564F]">
+                      <p className="text-xs text-epm-muted">
                         Porcentaje correspondiente al Socio sobre ingresos de la sede
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveTab('ingresos')}
-                      className="text-xs font-medium text-[#9F1239] hover:underline cursor-pointer shrink-0"
+                      className="text-xs font-medium text-epm-accent hover:underline cursor-pointer shrink-0"
                     >
                       Filtrar fechas →
                     </button>
                   </div>
 
                   <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-[#FAF8F4] border border-[#E5E0D8]">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-epm-canvas border border-epm-border">
                       <div>
-                        <p className="font-semibold text-[#1C1917]">Colegiaturas (35% Socio)</p>
-                        <p className="text-[#5C564F]">
+                        <p className="font-semibold text-epm-ink">Colegiaturas (35% Socio)</p>
+                        <p className="text-epm-muted">
                           Bruto del mes: {formatCurrencyUSD(executiveMetrics.monthStats.tuition)}
                         </p>
                       </div>
-                      <span className="font-mono font-semibold text-sm text-[#1C1917]">
+                      <span className="font-mono font-semibold text-sm text-epm-ink">
                         {formatCurrencyUSD(executiveMetrics.monthStats.partnerTuition)}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-[#FAF8F4] border border-[#E5E0D8]">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-epm-canvas border border-epm-border">
                       <div>
-                        <p className="font-semibold text-[#1C1917]">Matrículas (50% Socio)</p>
-                        <p className="text-[#5C564F]">
+                        <p className="font-semibold text-epm-ink">Matrículas (50% Socio)</p>
+                        <p className="text-epm-muted">
                           Bruto del mes: {formatCurrencyUSD(executiveMetrics.monthStats.enrollment)}
                         </p>
                       </div>
-                      <span className="font-mono font-semibold text-sm text-[#1C1917]">
+                      <span className="font-mono font-semibold text-sm text-epm-ink">
                         {formatCurrencyUSD(executiveMetrics.monthStats.partnerEnrollment)}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-[#FAF8F4]/60 border border-[#E5E0D8]">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-epm-canvas/60 border border-epm-border">
                       <div>
-                        <p className="font-semibold text-[#1C1917]">Materiales y otros (0% Socio)</p>
-                        <p className="text-[#5C564F]">
+                        <p className="font-semibold text-epm-ink">Materiales y otros (0% Socio)</p>
+                        <p className="text-epm-muted">
                           Bruto del mes: {formatCurrencyUSD(executiveMetrics.monthStats.other)}
                         </p>
                       </div>
-                      <span className="font-mono font-semibold text-sm text-[#5C564F]">
+                      <span className="font-mono font-semibold text-sm text-epm-muted">
                         {formatCurrencyUSD(0)}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#E5E0D8] text-sm">
-                      <span className="font-semibold text-[#1C1917]">Total correspondiente al Socio</span>
-                      <span className="font-mono font-bold text-[#9F1239]">
+                    <div className="flex items-center justify-between pt-2 border-t border-epm-border text-sm">
+                      <span className="font-semibold text-epm-ink">Total correspondiente al Socio</span>
+                      <span className="font-mono font-bold text-epm-accent">
                         {formatCurrencyUSD(executiveMetrics.monthStats.partnerTotal)}
                       </span>
                     </div>
@@ -685,31 +685,31 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                 </div>
 
                 {/* Recent Payments Summary */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 sm:p-6 space-y-4">
+                <div className="bg-white border border-epm-border rounded-xl p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <h3 className="text-base font-serif font-semibold">
                         Movimientos recientes de la sede
                       </h3>
-                      <p className="text-xs text-[#5C564F]">
+                      <p className="text-xs text-epm-muted">
                         Últimos pagos registrados por administración de sucursal
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveTab('alumnos')}
-                      className="text-xs font-medium text-[#9F1239] hover:underline cursor-pointer shrink-0"
+                      className="text-xs font-medium text-epm-accent hover:underline cursor-pointer shrink-0"
                     >
                       Ver alumnos y pagos →
                     </button>
                   </div>
 
                   {executiveMetrics.recentIncomes.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-[#5C564F]">
+                    <div className="py-8 text-center text-xs text-epm-muted">
                       Aún no se registran ingresos en esta sucursal.
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#E5E0D8]">
+                    <div className="divide-y divide-epm-border">
                       {executiveMetrics.recentIncomes.map((inc) => {
                         const rate = getPartnerRate(inc.category);
                         const share = Number(inc.amount || 0) * rate;
@@ -719,19 +719,19 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                             className="py-2.5 flex items-center justify-between gap-3 text-xs"
                           >
                             <div className="min-w-0">
-                              <p className="font-medium text-[#1C1917] truncate">
+                              <p className="font-medium text-epm-ink truncate">
                                 {inc.studentName ? `${inc.studentName} · ` : ''}
                                 {inc.concept}
                               </p>
-                              <p className="text-[11px] text-[#5C564F] font-mono">
+                              <p className="text-[11px] text-epm-muted font-mono">
                                 {inc.date} · {getCategoryLabel(inc.category)} ({Math.round(rate * 100)}%)
                               </p>
                             </div>
                             <div className="text-right shrink-0">
-                              <p className="font-mono font-semibold text-[#1C1917]">
+                              <p className="font-mono font-semibold text-epm-ink">
                                 {formatCurrencyUSD(Number(inc.amount || 0))}
                               </p>
-                              <p className="text-[11px] font-mono text-[#9F1239]">
+                              <p className="text-[11px] font-mono text-epm-accent">
                                 Socio: {formatCurrencyUSD(share)}
                               </p>
                             </div>
@@ -748,19 +748,19 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
           {/* TAB 2: Horario General de la Sede (Solo lectura) */}
           {activeTab === 'horario' && (
             <div className="space-y-4">
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5C564F]">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-epm-muted">
                 <p>
-                  Vista de consulta del horario general de <strong className="text-[#1C1917]">{profile.branchName}</strong>. Incluye asignaciones permanentes y reservas semanales vigentes.
+                  Vista de consulta del horario general de <strong className="text-epm-ink">{profile.branchName}</strong>. Incluye asignaciones permanentes y reservas semanales vigentes.
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239]" /> Permanente
+                    <span className="w-2.5 h-2.5 rounded-sm bg-epm-accent" /> Permanente
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" /> Reserva semanal
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm border border-[#E5E0D8] bg-white" /> Cupo libre
+                    <span className="w-2.5 h-2.5 rounded-sm border border-epm-border bg-white" /> Cupo libre
                   </span>
                 </div>
               </div>
@@ -780,15 +780,15 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
           {activeTab === 'alumnos' && (
             <div className="space-y-6">
               {/* Filter Controls */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Filter className="w-4 h-4 text-[#9F1239]" />
+                    <Filter className="w-4 h-4 text-epm-accent" />
                     <h2 className="text-base font-serif font-semibold">
                       Filtro de alumnos y pagos por rango de fechas
                     </h2>
                   </div>
-                  <span className="text-xs text-[#5C564F]">
+                  <span className="text-xs text-epm-muted">
                     {studentStartDate || studentEndDate
                       ? `Mostrando del ${studentStartDate || 'inicio'} al ${studentEndDate || 'hoy'}`
                       : 'Mostrando todo el historial'}
@@ -811,8 +811,8 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                       onClick={() => applyStudentPreset(key)}
                       className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
                         studentFilterPreset === key
-                          ? 'bg-[#9F1239] text-white border-[#9F1239]'
-                          : 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8] hover:bg-white'
+                          ? 'bg-epm-accent text-white border-epm-accent'
+                          : 'bg-epm-canvas text-epm-ink border-epm-border hover:bg-white'
                       }`}
                     >
                       {label}
@@ -822,7 +822,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[#5C564F] mb-1">
+                    <label className="block text-xs font-medium text-epm-muted mb-1">
                       Fecha inicial (Desde)
                     </label>
                     <input
@@ -832,11 +832,11 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                         setStudentStartDate(e.target.value);
                         setStudentFilterPreset('custom');
                       }}
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#5C564F] mb-1">
+                    <label className="block text-xs font-medium text-epm-muted mb-1">
                       Fecha final (Hasta)
                     </label>
                     <input
@@ -846,21 +846,21 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                         setStudentEndDate(e.target.value);
                         setStudentFilterPreset('custom');
                       }}
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#5C564F] mb-1">
+                    <label className="block text-xs font-medium text-epm-muted mb-1">
                       Buscar alumno o instrumento
                     </label>
                     <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-[#5C564F] absolute left-3 top-2.5" />
+                      <Search className="w-3.5 h-3.5 text-epm-muted absolute left-3 top-2.5" />
                       <input
                         type="text"
                         value={studentSearch}
                         onChange={(e) => setStudentSearch(e.target.value)}
                         placeholder="Nombre o instrumento..."
-                        className="w-full pl-8 pr-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full pl-8 pr-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                   </div>
@@ -868,13 +868,13 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
               </div>
 
               {/* Students Table */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-base font-semibold">
                       Alumnos de {profile.branchName} ({studentRows.length})
                     </h3>
-                    <p className="text-xs text-[#5C564F]">
+                    <p className="text-xs text-epm-muted">
                       Total acumulado por alumno dentro del rango de fechas seleccionado
                     </p>
                   </div>
@@ -882,7 +882,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                     <button
                       type="button"
                       onClick={() => setSelectedStudentUid('')}
-                      className="px-3 py-1.5 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
                     >
                       Mostrar pagos de todos los alumnos
                     </button>
@@ -890,14 +890,14 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                 </div>
 
                 {studentRows.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-[#5C564F]">
+                  <div className="p-8 text-center text-xs text-epm-muted">
                     No se encontraron alumnos en esta sucursal con el criterio actual.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs min-w-[680px]">
                       <thead>
-                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                        <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                           <th className="py-3 px-4">Alumno</th>
                           <th className="py-3 px-4">Instrumento</th>
                           <th className="py-3 px-4">Modalidad</th>
@@ -907,28 +907,28 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                           <th className="py-3 px-4 text-right">Detalle</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E0D8]">
+                      <tbody className="divide-y divide-epm-border">
                         {studentRows.map(
                           ({ student, countInRange, totalPaidInRange, latestPayment }) => {
                             const isSelected = selectedStudentUid === student.uid;
                             return (
                               <tr
                                 key={student.uid}
-                                className={isSelected ? 'bg-[#9F1239]/5' : 'hover:bg-[#FAF8F4]/50'}
+                                className={isSelected ? 'bg-epm-accent/5' : 'hover:bg-epm-canvas/50'}
                               >
                                 <td className="py-3 px-4">
-                                  <p className="font-semibold text-[#1C1917]">
+                                  <p className="font-semibold text-epm-ink">
                                     {student.displayName}
                                   </p>
                                   {latestPayment && (
-                                    <p className="text-[11px] text-[#5C564F] font-mono">
+                                    <p className="text-[11px] text-epm-muted font-mono">
                                       Último: {latestPayment.date} (
                                       {formatCurrencyUSD(Number(latestPayment.amount || 0))})
                                     </p>
                                   )}
                                 </td>
                                 <td className="py-3 px-4">{student.instrument || 'General'}</td>
-                                <td className="py-3 px-4 text-[#5C564F]">
+                                <td className="py-3 px-4 text-epm-muted">
                                   {getPaymentScheduleLabel(student.paymentSchedule)}
                                 </td>
                                 <td className="py-3 px-4">
@@ -954,7 +954,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                                     onClick={() =>
                                       setSelectedStudentUid(isSelected ? '' : student.uid)
                                     }
-                                    className="text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                                    className="text-xs font-medium text-epm-accent hover:underline cursor-pointer"
                                   >
                                     {isSelected ? 'Quitar filtro' : 'Ver pagos'}
                                   </button>
@@ -970,18 +970,18 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
               </div>
 
               {/* Payments List in Selected Date Range */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-base font-semibold">
                       Pagos efectuados{' '}
                       {selectedStudentObj ? `· ${selectedStudentObj.displayName}` : 'por alumnos'}
                     </h3>
-                    <p className="text-xs text-[#5C564F]">
+                    <p className="text-xs text-epm-muted">
                       {displayedStudentPayments.length} pago(s) encontrado(s) en el rango de fechas
                     </p>
                   </div>
-                  <div className="text-sm font-mono font-bold text-[#9F1239]">
+                  <div className="text-sm font-mono font-bold text-epm-accent">
                     Total:{' '}
                     {formatCurrencyUSD(
                       displayedStudentPayments.reduce((s, p) => s + Number(p.amount || 0), 0)
@@ -990,14 +990,14 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                 </div>
 
                 {displayedStudentPayments.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-[#5C564F]">
+                  <div className="p-8 text-center text-xs text-epm-muted">
                     No hay pagos registrados en este rango de fechas.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs min-w-[640px]">
                       <thead>
-                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                        <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                           <th className="py-3 px-4">Fecha</th>
                           <th className="py-3 px-4">Alumno</th>
                           <th className="py-3 px-4">Concepto</th>
@@ -1006,20 +1006,20 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                           <th className="py-3 px-4 text-right">Monto</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E0D8]">
+                      <tbody className="divide-y divide-epm-border">
                         {displayedStudentPayments.map((inc) => {
                           const linkedStudent = students.find((st) =>
                             matchesStudentPayment(inc, st)
                           );
                           return (
-                            <tr key={inc.id} className="hover:bg-[#FAF8F4]/50">
+                            <tr key={inc.id} className="hover:bg-epm-canvas/50">
                               <td className="py-3 px-4 font-mono tabular-nums">{inc.date}</td>
-                              <td className="py-3 px-4 font-medium text-[#1C1917]">
+                              <td className="py-3 px-4 font-medium text-epm-ink">
                                 {inc.studentName || linkedStudent?.displayName || '—'}
                               </td>
                               <td className="py-3 px-4">{inc.concept}</td>
                               <td className="py-3 px-4">{getCategoryLabel(inc.category)}</td>
-                              <td className="py-3 px-4 text-[#5C564F]">{inc.recordedByName}</td>
+                              <td className="py-3 px-4 text-epm-muted">{inc.recordedByName}</td>
                               <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
                                 {formatCurrencyUSD(Number(inc.amount || 0))}
                               </td>
@@ -1038,15 +1038,15 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
           {activeTab === 'ingresos' && (
             <div className="space-y-6">
               {/* Date Range Selector */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Filter className="w-4 h-4 text-[#9F1239]" />
+                    <Filter className="w-4 h-4 text-epm-accent" />
                     <h2 className="text-base font-serif font-semibold">
                       Participación del Socio por rango de fechas
                     </h2>
                   </div>
-                  <span className="text-xs text-[#5C564F]">
+                  <span className="text-xs text-epm-muted">
                     {incomeStartDate || incomeEndDate
                       ? `Periodo: ${incomeStartDate || 'inicio'} al ${incomeEndDate || 'hoy'}`
                       : 'Todo el historial acumulado'}
@@ -1070,8 +1070,8 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                       onClick={() => applyIncomePreset(key)}
                       className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
                         incomeFilterPreset === key
-                          ? 'bg-[#9F1239] text-white border-[#9F1239]'
-                          : 'bg-[#FAF8F4] text-[#1C1917] border-[#E5E0D8] hover:bg-white'
+                          ? 'bg-epm-accent text-white border-epm-accent'
+                          : 'bg-epm-canvas text-epm-ink border-epm-border hover:bg-white'
                       }`}
                     >
                       {label}
@@ -1081,7 +1081,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
                   <div>
-                    <label className="block text-xs font-medium text-[#5C564F] mb-1">
+                    <label className="block text-xs font-medium text-epm-muted mb-1">
                       Fecha inicial (Desde)
                     </label>
                     <input
@@ -1091,11 +1091,11 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                         setIncomeStartDate(e.target.value);
                         setIncomeFilterPreset('custom');
                       }}
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#5C564F] mb-1">
+                    <label className="block text-xs font-medium text-epm-muted mb-1">
                       Fecha final (Hasta)
                     </label>
                     <input
@@ -1105,7 +1105,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                         setIncomeEndDate(e.target.value);
                         setIncomeFilterPreset('custom');
                       }}
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
@@ -1113,37 +1113,37 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
 
               {/* Percentage Summary Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <p className="text-xs text-[#5C564F]">Colegiaturas · 35% Socio</p>
-                  <p className="text-2xl font-mono tabular-nums font-bold text-[#1C1917] mt-1">
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <p className="text-xs text-epm-muted">Colegiaturas · 35% Socio</p>
+                  <p className="text-2xl font-mono tabular-nums font-bold text-epm-ink mt-1">
                     {formatCurrencyUSD(incomeAnalytics.tuitionPartner)}
                   </p>
-                  <p className="text-xs text-[#5C564F] mt-1">
+                  <p className="text-xs text-epm-muted mt-1">
                     Sobre bruto: {formatCurrencyUSD(incomeAnalytics.tuitionGross)}
                   </p>
                 </div>
 
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <p className="text-xs text-[#5C564F]">Matrículas · 50% Socio</p>
-                  <p className="text-2xl font-mono tabular-nums font-bold text-[#1C1917] mt-1">
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <p className="text-xs text-epm-muted">Matrículas · 50% Socio</p>
+                  <p className="text-2xl font-mono tabular-nums font-bold text-epm-ink mt-1">
                     {formatCurrencyUSD(incomeAnalytics.enrollmentPartner)}
                   </p>
-                  <p className="text-xs text-[#5C564F] mt-1">
+                  <p className="text-xs text-epm-muted mt-1">
                     Sobre bruto: {formatCurrencyUSD(incomeAnalytics.enrollmentGross)}
                   </p>
                 </div>
 
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <p className="text-xs text-[#5C564F]">Materiales y otros · 0% Socio</p>
-                  <p className="text-2xl font-mono tabular-nums font-bold text-[#5C564F] mt-1">
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <p className="text-xs text-epm-muted">Materiales y otros · 0% Socio</p>
+                  <p className="text-2xl font-mono tabular-nums font-bold text-epm-muted mt-1">
                     {formatCurrencyUSD(0)}
                   </p>
-                  <p className="text-xs text-[#5C564F] mt-1">
+                  <p className="text-xs text-epm-muted mt-1">
                     Bruto sede: {formatCurrencyUSD(incomeAnalytics.otherGross)}
                   </p>
                 </div>
 
-                <div className="bg-[#9F1239] text-white rounded-xl p-5">
+                <div className="bg-epm-accent text-white rounded-xl p-5">
                   <p className="text-xs text-white/80">Total correspondiente al Socio</p>
                   <p className="text-2xl font-mono tabular-nums font-bold mt-1">
                     {formatCurrencyUSD(incomeAnalytics.partnerTotal)}
@@ -1157,19 +1157,19 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
 
               {/* Visual Distribution Bar */}
               {incomeAnalytics.grossTotal > 0 && (
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5 space-y-3">
+                <div className="bg-white border border-epm-border rounded-xl p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#1C1917]">
+                    <span className="font-semibold text-epm-ink">
                       Proporción sobre el ingreso bruto del periodo
                     </span>
-                    <span className="font-mono text-[#5C564F]">
+                    <span className="font-mono text-epm-muted">
                       Socio {incomeAnalytics.effectivePct.toFixed(1)}% · Institución{' '}
                       {(100 - incomeAnalytics.effectivePct).toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-3 w-full bg-[#EBE6DF] rounded-full overflow-hidden flex">
+                  <div className="h-3 w-full bg-epm-surface-alt rounded-full overflow-hidden flex">
                     <div
-                      className="bg-[#9F1239] h-full"
+                      className="bg-epm-accent h-full"
                       style={{
                         width: `${(incomeAnalytics.tuitionPartner / incomeAnalytics.grossTotal) * 100}%`,
                       }}
@@ -1183,42 +1183,42 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                       title={`50% Matrículas: ${formatCurrencyUSD(incomeAnalytics.enrollmentPartner)}`}
                     />
                   </div>
-                  <div className="flex flex-wrap gap-4 text-[11px] text-[#5C564F]">
+                  <div className="flex flex-wrap gap-4 text-[11px] text-epm-muted">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239]" /> 35% Colegiaturas
+                      <span className="w-2.5 h-2.5 rounded-sm bg-epm-accent" /> 35% Colegiaturas
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-sm bg-amber-600" /> 50% Matrículas
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#EBE6DF]" /> Remanente institucional EPM
+                      <span className="w-2.5 h-2.5 rounded-sm bg-epm-surface-alt" /> Remanente institucional EPM
                     </span>
                   </div>
                 </div>
               )}
 
               {/* Itemized Income & Partner Share Table */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-base font-semibold">
                       Detalle de ingresos y porcentaje correspondiente
                     </h3>
-                    <p className="text-xs text-[#5C564F]">
+                    <p className="text-xs text-epm-muted">
                       {incomeAnalytics.filtered.length} movimiento(s) en el rango seleccionado
                     </p>
                   </div>
                 </div>
 
                 {incomeAnalytics.filtered.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-[#5C564F]">
+                  <div className="p-8 text-center text-xs text-epm-muted">
                     No existen ingresos registrados en el rango de fechas seleccionado.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs min-w-[680px]">
                       <thead>
-                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                        <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                           <th className="py-3 px-4">Fecha</th>
                           <th className="py-3 px-4">Concepto</th>
                           <th className="py-3 px-4">Alumno</th>
@@ -1228,18 +1228,18 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                           <th className="py-3 px-4 text-right">Monto Socio</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E0D8]">
+                      <tbody className="divide-y divide-epm-border">
                         {incomeAnalytics.filtered.map((inc) => {
                           const rate = getPartnerRate(inc.category);
                           const amount = Number(inc.amount || 0);
                           const share = amount * rate;
                           return (
-                            <tr key={inc.id} className="hover:bg-[#FAF8F4]/50">
+                            <tr key={inc.id} className="hover:bg-epm-canvas/50">
                               <td className="py-3 px-4 font-mono tabular-nums">{inc.date}</td>
-                              <td className="py-3 px-4 font-medium text-[#1C1917]">
+                              <td className="py-3 px-4 font-medium text-epm-ink">
                                 {inc.concept}
                               </td>
-                              <td className="py-3 px-4 text-[#5C564F]">
+                              <td className="py-3 px-4 text-epm-muted">
                                 {inc.studentName || '—'}
                               </td>
                               <td className="py-3 px-4">{getCategoryLabel(inc.category)}</td>
@@ -1250,14 +1250,14 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                                 <span
                                   className={`px-2 py-0.5 rounded font-semibold ${
                                     rate > 0
-                                      ? 'bg-[#9F1239]/10 text-[#9F1239]'
-                                      : 'bg-[#FAF8F4] text-[#5C564F]'
+                                      ? 'bg-epm-accent/10 text-epm-accent'
+                                      : 'bg-epm-canvas text-epm-muted'
                                   }`}
                                 >
                                   {Math.round(rate * 100)}%
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#9F1239]">
+                              <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-epm-accent">
                                 {formatCurrencyUSD(share)}
                               </td>
                             </tr>
@@ -1265,17 +1265,17 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
                         })}
                       </tbody>
                       <tfoot>
-                        <tr className="bg-[#FAF8F4] border-t-2 border-[#E5E0D8] font-semibold">
-                          <td colSpan={4} className="py-3 px-4 text-[#1C1917]">
+                        <tr className="bg-epm-canvas border-t-2 border-epm-border font-semibold">
+                          <td colSpan={4} className="py-3 px-4 text-epm-ink">
                             Totales del periodo seleccionado
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#1C1917]">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-epm-ink">
                             {formatCurrencyUSD(incomeAnalytics.grossTotal)}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#5C564F]">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-epm-muted">
                             {incomeAnalytics.effectivePct.toFixed(1)}%
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#9F1239]">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-epm-accent">
                             {formatCurrencyUSD(incomeAnalytics.partnerTotal)}
                           </td>
                         </tr>

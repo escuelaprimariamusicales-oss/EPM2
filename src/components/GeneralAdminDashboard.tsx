@@ -17,6 +17,7 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  Palette,
   Pencil,
   Plus,
   RotateCcw,
@@ -43,6 +44,12 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  applySalvadoranThemeToDocument,
+  getSalvadoranTheme,
+  SalvadoranThemeId,
+} from '../lib/salvadoranThemes';
+import { HolidayThemePanel } from './HolidayThemePanel';
 import {
   AcademicOfferItem,
   AdminAgenda,
@@ -160,6 +167,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     imageSrc: string;
     title: string;
   } | null>(null);
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
 
   // Feedback & Delete Confirmations
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -326,6 +334,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             setWebForm({
               ...DEFAULT_SITE_CONFIG,
               ...data,
+              holidayTheme: data.holidayTheme || 'default',
               heroStats:
                 Array.isArray(data.heroStats) && data.heroStats.length === 3
                   ? data.heroStats
@@ -341,7 +350,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             });
           } else {
             setHasCustomWebConfig(false);
-            setWebForm({ ...DEFAULT_SITE_CONFIG, academicOffers: undefined });
+            setWebForm({ ...DEFAULT_SITE_CONFIG, holidayTheme: 'default', academicOffers: undefined });
           }
         },
         (e) => handleFirestoreError(e, OperationType.GET, 'site_config/landing')
@@ -1086,11 +1095,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     });
   };
 
-  const handleSaveSiteConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setFeedback(null);
-
+  const buildValidSiteConfigPayload = (overrideThemeId?: SalvadoranThemeId) => {
     const cleanSlides: InstitutionSlide[] = webForm.slides
       .slice(0, 8)
       .map((s, idx) => ({
@@ -1103,8 +1108,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
       .filter((s) => s.title.length >= 2);
 
     if (cleanSlides.length === 0) {
-      setErrorMsg('Debes mantener al menos 1 fotografía en el carrusel de instalaciones.');
-      return;
+      return { error: 'Debes mantener al menos 1 fotografía en el carrusel de instalaciones.' };
     }
 
     const cleanStats = [0, 1, 2].map((i) => ({
@@ -1139,8 +1143,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
       .filter((o) => o.title.length >= 2);
 
     if (cleanOffers.length === 0) {
-      setErrorMsg('Debes mantener al menos 1 tarjeta de programa en Oferta académica.');
-      return;
+      return { error: 'Debes mantener al menos 1 tarjeta de programa en Oferta académica.' };
     }
 
     const ensureMin2 = (val: string | undefined, fallback: string, maxLen: number) => {
@@ -1205,20 +1208,64 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         80
       ),
       footerText: webForm.footerText.trim().slice(0, 160),
+      holidayTheme: (overrideThemeId ?? webForm.holidayTheme ?? 'default') as SalvadoranThemeId,
     };
 
     const estimatedBytes = new Blob([JSON.stringify(payload)]).size;
     if (estimatedBytes > 900000) {
-      setErrorMsg(
-        'Las imágenes cargadas superan el límite de almacenamiento web (900 KB). Reduce la cantidad o usa enlaces de imagen.'
+      return {
+        error:
+          'Las imágenes cargadas superan el límite de almacenamiento web (900 KB). Reduce la cantidad o usa enlaces de imagen.',
+      };
+    }
+
+    return { payload };
+  };
+
+  const handleApplyHolidayTheme = async (themeId: SalvadoranThemeId) => {
+    setErrorMsg(null);
+    setFeedback(null);
+    const result = buildValidSiteConfigPayload(themeId);
+    if (!('payload' in result) || !result.payload) {
+      setErrorMsg(result.error ?? 'Error al validar la configuración del sitio.');
+      return;
+    }
+
+    applySalvadoranThemeToDocument(themeId);
+    setWebForm((prev) => ({ ...prev, holidayTheme: themeId }));
+
+    setBusy(true);
+    try {
+      await setDoc(doc(db, 'site_config', 'landing'), {
+        ...result.payload,
+        updatedAt: serverTimestamp(),
+      });
+      const themeObj = getSalvadoranTheme(themeId);
+      setFeedback(
+        `Paleta "${themeObj.monthLabel} · ${themeObj.holidayTitle}" aplicada en toda la plataforma.`
       );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'site_config/landing');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveSiteConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+
+    const result = buildValidSiteConfigPayload();
+    if (!('payload' in result) || !result.payload) {
+      setErrorMsg(result.error ?? 'Error al validar la configuración del sitio.');
       return;
     }
 
     setBusy(true);
     try {
       await setDoc(doc(db, 'site_config', 'landing'), {
-        ...payload,
+        ...result.payload,
         updatedAt: serverTimestamp(),
       });
       setFeedback('Página web pública actualizada correctamente.');
@@ -1235,10 +1282,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     setFeedback(null);
     try {
       await deleteDoc(doc(db, 'site_config', 'landing'));
-      setWebForm(DEFAULT_SITE_CONFIG);
+      applySalvadoranThemeToDocument('default');
+      setWebForm({ ...DEFAULT_SITE_CONFIG, holidayTheme: 'default' });
       setHasCustomWebConfig(false);
       setConfirmResetWeb(false);
-      setFeedback('La página web pública fue restaurada a los contenidos originales.');
+      setFeedback('La página web pública y la paleta institucional fueron restauradas.');
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, 'site_config/landing');
     } finally {
@@ -1259,10 +1307,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex overflow-x-clip">
+    <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex overflow-x-clip">
       {/* Sidebar */}
-      <aside className="hidden lg:flex flex-col w-68 bg-white border-r border-[#E5E0D8] p-5 shrink-0">
-        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#E5E0D8]">
+      <aside className="hidden lg:flex flex-col w-68 bg-white border-r border-epm-border p-5 shrink-0">
+        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-epm-border">
           <img
             src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
             alt="Logo EPM"
@@ -1271,7 +1319,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           />
           <div className="min-w-0">
             <p className="text-sm font-serif font-semibold truncate">Administración General</p>
-            <p className="text-xs text-[#5C564F] truncate">Dirección EPM</p>
+            <p className="text-xs text-epm-muted truncate">Dirección EPM</p>
           </div>
         </div>
 
@@ -1283,19 +1331,19 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === item.id
-                  ? 'bg-[#9F1239] text-white'
-                  : 'text-[#5C564F] hover:bg-[#FAF8F4] hover:text-[#1C1917]'
+                  ? 'bg-epm-accent text-white'
+                  : 'text-epm-muted hover:bg-epm-canvas hover:text-epm-ink'
               }`}
             >
               {item.icon}
               <span>{item.label}</span>
             </button>
           ))}
-          <div className="pt-2 mt-2 border-t border-[#E5E0D8]">
+          <div className="pt-2 mt-2 border-t border-epm-border">
             <button
               type="button"
               onClick={() => void onSignOut()}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -1303,29 +1351,29 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           </div>
         </nav>
 
-        <div className="pt-4 border-t border-[#E5E0D8]">
+        <div className="pt-4 border-t border-epm-border">
           <div className="text-xs">
-            <p className="font-semibold text-[#1C1917] truncate">{profile.displayName}</p>
-            <p className="text-[#5C564F] truncate">Control Institucional</p>
+            <p className="font-semibold text-epm-ink truncate">{profile.displayName}</p>
+            <p className="text-epm-muted truncate">Control Institucional</p>
           </div>
         </div>
       </aside>
 
       {/* Main Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-[#E5E0D8] px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <header className="bg-white border-b border-epm-border px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="flex items-center justify-between gap-3 min-w-0 w-full lg:w-auto">
             <div className="flex items-center gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                className="lg:hidden p-2 border border-[#E5E0D8] rounded-lg cursor-pointer shrink-0"
+                className="lg:hidden p-2 border border-epm-border rounded-lg cursor-pointer shrink-0"
                 aria-label="Abrir menú"
               >
                 {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               </button>
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-[#5C564F] truncate">
+                <p className="text-xs text-epm-muted truncate">
                   Administración General EPM · {branches.length} sucursales · {usersList.length} usuarios
                 </p>
                 <h1 className="text-base sm:text-lg font-serif font-semibold truncate">
@@ -1362,8 +1410,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === btn.id
-                    ? 'bg-[#9F1239] text-white'
-                    : 'border border-[#E5E0D8] bg-[#FAF8F4] text-[#1C1917] hover:bg-white'
+                    ? 'bg-epm-accent text-white'
+                    : 'border border-epm-border bg-epm-canvas text-epm-ink hover:bg-white'
                 }`}
               >
                 {btn.icon}
@@ -1375,12 +1423,20 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleSeedInitialData()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Cargar sucursales base
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setThemeModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-epm-border bg-epm-canvas text-epm-ink hover:border-epm-accent hover:text-epm-accent transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Palette className="w-3.5 h-3.5 text-epm-accent" />
+              <span>Paleta festiva</span>
+            </button>
             <div className="hidden lg:block shrink-0">
               <NoticeBell
                 uid={profile.uid}
@@ -1393,7 +1449,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         </header>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-[#E5E0D8] p-4 space-y-1">
+          <div className="lg:hidden bg-white border-b border-epm-border p-4 space-y-1">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -1403,7 +1459,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   setMobileMenuOpen(false);
                 }}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
-                  activeTab === item.id ? 'bg-[#9F1239] text-white' : 'text-[#5C564F]'
+                  activeTab === item.id ? 'bg-epm-accent text-white' : 'text-epm-muted'
                 }`}
               >
                 {item.icon}
@@ -1416,7 +1472,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 setMobileMenuOpen(false);
                 void onSignOut();
               }}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -1445,10 +1501,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             return (
               <div className="space-y-6">
                 {branches.length === 0 && (
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="bg-white border border-epm-border rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <h2 className="text-base font-semibold">Inicializa tu red de sucursales</h2>
-                      <p className="text-xs text-[#5C564F] mt-1">
+                      <p className="text-xs text-epm-muted mt-1">
                         Puedes cargar las sucursales y planes de estudio base con un clic o crear tus propias sedes.
                       </p>
                     </div>
@@ -1456,7 +1512,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => void handleSeedInitialData()}
-                      className="px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Cargar datos iniciales
                     </button>
@@ -1465,26 +1521,26 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
                 {/* Institutional KPI Strip */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Sucursales activas</p>
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Sucursales activas</p>
                     <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                       {branches.filter((b) => b.isActive).length}
                     </p>
                   </div>
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Alumnos activos</p>
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Alumnos activos</p>
                     <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                       {totalStudentsCount}
                     </p>
                   </div>
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Ingresos acumulados</p>
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Ingresos acumulados</p>
                     <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                       {formatCurrencyUSD(totalGlobalIncome)}
                     </p>
                   </div>
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Preinscripciones pendientes</p>
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Preinscripciones pendientes</p>
                     <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                       {pendingPreTotal}
                     </p>
@@ -1492,18 +1548,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 </div>
 
                 {/* Branch-by-Branch Executive Table */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                  <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-4">
+                <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                  <div className="px-4 sm:px-6 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <h2 className="text-base font-serif font-semibold">
                         Resumen consolidado por sucursal
                       </h2>
-                      <p className="text-xs text-[#5C564F] mt-0.5">
+                      <p className="text-xs text-epm-muted mt-0.5">
                         Comparativa rápida de alumnado, ingresos, clases impartidas y última asistencia GPS.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 max-w-full">
-                      <div className="inline-flex flex-wrap rounded-lg border border-[#E5E0D8] bg-[#FAF8F4] p-0.5 max-w-full">
+                      <div className="inline-flex flex-wrap rounded-lg border border-epm-border bg-epm-canvas p-0.5 max-w-full">
                         {(
                           [
                             { key: 'all', label: 'Todo' },
@@ -1519,8 +1575,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             onClick={() => setSummaryPeriodMode(opt.key)}
                             className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                               summaryPeriodMode === opt.key
-                                ? 'bg-[#9F1239] text-white'
-                                : 'text-[#5C564F] hover:text-[#1C1917]'
+                                ? 'bg-epm-accent text-white'
+                                : 'text-epm-muted hover:text-epm-ink'
                             }`}
                           >
                             {opt.label}
@@ -1532,7 +1588,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           type="date"
                           value={summaryDay}
                           onChange={(e) => setSummaryDay(e.target.value)}
-                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                          className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                         />
                       )}
                       {summaryPeriodMode === 'week' && (
@@ -1540,7 +1596,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           type="week"
                           value={summaryWeek}
                           onChange={(e) => setSummaryWeek(e.target.value)}
-                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                          className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                         />
                       )}
                       {summaryPeriodMode === 'month' && (
@@ -1548,7 +1604,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           type="month"
                           value={summaryMonth}
                           onChange={(e) => setSummaryMonth(e.target.value)}
-                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                          className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                         />
                       )}
                       {summaryPeriodMode === 'year' && (
@@ -1558,13 +1614,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           max={2040}
                           value={summaryYear}
                           onChange={(e) => setSummaryYear(e.target.value)}
-                          className="w-24 px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                          className="w-24 px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                         />
                       )}
                       <button
                         type="button"
                         onClick={() => setActiveTab('sucursales')}
-                        className="px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer whitespace-nowrap"
+                        className="px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer whitespace-nowrap"
                       >
                         Administrar sucursales
                       </button>
@@ -1572,7 +1628,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   </div>
 
                   {branches.length === 0 ? (
-                    <div className="p-6 text-sm text-[#5C564F]">
+                    <div className="p-6 text-sm text-epm-muted">
                       Aún no hay sucursales creadas en la plataforma.
                     </div>
                   ) : (() => {
@@ -1591,7 +1647,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
-                            <tr className="border-b border-[#E5E0D8] bg-[#FAF8F4] text-[#5C564F]">
+                            <tr className="border-b border-epm-border bg-epm-canvas text-epm-muted">
                               <th className="py-3 px-4 font-semibold">Sucursal</th>
                               <th className="py-3 px-4 font-semibold">Administrador</th>
                               <th className="py-3 px-4 font-semibold">Alumnos</th>
@@ -1602,7 +1658,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               <th className="py-3 px-4 font-semibold text-right">Acciones</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#E5E0D8]">
+                          <tbody className="divide-y divide-epm-border">
                             {branches.map((branch) => {
                               const bStudents = usersList.filter(
                                 (u) => u.branchId === branch.id && u.role === 'student' && u.active
@@ -1653,20 +1709,20 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               sumClasses += bClasses;
 
                               return (
-                                <tr key={branch.id} className="hover:bg-[#FAF8F4]/70">
+                                <tr key={branch.id} className="hover:bg-epm-canvas/70">
                                   <td className="py-3.5 px-4">
-                                    <p className="font-semibold text-[#1C1917]">{branch.name}</p>
-                                    <p className="font-mono text-[11px] text-[#5C564F]">
+                                    <p className="font-semibold text-epm-ink">{branch.name}</p>
+                                    <p className="font-mono text-[11px] text-epm-muted">
                                       EPM-{branch.codePrefix} · {bPendingAgendas} agendas abiertas
                                     </p>
                                   </td>
-                                  <td className="py-3.5 px-4 text-[#1C1917]">
+                                  <td className="py-3.5 px-4 text-epm-ink">
                                     {branch.adminName || 'Por asignar'}
                                   </td>
                                   <td className="py-3.5 px-4 font-mono tabular-nums">
                                     <span>{bStudents}</span>
                                     {summaryPeriodMode !== 'all' && (
-                                      <p className="text-[10px] text-[#5C564F]">
+                                      <p className="text-[10px] text-epm-muted">
                                         {bAttInPeriod} asist. período
                                       </p>
                                     )}
@@ -1676,7 +1732,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     {formatCurrencyUSD(bIncome)}
                                   </td>
                                   <td className="py-3.5 px-4 font-mono tabular-nums">{bClasses}</td>
-                                  <td className="py-3.5 px-4 font-mono tabular-nums text-[#5C564F]">
+                                  <td className="py-3.5 px-4 font-mono tabular-nums text-epm-muted">
                                     {bLastGps ? `${bLastGps.date} · ${bLastGps.checkInTime}` : 'Sin registro'}
                                   </td>
                                   <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-3">
@@ -1687,7 +1743,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                         setSelectedDate('');
                                         setActiveTab('observacion');
                                       }}
-                                      className="text-[#9F1239] font-medium hover:underline cursor-pointer"
+                                      className="text-epm-accent font-medium hover:underline cursor-pointer"
                                     >
                                       Observación
                                     </button>
@@ -1697,7 +1753,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                         setScheduleBranchId(branch.id);
                                         setActiveTab('horarios');
                                       }}
-                                      className="text-[#1C1917] font-medium hover:underline cursor-pointer"
+                                      className="text-epm-ink font-medium hover:underline cursor-pointer"
                                     >
                                       Horario
                                     </button>
@@ -1707,13 +1763,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             })}
                           </tbody>
                           <tfoot>
-                            <tr className="bg-[#FAF8F4] border-t border-[#E5E0D8] font-semibold text-[#1C1917]">
+                            <tr className="bg-epm-canvas border-t border-epm-border font-semibold text-epm-ink">
                               <td className="py-3 px-4" colSpan={2}>
                                 Total consolidado ({summaryPeriodMode === 'all' ? 'Histórico completo' : 'Período filtrado'})
                               </td>
                               <td className="py-3 px-4 font-mono tabular-nums">{sumStudents}</td>
                               <td className="py-3 px-4 font-mono tabular-nums">{sumPendingPre}</td>
-                              <td className="py-3 px-4 font-mono tabular-nums text-[#9F1239]">
+                              <td className="py-3 px-4 font-mono tabular-nums text-epm-accent">
                                 {formatCurrencyUSD(sumIncome)}
                               </td>
                               <td className="py-3 px-4 font-mono tabular-nums">{sumClasses}</td>
@@ -1733,10 +1789,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           {activeTab === 'observacion' && (
             <div className="space-y-6">
               {branches.length === 0 && (
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="bg-white border border-epm-border rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base font-semibold">Inicializa tu red de sucursales</h2>
-                    <p className="text-xs text-[#5C564F] mt-1">
+                    <p className="text-xs text-epm-muted mt-1">
                       Puedes cargar las sucursales y planes de estudio base con un clic o crear tus propias sedes.
                     </p>
                   </div>
@@ -1744,7 +1800,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleSeedInitialData()}
-                    className="px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Cargar datos iniciales
                   </button>
@@ -1752,14 +1808,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               )}
 
               {/* Filters */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-white border border-epm-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <div>
-                    <label className="block text-[11px] text-[#5C564F] mb-1">Sucursal</label>
+                    <label className="block text-[11px] text-epm-muted mb-1">Sucursal</label>
                     <select
                       value={selectedBranchId}
                       onChange={(e) => setSelectedBranchId(e.target.value)}
-                      className="px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     >
                       <option value="all">Todas las sucursales</option>
                       {branches.map((b) => (
@@ -1770,19 +1826,19 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-[#5C564F] mb-1">Fecha de corte</label>
+                    <label className="block text-[11px] text-epm-muted mb-1">Fecha de corte</label>
                     <input
                       type="date"
                       value={selectedDate}
                       onChange={(e) => setSelectedDate(e.target.value)}
-                      className="px-3 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="px-3 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   {selectedDate && (
                     <button
                       type="button"
                       onClick={() => setSelectedDate('')}
-                      className="mt-4 text-xs text-[#9F1239] hover:underline cursor-pointer"
+                      className="mt-4 text-xs text-epm-accent hover:underline cursor-pointer"
                     >
                       Ver todas las fechas
                     </button>
@@ -1790,8 +1846,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <p className="text-xs text-[#5C564F]">Ingresos del filtro</p>
-                  <p className="text-xl font-serif font-semibold tabular-nums text-[#1C1917]">
+                  <p className="text-xs text-epm-muted">Ingresos del filtro</p>
+                  <p className="text-xl font-serif font-semibold tabular-nums text-epm-ink">
                     {formatCurrencyUSD(totalFilteredIncome)}
                   </p>
                 </div>
@@ -1799,26 +1855,26 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
               {/* KPI Strip */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-4 min-w-0">
-                  <p className="text-xs text-[#5C564F]">Ingresos registrados</p>
+                <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-4 min-w-0">
+                  <p className="text-xs text-epm-muted">Ingresos registrados</p>
                   <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                     {formatCurrencyUSD(totalFilteredIncome)}
                   </p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-4 min-w-0">
-                  <p className="text-xs text-[#5C564F]">Chequeos GPS Admin</p>
+                <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-4 min-w-0">
+                  <p className="text-xs text-epm-muted">Chequeos GPS Admin</p>
                   <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                     {filteredBranchAttendance.length}
                   </p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-4 min-w-0">
-                  <p className="text-xs text-[#5C564F]">Asistencias de alumnos</p>
+                <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-4 min-w-0">
+                  <p className="text-xs text-epm-muted">Asistencias de alumnos</p>
                   <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                     {filteredStudentAttendance.length}
                   </p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-4 min-w-0">
-                  <p className="text-xs text-[#5C564F]">Total de alumnos activos</p>
+                <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-4 min-w-0">
+                  <p className="text-xs text-epm-muted">Total de alumnos activos</p>
                   <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                     {filteredBranchStudents.filter((u) => u.active).length}
                   </p>
@@ -1826,14 +1882,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
 
               {/* Admin GPS + Selfie Attendance Verification */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-epm-border">
                   <h2 className="text-base font-semibold">
                     Asistencia verificada de Administradores de Sucursal (GPS + Selfie)
                   </h2>
                 </div>
                 {filteredBranchAttendance.length === 0 ? (
-                  <div className="p-6 text-sm text-[#5C564F]">
+                  <div className="p-6 text-sm text-epm-muted">
                     Sin registros de entrada con GPS y selfie para el filtro seleccionado.
                   </div>
                 ) : (
@@ -1841,21 +1897,21 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     {filteredBranchAttendance.map((att) => (
                       <div
                         key={att.id}
-                        className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-4 flex gap-4 items-start"
+                        className="border border-epm-border bg-epm-canvas rounded-xl p-4 flex gap-4 items-start"
                       >
                         <img
                           src={att.selfieDataUrl}
                           alt={`Selfie de ${att.adminName}`}
-                          className="w-20 h-20 rounded-lg object-cover border border-[#E5E0D8] shrink-0"
+                          className="w-20 h-20 rounded-lg object-cover border border-epm-border shrink-0"
                           referrerPolicy="no-referrer"
                         />
                         <div className="min-w-0 text-xs space-y-1">
-                          <p className="font-semibold text-[#1C1917] truncate">{att.adminName}</p>
-                          <p className="text-[#5C564F]">{att.branchName}</p>
-                          <p className="font-mono tabular-nums text-[#1C1917]">
+                          <p className="font-semibold text-epm-ink truncate">{att.adminName}</p>
+                          <p className="text-epm-muted">{att.branchName}</p>
+                          <p className="font-mono tabular-nums text-epm-ink">
                             {att.date} · {att.checkInTime}
                           </p>
-                          <p className="font-mono tabular-nums text-[11px] text-[#5C564F]">
+                          <p className="font-mono tabular-nums text-[11px] text-epm-muted">
                             {att.latitude.toFixed(5)}, {att.longitude.toFixed(5)} (±
                             {Math.round(att.accuracyMeters)}m)
                           </p>
@@ -1863,7 +1919,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             href={`https://maps.google.com/?q=${att.latitude},${att.longitude}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#9F1239] font-medium hover:underline"
+                            className="inline-flex items-center gap-1 text-epm-accent font-medium hover:underline"
                           >
                             <MapPin className="w-3 h-3" />
                             Verificar ubicación GPS
@@ -1877,17 +1933,17 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
               {/* Daily Income + Classes Taught */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="min-w-0 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                  <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+                <div className="min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
+                  <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                     <h2 className="text-base font-semibold">Ingresos diarios por sucursal</h2>
                   </div>
                   {filteredIncome.length === 0 ? (
-                    <div className="p-6 text-sm text-[#5C564F]">Sin ingresos registrados en este filtro.</div>
+                    <div className="p-6 text-sm text-epm-muted">Sin ingresos registrados en este filtro.</div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                          <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                             <th className="py-2.5 px-4">Fecha</th>
                             <th className="py-2.5 px-4">Sucursal</th>
                             <th className="py-2.5 px-4">Concepto</th>
@@ -1895,7 +1951,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             <th className="py-2.5 px-4 text-right">Acción</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#E5E0D8]">
+                        <tbody className="divide-y divide-epm-border">
                           {filteredIncome.map((inc) => (
                             <tr key={inc.id}>
                               <td className="py-2.5 px-4 font-mono tabular-nums">{inc.date}</td>
@@ -1911,7 +1967,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       type="button"
                                       disabled={busy}
                                       onClick={() => void handleDeleteIncome(inc)}
-                                      className="px-2 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                      className="px-2 py-1 bg-epm-accent text-white rounded text-[11px] font-medium hover:bg-epm-accent-hover cursor-pointer"
                                     >
                                       Confirmar
                                     </button>
@@ -1919,7 +1975,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       type="button"
                                       disabled={busy}
                                       onClick={() => setConfirmDeleteIncomeId(null)}
-                                      className="px-2 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                      className="px-2 py-1 border border-epm-border rounded text-[11px] hover:bg-epm-canvas cursor-pointer"
                                     >
                                       Cancelar
                                     </button>
@@ -1929,7 +1985,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => setConfirmDeleteIncomeId(inc.id)}
-                                    className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-epm-accent hover:underline font-medium cursor-pointer"
                                     title="Eliminar ingreso de prueba"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1945,17 +2001,17 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   )}
                 </div>
 
-                <div className="min-w-0 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                  <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+                <div className="min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
+                  <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                     <h2 className="text-base font-semibold">Clases impartidas por día y contenido</h2>
                   </div>
                   {filteredClassLogs.length === 0 ? (
-                    <div className="p-6 text-sm text-[#5C564F]">Sin bitácoras de clase en este filtro.</div>
+                    <div className="p-6 text-sm text-epm-muted">Sin bitácoras de clase en este filtro.</div>
                   ) : (
-                    <div className="divide-y divide-[#E5E0D8]">
+                    <div className="divide-y divide-epm-border">
                       {filteredClassLogs.map((log) => (
                         <div key={log.id} className="p-4 text-xs space-y-1">
-                          <div className="flex items-center justify-between text-[#5C564F]">
+                          <div className="flex items-center justify-between text-epm-muted">
                             <span>
                               {log.branchName} · {log.instrument} · {log.teacherName}
                             </span>
@@ -1963,10 +2019,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               {log.date} {log.hourSlot}
                             </span>
                           </div>
-                          <p className="text-sm font-semibold text-[#1C1917]">{log.topicCovered}</p>
-                          <p className="text-[#5C564F]">Alumnos: {log.studentsSummary}</p>
+                          <p className="text-sm font-semibold text-epm-ink">{log.topicCovered}</p>
+                          <p className="text-epm-muted">Alumnos: {log.studentsSummary}</p>
                           {log.contentNotes && (
-                            <p className="text-[#5C564F] leading-relaxed">{log.contentNotes}</p>
+                            <p className="text-epm-muted leading-relaxed">{log.contentNotes}</p>
                           )}
                         </div>
                       ))}
@@ -1976,27 +2032,27 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
 
               {/* Students Management (Delete test / fictitious student records) */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-semibold">Alumnos de la sucursal</h2>
-                    <p className="text-xs text-[#5C564F] mt-0.5">
+                    <p className="text-xs text-epm-muted mt-0.5">
                       Depura alumnos ficticios o de prueba de la sucursal seleccionada.
                     </p>
                   </div>
-                  <span className="text-xs font-mono tabular-nums text-[#5C564F]">
+                  <span className="text-xs font-mono tabular-nums text-epm-muted">
                     {filteredBranchStudents.length} alumnos
                   </span>
                 </div>
                 {filteredBranchStudents.length === 0 ? (
-                  <div className="p-6 text-sm text-[#5C564F]">
+                  <div className="p-6 text-sm text-epm-muted">
                     Sin alumnos registrados en el filtro de sucursal seleccionado.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                        <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                           <th className="py-2.5 px-4">Alumno</th>
                           <th className="py-2.5 px-4">Sucursal</th>
                           <th className="py-2.5 px-4">Instrumento</th>
@@ -2005,15 +2061,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           <th className="py-2.5 px-4 text-right">Acción</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E0D8]">
+                      <tbody className="divide-y divide-epm-border">
                         {filteredBranchStudents.map((st) => (
                           <tr key={st.uid}>
-                            <td className="py-2.5 px-4 font-semibold text-[#1C1917]">
+                            <td className="py-2.5 px-4 font-semibold text-epm-ink">
                               {st.displayName}
                             </td>
                             <td className="py-2.5 px-4">{st.branchName}</td>
                             <td className="py-2.5 px-4">{st.instrument || 'Sin instrumento'}</td>
-                            <td className="py-2.5 px-4 font-mono text-[11px] text-[#5C564F]">
+                            <td className="py-2.5 px-4 font-mono text-[11px] text-epm-muted">
                               {st.invitationCode || 'Registro directo'}
                             </td>
                             <td className="py-2.5 px-4">
@@ -2026,7 +2082,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => void handleDeleteStudent(st)}
-                                    className="px-2 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                    className="px-2 py-1 bg-epm-accent text-white rounded text-[11px] font-medium hover:bg-epm-accent-hover cursor-pointer"
                                   >
                                     Confirmar
                                   </button>
@@ -2034,7 +2090,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => setConfirmDeleteStudentUid(null)}
-                                    className="px-2 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                    className="px-2 py-1 border border-epm-border rounded text-[11px] hover:bg-epm-canvas cursor-pointer"
                                   >
                                     Cancelar
                                   </button>
@@ -2044,7 +2100,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => setConfirmDeleteStudentUid(st.uid)}
-                                  className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-epm-accent hover:underline font-medium cursor-pointer"
                                   title="Eliminar alumno de prueba"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -2061,19 +2117,19 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
 
               {/* Student Attendance Observation */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-epm-border">
                   <h2 className="text-base font-semibold">Asistencia de alumnos</h2>
                 </div>
                 {filteredStudentAttendance.length === 0 ? (
-                  <div className="p-6 text-sm text-[#5C564F]">
+                  <div className="p-6 text-sm text-epm-muted">
                     Sin registros de asistencia de alumnos para este filtro.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                        <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                           <th className="py-2.5 px-4">Fecha</th>
                           <th className="py-2.5 px-4">Horario</th>
                           <th className="py-2.5 px-4">Alumno</th>
@@ -2081,14 +2137,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           <th className="py-2.5 px-4">Observaciones</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E0D8]">
+                      <tbody className="divide-y divide-epm-border">
                         {filteredStudentAttendance.map((st) => (
                           <tr key={st.id}>
                             <td className="py-2.5 px-4 font-mono tabular-nums">{st.date}</td>
                             <td className="py-2.5 px-4 font-mono tabular-nums">{st.hourSlot}</td>
                             <td className="py-2.5 px-4 font-medium">{st.studentName}</td>
                             <td className="py-2.5 px-4 font-semibold">{st.status}</td>
-                            <td className="py-2.5 px-4 text-[#5C564F]">{st.notes || '-'}</td>
+                            <td className="py-2.5 px-4 text-epm-muted">{st.notes || '-'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -2106,7 +2162,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 {/* Create Branch */}
                 <form
                   onSubmit={handleCreateBranch}
-                  className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 min-w-0"
+                  className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 min-w-0"
                 >
                   <h2 className="text-lg font-serif font-semibold">Agregar nueva sucursal</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2118,7 +2174,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         value={branchName}
                         onChange={(e) => setBranchName(e.target.value)}
                         placeholder="Ej. Sede Polanco"
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                     <div>
@@ -2133,7 +2189,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           )
                         }
                         placeholder="Ej. POLANCO"
-                        className="w-full px-3 py-2 text-sm font-mono uppercase bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm font-mono uppercase bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                   </div>
@@ -2146,7 +2202,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       value={branchAddress}
                       onChange={(e) => setBranchAddress(e.target.value)}
                       placeholder="Calle, número y colonia (opcional)"
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2157,7 +2213,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         value={branchPhone}
                         onChange={(e) => setBranchPhone(e.target.value)}
                         placeholder="Ej. 55 0000 0000 (opcional)"
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                     <div>
@@ -2169,14 +2225,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         value={branchAdminName}
                         onChange={(e) => setBranchAdminName(e.target.value)}
                         placeholder="Se completará al activar"
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="px-5 py-2.5 text-sm font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer"
+                    className="px-5 py-2.5 text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer"
                   >
                     Registrar sucursal
                   </button>
@@ -2185,12 +2241,12 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 {/* Generate Invitation Code */}
                 <form
                   onSubmit={handleGenerateInvite}
-                  className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 min-w-0"
+                  className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 min-w-0"
                 >
                   <h2 className="text-lg font-serif font-semibold">
                     Emitir código de invitación por sucursal
                   </h2>
-                  <p className="text-xs text-[#5C564F]">
+                  <p className="text-xs text-epm-muted">
                     Genera un código de invitación único para habilitar al Administrador o Socio de la sucursal seleccionada.
                   </p>
 
@@ -2201,7 +2257,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         required
                         value={invBranchId}
                         onChange={(e) => setInvBranchId(e.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       >
                         {branches.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -2215,7 +2271,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       <select
                         value={invRole}
                         onChange={(e) => setInvRole(e.target.value as 'branch_admin' | 'partner')}
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg text-[#1C1917] font-medium"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg text-epm-ink font-medium"
                       >
                         <option value="branch_admin">Administrador de Sucursal</option>
                         <option value="partner">Socio</option>
@@ -2239,14 +2295,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           ? 'Nombre del socio de sucursal'
                           : 'Nombre del administrador de sucursal'
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={busy || branches.length === 0}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                   >
                     <KeyRound className="w-4 h-4" />
                     Generar código de invitación
@@ -2255,11 +2311,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
 
               {/* Branches Table */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-semibold">Sucursales registradas</h2>
-                    <p className="text-xs text-[#5C564F] mt-0.5">
+                    <p className="text-xs text-epm-muted mt-0.5">
                       Al eliminar una sucursal se borran también todos sus registros (alumnos, ingresos, asistencias, clases, agendas, horarios, códigos y preinscripciones).
                     </p>
                   </div>
@@ -2267,7 +2323,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                      <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                         <th className="py-3 px-4">Sucursal</th>
                         <th className="py-3 px-4">Prefijo único</th>
                         <th className="py-3 px-4">Administrador</th>
@@ -2276,28 +2332,28 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         <th className="py-3 px-4 text-right">Acciones</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E0D8]">
+                    <tbody className="divide-y divide-epm-border">
                       {branches.map((b) =>
                         editingBranchId === b.id ? (
-                          <tr key={b.id} className="bg-[#FAF8F4]">
+                          <tr key={b.id} className="bg-epm-canvas">
                             <td colSpan={6} className="p-4">
                               <div className="space-y-3">
                                 <div className="flex items-center justify-between gap-2">
-                                  <p className="text-xs font-semibold text-[#1C1917]">
+                                  <p className="text-xs font-semibold text-epm-ink">
                                     Editar sucursal: {b.name}
                                   </p>
                                   <button
                                     type="button"
                                     disabled={busy}
                                     onClick={() => setEditingBranchId(null)}
-                                    className="text-xs text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+                                    className="text-xs text-epm-muted hover:text-epm-ink cursor-pointer"
                                   >
                                     Cancelar
                                   </button>
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                                   <div>
-                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                    <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                       Nombre de la sucursal *
                                     </label>
                                     <input
@@ -2306,11 +2362,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       value={editBranchName}
                                       onChange={(e) => setEditBranchName(e.target.value)}
                                       placeholder="Ej. Sede Polanco"
-                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                    <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                       Prefijo único *
                                     </label>
                                     <input
@@ -2326,11 +2382,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                         )
                                       }
                                       placeholder="Ej. POLANCO"
-                                      className="w-full px-3 py-1.5 text-xs font-mono uppercase bg-white border border-[#E5E0D8] rounded-lg"
+                                      className="w-full px-3 py-1.5 text-xs font-mono uppercase bg-white border border-epm-border rounded-lg"
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                    <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                       Administrador
                                     </label>
                                     <input
@@ -2338,11 +2394,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       value={editBranchAdminName}
                                       onChange={(e) => setEditBranchAdminName(e.target.value)}
                                       placeholder="Por asignar"
-                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                    <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                       Dirección (opcional)
                                     </label>
                                     <input
@@ -2350,11 +2406,11 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       value={editBranchAddress}
                                       onChange={(e) => setEditBranchAddress(e.target.value)}
                                       placeholder="Calle, número y colonia"
-                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                    <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                       Teléfono (opcional)
                                     </label>
                                     <input
@@ -2362,7 +2418,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       value={editBranchPhone}
                                       onChange={(e) => setEditBranchPhone(e.target.value)}
                                       placeholder="Ej. 55 0000 0000"
-                                      className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                      className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                                     />
                                   </div>
                                 </div>
@@ -2371,7 +2427,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => setEditingBranchId(null)}
-                                    className="px-3 py-1.5 text-xs border border-[#E5E0D8] bg-white rounded-lg hover:bg-[#EBE6DF]/50 cursor-pointer"
+                                    className="px-3 py-1.5 text-xs border border-epm-border bg-white rounded-lg hover:bg-epm-surface-alt/50 cursor-pointer"
                                   >
                                     Cancelar
                                   </button>
@@ -2379,7 +2435,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => void handleUpdateBranch(b)}
-                                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                                   >
                                     <Save className="w-3.5 h-3.5" />
                                     Guardar cambios
@@ -2391,9 +2447,9 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         ) : (
                           <tr key={b.id}>
                             <td className="py-3 px-4 font-semibold">{b.name}</td>
-                            <td className="py-3 px-4 font-mono text-[#9F1239]">{b.codePrefix}</td>
+                            <td className="py-3 px-4 font-mono text-epm-accent">{b.codePrefix}</td>
                             <td className="py-3 px-4">{b.adminName || 'Por asignar'}</td>
-                            <td className="py-3 px-4 text-[#5C564F]">{b.address || '—'}</td>
+                            <td className="py-3 px-4 text-epm-muted">{b.address || '—'}</td>
                             <td className="py-3 px-4 font-mono tabular-nums">{b.phone || '—'}</td>
                             <td className="py-3 px-4 text-right whitespace-nowrap">
                               {confirmDeleteBranchId === b.id ? (
@@ -2402,7 +2458,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => void handleDeleteBranch(b)}
-                                    className="px-2.5 py-1 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                    className="px-2.5 py-1 bg-epm-accent text-white rounded text-[11px] font-medium hover:bg-epm-accent-hover cursor-pointer"
                                   >
                                     Confirmar borrado total
                                   </button>
@@ -2410,7 +2466,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => setConfirmDeleteBranchId(null)}
-                                    className="px-2.5 py-1 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                    className="px-2.5 py-1 border border-epm-border rounded text-[11px] hover:bg-epm-canvas cursor-pointer"
                                   >
                                     Cancelar
                                   </button>
@@ -2421,7 +2477,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => startEditBranch(b)}
-                                    className="inline-flex items-center gap-1 text-[#1C1917] hover:underline font-medium cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-epm-ink hover:underline font-medium cursor-pointer"
                                     title="Editar información de la sucursal"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
@@ -2431,7 +2487,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => setConfirmDeleteBranchId(b.id)}
-                                    className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-epm-accent hover:underline font-medium cursor-pointer"
                                     title="Eliminar sucursal y todos sus registros"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -2449,14 +2505,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
 
               {/* Invitation Codes Table */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-epm-border">
                   <h2 className="text-base font-semibold">Historial de códigos de invitación</h2>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                      <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                         <th className="py-3 px-4">Código</th>
                         <th className="py-3 px-4">Sucursal</th>
                         <th className="py-3 px-4">Rol</th>
@@ -2465,7 +2521,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         <th className="py-3 px-4 text-right">Acciones</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E0D8]">
+                    <tbody className="divide-y divide-epm-border">
                       {invites.map((inv) => (
                         <tr key={inv.code}>
                           <td className="py-3 px-4 font-mono font-semibold">{inv.code}</td>
@@ -2489,7 +2545,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleCopyCode(inv.code)}
-                              className="inline-flex items-center gap-1 text-[#1C1917] hover:text-[#9F1239] cursor-pointer"
+                              className="inline-flex items-center gap-1 text-epm-ink hover:text-epm-accent cursor-pointer"
                             >
                               <Copy className="w-3.5 h-3.5" />
                               Copiar
@@ -2509,7 +2565,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => void handleDeleteInvite(inv.code)}
-                                  className="px-2 py-0.5 bg-[#9F1239] text-white rounded text-[11px] font-medium hover:bg-[#881337] cursor-pointer"
+                                  className="px-2 py-0.5 bg-epm-accent text-white rounded text-[11px] font-medium hover:bg-epm-accent-hover cursor-pointer"
                                 >
                                   Confirmar
                                 </button>
@@ -2517,7 +2573,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => setConfirmDeleteInviteCode(null)}
-                                  className="px-2 py-0.5 border border-[#E5E0D8] rounded text-[11px] hover:bg-[#FAF8F4] cursor-pointer"
+                                  className="px-2 py-0.5 border border-epm-border rounded text-[11px] hover:bg-epm-canvas cursor-pointer"
                                 >
                                   Cancelar
                                 </button>
@@ -2527,7 +2583,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => setConfirmDeleteInviteCode(inv.code)}
-                                className="inline-flex items-center gap-1 text-[#9F1239] hover:underline font-medium cursor-pointer"
+                                className="inline-flex items-center gap-1 text-epm-accent hover:underline font-medium cursor-pointer"
                                 title="Eliminar código del historial"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2549,7 +2605,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form
                 onSubmit={handleAssignAgenda}
-                className="lg:col-span-5 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 h-fit"
+                className="lg:col-span-5 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 h-fit"
               >
                 <h2 className="text-lg font-serif font-semibold">
                   Asignar agenda diaria a sucursal
@@ -2560,7 +2616,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     required
                     value={agendaBranchId}
                     onChange={(e) => setAgendaBranchId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   >
                     {branches.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -2577,7 +2633,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       required
                       value={agendaDate}
                       onChange={(e) => setAgendaDate(e.target.value)}
-                      className="w-full px-3 py-2 text-sm font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm font-mono bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -2585,7 +2641,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     <select
                       value={agendaPriority}
                       onChange={(e) => setAgendaPriority(e.target.value as 'normal' | 'high')}
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     >
                       <option value="normal">Normal</option>
                       <option value="high">Alta</option>
@@ -2600,7 +2656,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     value={agendaTitle}
                     onChange={(e) => setAgendaTitle(e.target.value)}
                     placeholder="Ej. Inventario de pianos y reporte de inscripciones"
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <div>
@@ -2611,39 +2667,39 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     value={agendaDesc}
                     onChange={(e) => setAgendaDesc(e.target.value)}
                     placeholder="Indicaciones específicas para el administrador de sucursal."
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy || branches.length === 0}
-                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] cursor-pointer"
+                  className="w-full py-2.5 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover cursor-pointer"
                 >
                   Asignar a agenda diaria
                 </button>
               </form>
 
-              <div className="lg:col-span-7 min-w-0 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+              <div className="lg:col-span-7 min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                   <h2 className="text-base font-semibold">Agendas asignadas y seguimiento</h2>
                 </div>
                 {agendas.length === 0 ? (
-                  <div className="p-6 text-sm text-[#5C564F]">
+                  <div className="p-6 text-sm text-epm-muted">
                     Aún no hay actividades asignadas en agenda.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E5E0D8]">
+                  <div className="divide-y divide-epm-border">
                     {agendas.map((ag) => (
                       <div key={ag.id} className="p-5 space-y-2">
-                        <div className="flex items-center justify-between text-xs text-[#5C564F]">
+                        <div className="flex items-center justify-between text-xs text-epm-muted">
                           <span>
                             {ag.branchName} · Prioridad {ag.priority === 'high' ? 'Alta' : 'Normal'}
                           </span>
                           <span className="font-mono tabular-nums">{ag.targetDate}</span>
                         </div>
                         <div className="flex items-baseline justify-between gap-4">
-                          <h3 className="text-sm font-semibold text-[#1C1917]">{ag.title}</h3>
-                          <span className="text-xs font-semibold text-[#9F1239] shrink-0">
+                          <h3 className="text-sm font-semibold text-epm-ink">{ag.title}</h3>
+                          <span className="text-xs font-semibold text-epm-accent shrink-0">
                             {ag.status === 'completed'
                               ? 'Completada'
                               : ag.status === 'in_progress'
@@ -2651,9 +2707,9 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               : 'Pendiente'}
                           </span>
                         </div>
-                        <p className="text-xs text-[#5C564F]">{ag.description}</p>
+                        <p className="text-xs text-epm-muted">{ag.description}</p>
                         {ag.adminReport && (
-                          <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3 text-xs">
+                          <div className="bg-epm-canvas border border-epm-border rounded-lg p-3 text-xs">
                             <strong>Reporte de sucursal:</strong> {ag.adminReport}
                           </div>
                         )}
@@ -2668,12 +2724,12 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           {/* TAB 4: Horarios Generales de cada Sucursal */}
           {activeTab === 'horarios' && (
             <div className="space-y-4">
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 flex flex-wrap items-center gap-3 sm:gap-4">
-                <label className="text-xs font-medium text-[#1C1917]">Sucursal:</label>
+              <div className="bg-white border border-epm-border rounded-xl p-4 flex flex-wrap items-center gap-3 sm:gap-4">
+                <label className="text-xs font-medium text-epm-ink">Sucursal:</label>
                 <select
                   value={scheduleBranchId}
                   onChange={(e) => setScheduleBranchId(e.target.value)}
-                  className="w-full sm:w-auto px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                  className="w-full sm:w-auto px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                 >
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -2691,7 +2747,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   weekSchedule={weekSchedule}
                 />
               ) : (
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 text-sm text-[#5C564F]">
+                <div className="bg-white border border-epm-border rounded-xl p-6 text-sm text-epm-muted">
                   Crea o carga una sucursal para inspeccionar su horario general.
                 </div>
               )}
@@ -2703,7 +2759,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form
                 onSubmit={handleCreateStudyPlan}
-                className="lg:col-span-6 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4"
+                className="lg:col-span-6 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4"
               >
                 <h2 className="text-lg font-serif font-semibold">Crear plan de estudio</h2>
                 <div>
@@ -2714,7 +2770,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     value={planTitle}
                     onChange={(e) => setPlanTitle(e.target.value)}
                     placeholder="Ej. Piano Infantil Nivel I"
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2723,7 +2779,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     <select
                       value={planInstrument}
                       onChange={(e) => setPlanInstrument(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     >
                       {INSTRUMENTS_LIST.map((inst) => (
                         <option key={inst} value={inst}>
@@ -2741,7 +2797,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           e.target.value as 'Iniciación' | 'Básico' | 'Intermedio' | 'Avanzado'
                         )
                       }
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     >
                       <option value="Iniciación">Iniciación</option>
                       <option value="Básico">Básico</option>
@@ -2755,7 +2811,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       type="text"
                       value={planAgeRange}
                       onChange={(e) => setPlanAgeRange(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
@@ -2766,7 +2822,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     required
                     value={planDesc}
                     onChange={(e) => setPlanDesc(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
 
@@ -2782,7 +2838,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             { title: '', objective: '', repertoire: '' },
                           ])
                         }
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-epm-accent hover:underline cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Agregar módulo
@@ -2792,7 +2848,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   {planModules.map((mod, idx) => (
                     <div
                       key={idx}
-                      className="p-3 bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg space-y-2"
+                      className="p-3 bg-epm-canvas border border-epm-border rounded-lg space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-mono">Módulo {idx + 1}</span>
@@ -2818,7 +2874,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             prev.map((m, i) => (i === idx ? { ...m, title: e.target.value } : m))
                           )
                         }
-                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded"
                       />
                       <input
                         type="text"
@@ -2831,7 +2887,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             )
                           )
                         }
-                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded"
                       />
                       <input
                         type="text"
@@ -2844,7 +2900,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             )
                           )
                         }
-                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded"
                       />
                     </div>
                   ))}
@@ -2853,7 +2909,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] cursor-pointer"
+                  className="w-full py-2.5 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover cursor-pointer"
                 >
                   Guardar plan de estudio
                 </button>
@@ -2863,14 +2919,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 {studyPlans.map((plan) => (
                   <div
                     key={plan.id}
-                    className="bg-white border border-[#E5E0D8] rounded-xl p-5 space-y-2"
+                    className="bg-white border border-epm-border rounded-xl p-5 space-y-2"
                   >
-                    <p className="text-xs text-[#5C564F]">
+                    <p className="text-xs text-epm-muted">
                       {plan.instrument} · Nivel {plan.level} · {plan.ageRange}
                     </p>
                     <h3 className="text-base font-serif font-semibold">{plan.title}</h3>
-                    <p className="text-xs text-[#5C564F]">{plan.description}</p>
-                    <div className="pt-2 border-t border-[#E5E0D8] space-y-1">
+                    <p className="text-xs text-epm-muted">{plan.description}</p>
+                    <div className="pt-2 border-t border-epm-border space-y-1">
                       {plan.modules.map((m, idx) => (
                         <p key={idx} className="text-xs">
                           <span className="font-semibold">{idx + 1}. {m.title}</span> — {m.objective}
@@ -2888,7 +2944,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form
                 onSubmit={handlePublishNotice}
-                className="lg:col-span-5 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 h-fit"
+                className="lg:col-span-5 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 h-fit"
               >
                 <h2 className="text-lg font-serif font-semibold">Publicar aviso institucional</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2897,7 +2953,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     <select
                       value={noticeBranchId}
                       onChange={(e) => setNoticeBranchId(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     >
                       <option value="all">Todas las sucursales</option>
                       {branches.map((b) => (
@@ -2914,7 +2970,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setNoticeTargetRole(e.target.value as 'all' | 'branch_admin' | 'partner' | 'student')
                       }
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     >
                       <option value="all">Todos</option>
                       <option value="branch_admin">Solo Administradores</option>
@@ -2928,7 +2984,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   <select
                     value={noticePriority}
                     onChange={(e) => setNoticePriority(e.target.value as 'normal' | 'important')}
-                    className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                   >
                     <option value="normal">Normal</option>
                     <option value="important">Importante</option>
@@ -2942,7 +2998,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     value={noticeTitle}
                     onChange={(e) => setNoticeTitle(e.target.value)}
                     placeholder="Ej. Recital de cierre mensual"
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <div>
@@ -2952,47 +3008,47 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     required
                     value={noticeMessage}
                     onChange={(e) => setNoticeMessage(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] cursor-pointer"
+                  className="w-full py-2.5 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover cursor-pointer"
                 >
                   Enviar a campana de avisos
                 </button>
               </form>
 
-              <div className="lg:col-span-7 min-w-0 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+              <div className="lg:col-span-7 min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                   <h2 className="text-base font-semibold">
                     Preinscripciones de visitantes ({preEnrollments.length})
                   </h2>
                 </div>
                 {preEnrollments.length === 0 ? (
-                  <div className="p-6 text-sm text-[#5C564F]">
+                  <div className="p-6 text-sm text-epm-muted">
                     Aún no hay solicitudes de preinscripción registradas.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E5E0D8]">
+                  <div className="divide-y divide-epm-border">
                     {preEnrollments.map((pe) => (
                       <div key={pe.id} className="p-4 text-xs space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-sm text-[#1C1917]">
+                          <span className="font-semibold text-sm text-epm-ink">
                             {pe.notes?.startsWith('[INSCRIPCIÓN ONLINE]') && (
-                              <span className="text-[#9F1239] font-mono text-xs mr-1.5">
+                              <span className="text-epm-accent font-mono text-xs mr-1.5">
                                 [INSCRIPCIÓN ONLINE]
                               </span>
                             )}
                             {pe.studentName} ({pe.studentAge} años)
                           </span>
-                          <span className="font-mono text-[#5C564F]">{pe.id}</span>
+                          <span className="font-mono text-epm-muted">{pe.id}</span>
                         </div>
-                        <p className="text-[#5C564F]">
+                        <p className="text-epm-muted">
                           Tutor: {pe.guardianName} · Tel: {pe.phone} · {pe.email}
                         </p>
-                        <p className="text-[#1C1917]">
+                        <p className="text-epm-ink">
                           {pe.branchName} · {pe.instrument} · Turno{' '}
                           {pe.preferredShift === 'morning' ? 'Matutino' : 'Vespertino'}
                         </p>
@@ -3063,7 +3119,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 );
                               }
                             }}
-                            className="px-2.5 py-1 bg-[#FAF8F4] border border-[#E5E0D8] rounded text-xs"
+                            className="px-2.5 py-1 bg-epm-canvas border border-epm-border rounded text-xs"
                           >
                             <option value="pending">Pendiente</option>
                             <option value="contacted">Contactado</option>
@@ -3076,7 +3132,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               setSelectedBranchId(pe.branchId);
                               setActiveTab('observacion');
                             }}
-                            className="text-[#9F1239] font-medium hover:underline cursor-pointer"
+                            className="text-epm-accent font-medium hover:underline cursor-pointer"
                           >
                             Ver en sucursal
                           </button>
@@ -3220,17 +3276,17 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             return (
               <div className="space-y-6">
                 {/* Period Filter Header */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="bg-white border border-epm-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base font-serif font-semibold">
                       Fondo general EPM · Distribución y socios por sucursal
                     </h2>
-                    <p className="text-xs text-[#5C564F] mt-0.5">
+                    <p className="text-xs text-epm-muted mt-0.5">
                       Controla los costos operativos ($800.00 USD mensuales o su equivalente diario por sucursal), participación de socios (35% colegiaturas · 50% matrículas) y fondo neto del Administrador General.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 max-w-full">
-                    <div className="inline-flex flex-wrap rounded-lg border border-[#E5E0D8] bg-[#FAF8F4] p-0.5 max-w-full">
+                    <div className="inline-flex flex-wrap rounded-lg border border-epm-border bg-epm-canvas p-0.5 max-w-full">
                       {(
                         [
                           { key: 'all', label: 'Todo' },
@@ -3247,8 +3303,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           onClick={() => setFundPeriodMode(opt.key)}
                           className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                             fundPeriodMode === opt.key
-                              ? 'bg-[#9F1239] text-white'
-                              : 'text-[#5C564F] hover:text-[#1C1917]'
+                              ? 'bg-epm-accent text-white'
+                              : 'text-epm-muted hover:text-epm-ink'
                           }`}
                         >
                           {opt.label}
@@ -3260,7 +3316,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         type="date"
                         value={fundDay}
                         onChange={(e) => setFundDay(e.target.value)}
-                        className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     )}
                     {fundPeriodMode === 'week' && (
@@ -3268,7 +3324,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         type="week"
                         value={fundWeek}
                         onChange={(e) => setFundWeek(e.target.value)}
-                        className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     )}
                     {fundPeriodMode === 'month' && (
@@ -3276,7 +3332,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         type="month"
                         value={fundMonth}
                         onChange={(e) => setFundMonth(e.target.value)}
-                        className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     )}
                     {fundPeriodMode === 'year' && (
@@ -3286,7 +3342,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         max={2040}
                         value={fundYear}
                         onChange={(e) => setFundYear(e.target.value)}
-                        className="w-24 px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-24 px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     )}
                     {fundPeriodMode === 'range' && (
@@ -3296,15 +3352,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           value={fundRangeStart}
                           onChange={(e) => setFundRangeStart(e.target.value)}
                           aria-label="Fecha inicial"
-                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                          className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                         />
-                        <span className="text-xs text-[#5C564F]">a</span>
+                        <span className="text-xs text-epm-muted">a</span>
                         <input
                           type="date"
                           value={fundRangeEnd}
                           onChange={(e) => setFundRangeEnd(e.target.value)}
                           aria-label="Fecha final"
-                          className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                          className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                         />
                       </div>
                     )}
@@ -3316,13 +3372,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   {/* LEFT COLUMN: Distribution Percentage Chart + Branch Income & Controls */}
                   <div className="lg:col-span-6 min-w-0 space-y-6">
                     {/* Percentage Distribution Chart */}
-                    <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5">
+                    <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="text-base font-serif font-semibold">
                             Distribución porcentual del fondo
                           </h3>
-                          <p className="text-xs text-[#5C564F]">
+                          <p className="text-xs text-epm-muted">
                             Costos operativos vs. Socio vs. Administrador General
                           </p>
                         </div>
@@ -3330,7 +3386,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           <select
                             value={fundChartBranchId}
                             onChange={(e) => setFundChartBranchId(e.target.value)}
-                            className="flex-1 sm:flex-initial sm:w-auto max-w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                            className="flex-1 sm:flex-initial sm:w-auto max-w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                           >
                             <option value="all">Consolidado todas las sucursales</option>
                             {branches.map((b) => (
@@ -3378,7 +3434,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               }
                               setShowFundPdfPanel((v) => !v);
                             }}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black transition-colors cursor-pointer shrink-0"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black transition-colors cursor-pointer shrink-0"
                           >
                             <FileDown className="w-3.5 h-3.5" />
                             Exportar PDF
@@ -3387,15 +3443,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       </div>
 
                       {showFundPdfPanel && (
-                        <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3.5 space-y-3">
+                        <div className="bg-epm-canvas border border-epm-border rounded-lg p-3.5 space-y-3">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-semibold text-[#1C1917]">
+                            <p className="text-xs font-semibold text-epm-ink">
                               Exportar reporte PDF por sede y fecha
                             </p>
                             <button
                               type="button"
                               onClick={() => setShowFundPdfPanel(false)}
-                              className="text-xs text-[#5C564F] hover:text-[#1C1917] cursor-pointer"
+                              className="text-xs text-epm-muted hover:text-epm-ink cursor-pointer"
                             >
                               Cerrar
                             </button>
@@ -3403,13 +3459,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                              <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                              <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                 Sede a exportar
                               </label>
                               <select
                                 value={pdfBranchId}
                                 onChange={(e) => setPdfBranchId(e.target.value)}
-                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                               >
                                 <option value="all">Todas las sucursales (consolidado)</option>
                                 {branches.map((b) => (
@@ -3421,7 +3477,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             </div>
 
                             <div>
-                              <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                              <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                 Tipo de período
                               </label>
                               <div className="grid grid-cols-2 gap-1.5">
@@ -3430,8 +3486,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   onClick={() => setPdfDateMode('single')}
                                   className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
                                     pdfDateMode === 'single'
-                                      ? 'bg-[#9F1239] text-white border-[#9F1239]'
-                                      : 'bg-white text-[#1C1917] border-[#E5E0D8]'
+                                      ? 'bg-epm-accent text-white border-epm-accent'
+                                      : 'bg-white text-epm-ink border-epm-border'
                                   }`}
                                 >
                                   Fecha única
@@ -3441,8 +3497,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   onClick={() => setPdfDateMode('range')}
                                   className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
                                     pdfDateMode === 'range'
-                                      ? 'bg-[#9F1239] text-white border-[#9F1239]'
-                                      : 'bg-white text-[#1C1917] border-[#E5E0D8]'
+                                      ? 'bg-epm-accent text-white border-epm-accent'
+                                      : 'bg-white text-epm-ink border-epm-border'
                                   }`}
                                 >
                                   Rango de fechas
@@ -3453,38 +3509,38 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
                           {pdfDateMode === 'single' ? (
                             <div>
-                              <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                              <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                 Fecha del reporte
                               </label>
                               <input
                                 type="date"
                                 value={pdfSingleDate}
                                 onChange={(e) => setPdfSingleDate(e.target.value)}
-                                className="w-full sm:w-auto px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                                className="w-full sm:w-auto px-2.5 py-1.5 text-xs font-mono bg-white border border-epm-border rounded-lg"
                               />
                             </div>
                           ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <div>
-                                <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                   Desde
                                 </label>
                                 <input
                                   type="date"
                                   value={pdfStartDate}
                                   onChange={(e) => setPdfStartDate(e.target.value)}
-                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-epm-border rounded-lg"
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-medium text-[#5C564F] mb-1">
+                                <label className="block text-[11px] font-medium text-epm-muted mb-1">
                                   Hasta
                                 </label>
                                 <input
                                   type="date"
                                   value={pdfEndDate}
                                   onChange={(e) => setPdfEndDate(e.target.value)}
-                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-epm-border rounded-lg"
                                 />
                               </div>
                             </div>
@@ -3514,7 +3570,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   );
                                 }
                               }}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover transition-colors cursor-pointer"
                             >
                               <FileDown className="w-3.5 h-3.5" />
                               Descargar PDF
@@ -3532,7 +3588,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               cy="70"
                               r={radius}
                               fill="transparent"
-                              stroke="#E5E0D8"
+                              stroke="var(--epm-border)"
                               strokeWidth="18"
                             />
                             {chartDenom > 0 && opLen > 0 && (
@@ -3565,7 +3621,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 cy="70"
                                 r={radius}
                                 fill="transparent"
-                                stroke="#9F1239"
+                                stroke="var(--epm-accent)"
                                 strokeWidth="18"
                                 strokeDasharray={`${adminLen} ${circumference}`}
                                 strokeDashoffset={-(opLen + partnerLen)}
@@ -3573,10 +3629,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             )}
                           </svg>
                           <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-                            <span className="text-[10px] uppercase tracking-wider text-[#5C564F]">
+                            <span className="text-[10px] uppercase tracking-wider text-epm-muted">
                               Ingreso bruto
                             </span>
-                            <span className="text-sm font-serif font-semibold tabular-nums text-[#1C1917]">
+                            <span className="text-sm font-serif font-semibold tabular-nums text-epm-ink">
                               {formatCurrencyUSD(chartGross)}
                             </span>
                           </div>
@@ -3584,9 +3640,9 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
                         {/* Legend & Exact Percentages */}
                         <div className="flex-1 w-full space-y-3">
-                          <div className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg p-3">
+                          <div className="border border-epm-border bg-epm-canvas rounded-lg p-3">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="inline-flex items-center gap-2 font-medium text-[#1C1917]">
+                              <span className="inline-flex items-center gap-2 font-medium text-epm-ink">
                                 <span className="w-2.5 h-2.5 rounded-sm bg-[#334155] shrink-0" />
                                 Costos operativos de la sucursal
                               </span>
@@ -3594,14 +3650,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 {opPct.toFixed(1)}%
                               </span>
                             </div>
-                            <p className="text-[11px] font-mono tabular-nums text-[#5C564F] mt-1">
+                            <p className="text-[11px] font-mono tabular-nums text-epm-muted mt-1">
                               {formatCurrencyUSD(chartOp)}
                             </p>
                           </div>
 
-                          <div className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg p-3">
+                          <div className="border border-epm-border bg-epm-canvas rounded-lg p-3">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="inline-flex items-center gap-2 font-medium text-[#1C1917]">
+                              <span className="inline-flex items-center gap-2 font-medium text-epm-ink">
                                 <span className="w-2.5 h-2.5 rounded-sm bg-[#B45309] shrink-0" />
                                 Socio (35% coleg. · 50% mat.)
                               </span>
@@ -3609,22 +3665,22 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 {partnerPct.toFixed(1)}%
                               </span>
                             </div>
-                            <p className="text-[11px] font-mono tabular-nums text-[#5C564F] mt-1">
+                            <p className="text-[11px] font-mono tabular-nums text-epm-muted mt-1">
                               {formatCurrencyUSD(chartPartner)}
                             </p>
                           </div>
 
-                          <div className="border border-[#9F1239]/30 bg-[#9F1239]/5 rounded-lg p-3">
+                          <div className="border border-epm-accent/30 bg-epm-accent/5 rounded-lg p-3">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="inline-flex items-center gap-2 font-semibold text-[#1C1917]">
-                                <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239] shrink-0" />
+                              <span className="inline-flex items-center gap-2 font-semibold text-epm-ink">
+                                <span className="w-2.5 h-2.5 rounded-sm bg-epm-accent shrink-0" />
                                 Administrador General EPM
                               </span>
-                              <span className="font-mono font-semibold tabular-nums text-[#9F1239]">
+                              <span className="font-mono font-semibold tabular-nums text-epm-accent">
                                 {adminPct.toFixed(1)}%
                               </span>
                             </div>
-                            <p className="text-[11px] font-mono tabular-nums font-semibold text-[#9F1239] mt-1">
+                            <p className="text-[11px] font-mono tabular-nums font-semibold text-epm-accent mt-1">
                               {formatCurrencyUSD(chartAdminRaw)}
                             </p>
                           </div>
@@ -3633,7 +3689,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
                       {/* Stacked Proportional Bar */}
                       <div className="space-y-1.5">
-                        <div className="h-3 w-full rounded-full overflow-hidden bg-[#EBE6DF] flex">
+                        <div className="h-3 w-full rounded-full overflow-hidden bg-epm-surface-alt flex">
                           {opPct > 0 && (
                             <div
                               style={{ width: `${opPct}%` }}
@@ -3651,13 +3707,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           {adminPct > 0 && (
                             <div
                               style={{ width: `${adminPct}%` }}
-                              className="bg-[#9F1239] h-full transition-all"
+                              className="bg-epm-accent h-full transition-all"
                               title={`Administrador General: ${adminPct.toFixed(1)}%`}
                             />
                           )}
                         </div>
                         {chartAdminRaw < 0 && (
-                          <p className="text-[11px] text-[#9F1239]">
+                          <p className="text-[11px] text-epm-accent">
                             Nota: Los costos operativos aplicados ({formatCurrencyUSD(chartOp)}) superan el ingreso actual disponible en este período ({formatCurrencyUSD(chartAdminRaw)}).
                           </p>
                         )}
@@ -3665,22 +3721,22 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     </div>
 
                     {/* Branch Incomes + $800 Operating Cost Toggle + Partner Setup */}
-                    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                      <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+                    <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                      <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                         <h3 className="text-base font-serif font-semibold">
                           Ingresos por sucursal, costos operativos y socio
                         </h3>
-                        <p className="text-xs text-[#5C564F] mt-0.5">
+                        <p className="text-xs text-epm-muted mt-0.5">
                           Activa la deducción de costos operativos (mensual $800.00 USD o equivalente diario) y asigna el socio de cada sede.
                         </p>
                       </div>
 
                       {branchFundRows.length === 0 ? (
-                        <div className="p-4 sm:p-6 text-sm text-[#5C564F]">
+                        <div className="p-4 sm:p-6 text-sm text-epm-muted">
                           No hay sucursales registradas todavía.
                         </div>
                       ) : (
-                        <div className="divide-y divide-[#E5E0D8]">
+                        <div className="divide-y divide-epm-border">
                           {branchFundRows.map((row) => {
                             const draftVal =
                               partnerDrafts[row.branch.id] !== undefined
@@ -3691,15 +3747,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               <div key={row.branch.id} className="p-4 sm:p-5 space-y-4">
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                   <div>
-                                    <p className="text-sm font-semibold text-[#1C1917]">
+                                    <p className="text-sm font-semibold text-epm-ink">
                                       {row.branch.name}
                                     </p>
-                                    <p className="text-[11px] font-mono text-[#5C564F]">
+                                    <p className="text-[11px] font-mono text-epm-muted">
                                       EPM-{row.branch.codePrefix}
                                     </p>
                                   </div>
                                   <div className="text-right">
-                                    <p className="text-[11px] text-[#5C564F]">Ingresos brutos</p>
+                                    <p className="text-[11px] text-epm-muted">Ingresos brutos</p>
                                     <p className="text-base font-serif font-semibold tabular-nums">
                                       {formatCurrencyUSD(row.grossIncome)}
                                     </p>
@@ -3707,20 +3763,20 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                                  <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-2.5">
-                                    <p className="text-[10px] text-[#5C564F]">Colegiaturas</p>
+                                  <div className="bg-epm-canvas border border-epm-border rounded-lg p-2.5">
+                                    <p className="text-[10px] text-epm-muted">Colegiaturas</p>
                                     <p className="font-mono font-semibold tabular-nums mt-0.5">
                                       {formatCurrencyUSD(row.tuitionIncome)}
                                     </p>
                                   </div>
-                                  <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-2.5">
-                                    <p className="text-[10px] text-[#5C564F]">Matrículas</p>
+                                  <div className="bg-epm-canvas border border-epm-border rounded-lg p-2.5">
+                                    <p className="text-[10px] text-epm-muted">Matrículas</p>
                                     <p className="font-mono font-semibold tabular-nums mt-0.5">
                                       {formatCurrencyUSD(row.enrollmentIncome)}
                                     </p>
                                   </div>
-                                  <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-2.5">
-                                    <p className="text-[10px] text-[#5C564F]">Materiales / Otros</p>
+                                  <div className="bg-epm-canvas border border-epm-border rounded-lg p-2.5">
+                                    <p className="text-[10px] text-epm-muted">Materiales / Otros</p>
                                     <p className="font-mono font-semibold tabular-nums mt-0.5">
                                       {formatCurrencyUSD(row.otherIncome)}
                                     </p>
@@ -3728,15 +3784,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 </div>
 
                                 {/* Operating Cost Toggle ($800 monthly or daily equivalent) */}
-                                <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg px-3.5 py-2.5 space-y-2.5">
+                                <div className="bg-epm-canvas border border-epm-border rounded-lg px-3.5 py-2.5 space-y-2.5">
                                   <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <label className="inline-flex items-center gap-2.5 text-xs font-medium text-[#1C1917] cursor-pointer">
+                                    <label className="inline-flex items-center gap-2.5 text-xs font-medium text-epm-ink cursor-pointer">
                                       <input
                                         type="checkbox"
                                         disabled={busy}
                                         checked={row.operatingCostsApplied}
                                         onChange={() => void handleToggleOperatingCosts(row.branch)}
-                                        className="w-4 h-4 accent-[#9F1239] rounded cursor-pointer"
+                                        className="w-4 h-4 accent-epm-accent rounded cursor-pointer"
                                       />
                                       <span>Restar costos operativos ($800.00 USD/mes)</span>
                                     </label>
@@ -3747,8 +3803,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     </span>
                                   </div>
                                   {row.operatingCostsApplied && (
-                                    <div className="pt-2 border-t border-[#E5E0D8] space-y-1.5">
-                                      <p className="text-[11px] text-[#5C564F]">
+                                    <div className="pt-2 border-t border-epm-border space-y-1.5">
+                                      <p className="text-[11px] text-epm-muted">
                                         Elige cómo restar el costo operativo de esta sucursal:
                                       </p>
                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3760,8 +3816,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                           }
                                           className={`px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
                                             row.operatingCostsMode === 'monthly'
-                                              ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                                              : 'bg-white text-[#1C1917] border-[#E5E0D8] hover:border-[#9F1239]'
+                                              ? 'bg-epm-ink text-white border-epm-ink'
+                                              : 'bg-white text-epm-ink border-epm-border hover:border-epm-accent'
                                           }`}
                                         >
                                           <span className="block text-xs font-semibold">
@@ -3771,7 +3827,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                             className={`block text-[11px] font-mono tabular-nums ${
                                               row.operatingCostsMode === 'monthly'
                                                 ? 'text-white/80'
-                                                : 'text-[#5C564F]'
+                                                : 'text-epm-muted'
                                             }`}
                                           >
                                             -$800.00 USD
@@ -3785,8 +3841,8 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                           }
                                           className={`px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
                                             row.operatingCostsMode === 'daily'
-                                              ? 'bg-[#9F1239] text-white border-[#9F1239]'
-                                              : 'bg-white text-[#1C1917] border-[#E5E0D8] hover:border-[#9F1239]'
+                                              ? 'bg-epm-accent text-white border-epm-accent'
+                                              : 'bg-white text-epm-ink border-epm-border hover:border-epm-accent'
                                           }`}
                                         >
                                           <span className="block text-xs font-semibold">
@@ -3796,7 +3852,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                             className={`block text-[11px] font-mono tabular-nums ${
                                               row.operatingCostsMode === 'daily'
                                                 ? 'text-white/85'
-                                                : 'text-[#5C564F]'
+                                                : 'text-epm-muted'
                                             }`}
                                           >
                                             -{formatCurrencyUSD(dailyOperatingCost)} (÷ {daysInMonth} días)
@@ -3809,7 +3865,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
 
                                 {/* Partner Input per Branch */}
                                 <div className="space-y-2">
-                                  <label className="block text-xs font-medium text-[#1C1917]">
+                                  <label className="block text-xs font-medium text-epm-ink">
                                     Socio de la sucursal (35% colegiaturas · 50% matrículas)
                                   </label>
                                   <div className="flex flex-wrap items-center gap-2">
@@ -3823,13 +3879,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                         }))
                                       }
                                       placeholder="Nombre del socio de esta sucursal"
-                                      className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                                      className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                                     />
                                     <button
                                       type="button"
                                       disabled={busy}
                                       onClick={() => void handleSaveBranchPartner(row.branch, draftVal)}
-                                      className="px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                                      className="px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                                     >
                                       Guardar socio
                                     </button>
@@ -3838,13 +3894,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                         type="button"
                                         disabled={busy}
                                         onClick={() => void handleSaveBranchPartner(row.branch, '')}
-                                        className="px-2.5 py-1.5 text-xs text-[#9F1239] border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                                        className="px-2.5 py-1.5 text-xs text-epm-accent border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
                                       >
                                         Quitar
                                       </button>
                                     )}
                                   </div>
-                                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C564F]">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-epm-muted">
                                     <span>
                                       {row.hasPartner
                                         ? `Socio: ${row.partnerName} · 35% col (${formatCurrencyUSD(
@@ -3860,13 +3916,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   </div>
                                 </div>
 
-                                <div className="pt-2 border-t border-[#E5E0D8] flex items-center justify-between text-xs">
-                                  <span className="font-medium text-[#5C564F]">
+                                <div className="pt-2 border-t border-epm-border flex items-center justify-between text-xs">
+                                  <span className="font-medium text-epm-muted">
                                     Neto Administrador General (esta sede):
                                   </span>
                                   <span
                                     className={`font-mono font-semibold tabular-nums ${
-                                      row.generalAdminNet < 0 ? 'text-red-700' : 'text-[#9F1239]'
+                                      row.generalAdminNet < 0 ? 'text-red-700' : 'text-epm-accent'
                                     }`}
                                   >
                                     {formatCurrencyUSD(row.generalAdminNet)}
@@ -3884,25 +3940,25 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   <div className="lg:col-span-6 min-w-0 space-y-6">
                     {/* Summary KPIs */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 min-w-0">
-                        <p className="text-xs text-[#5C564F]">Ingresos brutos del período</p>
+                      <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 min-w-0">
+                        <p className="text-xs text-epm-muted">Ingresos brutos del período</p>
                         <p className="text-xl sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                           {formatCurrencyUSD(totals.grossIncome)}
                         </p>
                       </div>
-                      <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 min-w-0">
-                        <p className="text-xs text-[#5C564F]">Costos operativos aplicados</p>
+                      <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 min-w-0">
+                        <p className="text-xs text-epm-muted">Costos operativos aplicados</p>
                         <p className="text-xl sm:text-2xl font-serif font-semibold tabular-nums text-[#334155] mt-1 break-words">
                           {formatCurrencyUSD(totals.operatingCostsAmount)}
                         </p>
                       </div>
-                      <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 min-w-0">
-                        <p className="text-xs text-[#5C564F]">Total participación socios</p>
+                      <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 min-w-0">
+                        <p className="text-xs text-epm-muted">Total participación socios</p>
                         <p className="text-xl sm:text-2xl font-serif font-semibold tabular-nums text-[#B45309] mt-1 break-words">
                           {formatCurrencyUSD(totals.partnerAmount)}
                         </p>
                       </div>
-                      <div className="bg-[#9F1239] text-white rounded-xl p-4 sm:p-5 min-w-0">
+                      <div className="bg-epm-accent text-white rounded-xl p-4 sm:p-5 min-w-0">
                         <p className="text-xs text-white/80">Fondo neto Administrador General EPM</p>
                         <p className="text-xl sm:text-2xl font-serif font-semibold tabular-nums mt-1 break-words">
                           {formatCurrencyUSD(totals.generalAdminNet)}
@@ -3911,21 +3967,21 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     </div>
 
                     {/* Consolidated Ledger by Branch */}
-                    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                      <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+                    <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                      <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                         <h3 className="text-base font-serif font-semibold">
                           Liquidación consolidada por sucursal
                         </h3>
                       </div>
                       {branchFundRows.length === 0 ? (
-                        <div className="p-6 text-sm text-[#5C564F]">
+                        <div className="p-6 text-sm text-epm-muted">
                           Sin sucursales para calcular el fondo general.
                         </div>
                       ) : (
                         <div className="overflow-x-auto">
                           <table className="w-full text-left border-collapse text-xs">
                             <thead>
-                              <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-[#5C564F]">
+                              <tr className="bg-epm-canvas border-b border-epm-border text-epm-muted">
                                 <th className="py-3 px-4">Sucursal</th>
                                 <th className="py-3 px-4 text-right">Bruto</th>
                                 <th className="py-3 px-4 text-right">Costos Op.</th>
@@ -3933,12 +3989,12 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 <th className="py-3 px-4 text-right">Admin General</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#E5E0D8]">
+                            <tbody className="divide-y divide-epm-border">
                               {branchFundRows.map((row) => (
-                                <tr key={row.branch.id} className="hover:bg-[#FAF8F4]/70">
+                                <tr key={row.branch.id} className="hover:bg-epm-canvas/70">
                                   <td className="py-3 px-4">
-                                    <p className="font-semibold text-[#1C1917]">{row.branch.name}</p>
-                                    <p className="text-[11px] text-[#5C564F]">
+                                    <p className="font-semibold text-epm-ink">{row.branch.name}</p>
+                                    <p className="text-[11px] text-epm-muted">
                                       {row.hasPartner ? `Socio: ${row.partnerName}` : 'Sin socio'}
                                     </p>
                                   </td>
@@ -3949,7 +4005,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     {row.operatingCostsApplied ? (
                                       <>
                                         <span>-{formatCurrencyUSD(row.operatingCostsAmount)}</span>
-                                        <span className="block text-[10px] font-sans text-[#5C564F]">
+                                        <span className="block text-[10px] font-sans text-epm-muted">
                                           {row.operatingCostsMode === 'daily'
                                             ? `Diario (÷${daysInMonth}d)`
                                             : 'Todo el mes'}
@@ -3964,7 +4020,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   </td>
                                   <td
                                     className={`py-3 px-4 text-right font-mono tabular-nums font-semibold ${
-                                      row.generalAdminNet < 0 ? 'text-red-700' : 'text-[#9F1239]'
+                                      row.generalAdminNet < 0 ? 'text-red-700' : 'text-epm-accent'
                                     }`}
                                   >
                                     {formatCurrencyUSD(row.generalAdminNet)}
@@ -3973,7 +4029,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               ))}
                             </tbody>
                             <tfoot>
-                              <tr className="bg-[#FAF8F4] border-t border-[#E5E0D8] font-semibold">
+                              <tr className="bg-epm-canvas border-t border-epm-border font-semibold">
                                 <td className="py-3 px-4">Totales</td>
                                 <td className="py-3 px-4 text-right font-mono tabular-nums">
                                   {formatCurrencyUSD(totals.grossIncome)}
@@ -3984,7 +4040,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 <td className="py-3 px-4 text-right font-mono tabular-nums text-[#B45309]">
                                   {formatCurrencyUSD(totals.partnerAmount)}
                                 </td>
-                                <td className="py-3 px-4 text-right font-mono tabular-nums text-[#9F1239]">
+                                <td className="py-3 px-4 text-right font-mono tabular-nums text-epm-accent">
                                   {formatCurrencyUSD(totals.generalAdminNet)}
                                 </td>
                               </tr>
@@ -3995,18 +4051,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     </div>
 
                     {/* Partner Share Detail */}
-                    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                      <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+                    <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                      <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                         <h3 className="text-base font-serif font-semibold">
                           Participación de socios (35% colegiaturas · 50% matrículas)
                         </h3>
                       </div>
                       {branchFundRows.filter((r) => r.hasPartner).length === 0 ? (
-                        <div className="p-4 sm:p-6 text-sm text-[#5C564F]">
+                        <div className="p-4 sm:p-6 text-sm text-epm-muted">
                           Aún no has asignado socios a ninguna sucursal en la columna izquierda.
                         </div>
                       ) : (
-                        <div className="divide-y divide-[#E5E0D8]">
+                        <div className="divide-y divide-epm-border">
                           {branchFundRows
                             .filter((r) => r.hasPartner)
                             .map((row) => (
@@ -4015,10 +4071,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs"
                               >
                                 <div>
-                                  <p className="text-sm font-semibold text-[#1C1917]">
+                                  <p className="text-sm font-semibold text-epm-ink">
                                     {row.partnerName}
                                   </p>
-                                  <p className="text-[#5C564F]">
+                                  <p className="text-epm-muted">
                                     {row.branch.name} · 35% de{' '}
                                     {formatCurrencyUSD(row.tuitionIncome)} (
                                     {formatCurrencyUSD(row.partnerTuitionShare)}) + 50% de{' '}
@@ -4027,7 +4083,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   </p>
                                 </div>
                                 <div className="text-right">
-                                  <p className="text-[11px] text-[#5C564F]">Total socio</p>
+                                  <p className="text-[11px] text-epm-muted">Total socio</p>
                                   <p className="text-base font-serif font-semibold tabular-nums text-[#B45309]">
                                     {formatCurrencyUSD(row.partnerAmount)}
                                   </p>
@@ -4047,14 +4103,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           {activeTab === 'editar_web' && (
             <form onSubmit={handleSaveSiteConfig} className="space-y-6">
               {/* Top Action Bar */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base font-serif font-semibold">
                     Editor de la Página Web Inicial (pública)
                   </h2>
-                  <p className="text-xs text-[#5C564F] mt-0.5">
+                  <p className="text-xs text-epm-muted mt-0.5">
                     Personaliza todos los textos, logo, galería de instalaciones, oferta académica y formulario visibles antes de iniciar sesión.{' '}
-                    <span className="font-medium text-[#1C1917]">
+                    <span className="font-medium text-epm-ink">
                       Estado: {hasCustomWebConfig ? 'Configuración personalizada publicada' : 'Textos originales institucionales'}
                     </span>
                   </p>
@@ -4066,7 +4122,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleResetSiteConfig()}
-                        className="px-3 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                        className="px-3 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                       >
                         Confirmar restauración
                       </button>
@@ -4074,7 +4130,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => setConfirmResetWeb(false)}
-                        className="px-3 py-2 text-xs border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                        className="px-3 py-2 text-xs border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
                       >
                         Cancelar
                       </button>
@@ -4084,7 +4140,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => setConfirmResetWeb(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#E5E0D8] bg-[#FAF8F4] text-[#1C1917] rounded-lg hover:bg-white cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-epm-border bg-epm-canvas text-epm-ink rounded-lg hover:bg-white cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       Restaurar originales
@@ -4093,7 +4149,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 cursor-pointer"
                   >
                     <Save className="w-3.5 h-3.5" />
                     {busy ? 'Guardando...' : 'Guardar cambios en la Web'}
@@ -4101,9 +4157,16 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 </div>
               </div>
 
+              {/* Section 0: Paleta de Colores y Festividades de El Salvador */}
+              <HolidayThemePanel
+                activeThemeId={webForm.holidayTheme || 'default'}
+                busy={busy}
+                onApplyTheme={handleApplyHolidayTheme}
+              />
+
               {/* Section 1: Header & Brand */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5">
-                <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
+                <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
                   1. Encabezado, Marca y Menú Superior
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -4115,7 +4178,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       maxLength={100}
                       value={webForm.brandName}
                       onChange={(e) => setWebForm((p) => ({ ...p, brandName: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4128,17 +4191,17 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, loginButtonText: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
 
                 {/* Logo preview + upload */}
-                <div className="flex flex-wrap items-center gap-4 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4">
+                <div className="flex flex-wrap items-center gap-4 bg-epm-canvas border border-epm-border rounded-xl p-4">
                   <img
                     src={webForm.logoUrl || DEFAULT_SITE_CONFIG.logoUrl}
                     alt="Vista previa logo"
-                    className="w-14 h-14 object-contain bg-white border border-[#E5E0D8] rounded-lg p-1.5 shrink-0"
+                    className="w-14 h-14 object-contain bg-white border border-epm-border rounded-lg p-1.5 shrink-0"
                     referrerPolicy="no-referrer"
                   />
                   <div className="w-full sm:w-auto sm:flex-1 min-w-0 space-y-2">
@@ -4152,9 +4215,9 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         value={webForm.logoUrl}
                         onChange={(e) => setWebForm((p) => ({ ...p, logoUrl: e.target.value }))}
                         placeholder="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
-                        className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                        className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                       />
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer">
                         <ImagePlus className="w-3.5 h-3.5" />
                         Subir logo
                         <input
@@ -4172,7 +4235,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         onClick={() =>
                           setWebForm((p) => ({ ...p, logoUrl: DEFAULT_SITE_CONFIG.logoUrl }))
                         }
-                        className="px-2.5 py-1.5 text-xs border border-[#E5E0D8] bg-white rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                        className="px-2.5 py-1.5 text-xs border border-epm-border bg-white rounded-lg hover:bg-epm-canvas cursor-pointer"
                       >
                         Logo original
                       </button>
@@ -4192,7 +4255,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, navOfferLabel: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4205,7 +4268,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, navFacilitiesLabel: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4218,7 +4281,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, navBranchesLabel: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4231,15 +4294,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, navPreEnrollLabel: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Section 2: Hero & Metrics */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5">
-                <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
+                <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
                   2. Portada Principal (Inicio) y Métricas Destacadas
                 </h3>
                 <div className="space-y-4">
@@ -4250,7 +4313,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       maxLength={140}
                       value={webForm.heroEyebrow}
                       onChange={(e) => setWebForm((p) => ({ ...p, heroEyebrow: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4261,7 +4324,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       maxLength={200}
                       value={webForm.heroTitle}
                       onChange={(e) => setWebForm((p) => ({ ...p, heroTitle: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4271,7 +4334,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       maxLength={600}
                       value={webForm.heroSubtitle}
                       onChange={(e) => setWebForm((p) => ({ ...p, heroSubtitle: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -4285,7 +4348,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         onChange={(e) =>
                           setWebForm((p) => ({ ...p, heroPrimaryCta: e.target.value }))
                         }
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                     <div>
@@ -4298,7 +4361,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         onChange={(e) =>
                           setWebForm((p) => ({ ...p, heroSecondaryCta: e.target.value }))
                         }
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                   </div>
@@ -4310,7 +4373,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     {[0, 1, 2].map((idx) => (
                       <div
                         key={idx}
-                        className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3 space-y-2"
+                        className="bg-epm-canvas border border-epm-border rounded-lg p-3 space-y-2"
                       >
                         <input
                           type="text"
@@ -4328,7 +4391,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             })
                           }
                           placeholder="Dato (ej. 2, 30 min, L-V)"
-                          className="w-full px-2.5 py-1.5 text-sm font-serif font-semibold bg-white border border-[#E5E0D8] rounded"
+                          className="w-full px-2.5 py-1.5 text-sm font-serif font-semibold bg-white border border-epm-border rounded"
                         />
                         <input
                           type="text"
@@ -4346,7 +4409,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             })
                           }
                           placeholder="Descripción corta"
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded"
+                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded"
                         />
                       </div>
                     ))}
@@ -4355,13 +4418,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
 
               {/* Section 3: Slideshow / Instalaciones */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E0D8] pb-3">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-epm-border pb-3">
                   <div>
                     <h3 className="text-base font-serif font-semibold">
                       3. Carrusel de Instalaciones y Fotografías ({webForm.slides.length}/8)
                     </h3>
-                    <p className="text-xs text-[#5C564F]">
+                    <p className="text-xs text-epm-muted">
                       Edita las fotografías, títulos y descripciones que rotan en la portada inicial.
                     </p>
                   </div>
@@ -4383,7 +4446,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           ],
                         }))
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Agregar fotografía
@@ -4395,18 +4458,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   {webForm.slides.map((slide, idx) => (
                     <div
                       key={slide.id || idx}
-                      className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-4 flex flex-col md:flex-row gap-4 items-start"
+                      className="border border-epm-border bg-epm-canvas rounded-xl p-4 flex flex-col md:flex-row gap-4 items-start"
                     >
                       <div className="w-full md:w-48 shrink-0 space-y-2">
                         <img
                           src={slide.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl}
                           alt={slide.title}
-                          className="w-full aspect-[16/10] object-cover rounded-lg border border-[#E5E0D8] bg-white"
+                          className="w-full aspect-[16/10] object-cover rounded-lg border border-epm-border bg-white"
                           referrerPolicy="no-referrer"
                         />
                         <div className="grid grid-cols-2 gap-1.5">
-                          <label className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer">
-                            <ImagePlus className="w-3.5 h-3.5 text-[#9F1239] shrink-0" />
+                          <label className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-epm-border rounded-lg hover:bg-epm-surface-soft cursor-pointer">
+                            <ImagePlus className="w-3.5 h-3.5 text-epm-accent shrink-0" />
                             <span>Subir foto</span>
                             <input
                               type="file"
@@ -4428,10 +4491,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 title: slide.title || `Fotografía ${idx + 1}`,
                               })
                             }
-                            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#F3EFE8] cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-epm-border rounded-lg hover:bg-epm-surface-soft cursor-pointer"
                             title="Ajustar encuadre en el cuadro"
                           >
-                            <Crop className="w-3.5 h-3.5 text-[#1C1917] shrink-0" />
+                            <Crop className="w-3.5 h-3.5 text-epm-ink shrink-0" />
                             <span>Ajustar</span>
                           </button>
                         </div>
@@ -4456,7 +4519,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   ),
                                 }))
                               }
-                              className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -4475,7 +4538,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   ),
                                 }))
                               }
-                              className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                             />
                           </div>
                         </div>
@@ -4496,7 +4559,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 ),
                               }))
                             }
-                            className="w-full px-3 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                            className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                           />
                         </div>
 
@@ -4514,7 +4577,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                               }))
                             }
                             placeholder="Ruta o URL de la imagen"
-                            className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 text-[11px] font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                            className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 text-[11px] font-mono bg-white border border-epm-border rounded-lg"
                           />
                           <button
                             type="button"
@@ -4526,7 +4589,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 return { ...p, slides: next };
                               })
                             }
-                            className="p-1.5 bg-white border border-[#E5E0D8] rounded-lg disabled:opacity-40 cursor-pointer"
+                            className="p-1.5 bg-white border border-epm-border rounded-lg disabled:opacity-40 cursor-pointer"
                             title="Subir orden"
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
@@ -4541,7 +4604,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 return { ...p, slides: next };
                               })
                             }
-                            className="p-1.5 bg-white border border-[#E5E0D8] rounded-lg disabled:opacity-40 cursor-pointer"
+                            className="p-1.5 bg-white border border-epm-border rounded-lg disabled:opacity-40 cursor-pointer"
                             title="Bajar orden"
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
@@ -4555,7 +4618,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   slides: p.slides.filter((_, i) => i !== idx),
                                 }))
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-[#9F1239] bg-white border border-[#E5E0D8] rounded-lg hover:bg-red-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-epm-accent bg-white border border-epm-border rounded-lg hover:bg-red-50 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               Quitar
@@ -4569,13 +4632,13 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </div>
 
               {/* Section 4: Oferta Académica y Tarjetas de Programas */}
-              <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E0D8] pb-3">
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-epm-border pb-3">
                   <div>
                     <h3 className="text-base font-serif font-semibold">
                       4. Sección Oferta Académica y Programas ({editableAcademicOffers.length}/12)
                     </h3>
-                    <p className="text-xs text-[#5C564F]">
+                    <p className="text-xs text-epm-muted">
                       Edita el encabezado, las tarjetas de instrumentos/programas y los módulos de su plan de estudios visibles al visitante.
                     </p>
                   </div>
@@ -4589,7 +4652,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                             academicOffers: activeStudyPlansAsOffers,
                           }))
                         }
-                        className="px-3 py-1.5 text-xs border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg hover:bg-white cursor-pointer"
+                        className="px-3 py-1.5 text-xs border border-epm-border bg-epm-canvas rounded-lg hover:bg-white cursor-pointer"
                       >
                         Sincronizar con Planes de estudio
                       </button>
@@ -4602,7 +4665,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           academicOffers: DEFAULT_ACADEMIC_OFFERS,
                         }))
                       }
-                      className="px-3 py-1.5 text-xs border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg hover:bg-white cursor-pointer"
+                      className="px-3 py-1.5 text-xs border border-epm-border bg-epm-canvas rounded-lg hover:bg-white cursor-pointer"
                     >
                       Restaurar 4 tarjetas base
                     </button>
@@ -4631,7 +4694,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           ]);
                           setExpandedOfferEditorIdx(newIdx);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Agregar programa
@@ -4648,7 +4711,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       maxLength={80}
                       value={webForm.offerEyebrow}
                       onChange={(e) => setWebForm((p) => ({ ...p, offerEyebrow: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4659,7 +4722,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       maxLength={120}
                       value={webForm.offerTitle}
                       onChange={(e) => setWebForm((p) => ({ ...p, offerTitle: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -4671,7 +4734,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, offerDescription: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
@@ -4682,16 +4745,16 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   ))}
                 </datalist>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E5E0D8]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-epm-border">
                   {editableAcademicOffers.map((offer, idx) => {
                     const modulesExpanded = expandedOfferEditorIdx === idx;
                     return (
                       <div
                         key={offer.id || idx}
-                        className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 space-y-3 min-w-0"
+                        className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-3 min-w-0"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E5E0D8]">
-                          <span className="text-xs font-semibold text-[#1C1917]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-epm-border">
+                          <span className="text-xs font-semibold text-epm-ink">
                             Tarjeta {idx + 1} · {offer.instrument || 'Programa'}
                           </span>
                           <div className="flex items-center gap-1.5">
@@ -4705,7 +4768,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   return next;
                                 })
                               }
-                              className="p-1 bg-white border border-[#E5E0D8] rounded disabled:opacity-40 cursor-pointer"
+                              className="p-1 bg-white border border-epm-border rounded disabled:opacity-40 cursor-pointer"
                               title="Subir orden"
                             >
                               <ArrowUp className="w-3.5 h-3.5" />
@@ -4720,7 +4783,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   return next;
                                 })
                               }
-                              className="p-1 bg-white border border-[#E5E0D8] rounded disabled:opacity-40 cursor-pointer"
+                              className="p-1 bg-white border border-epm-border rounded disabled:opacity-40 cursor-pointer"
                               title="Bajar orden"
                             >
                               <ArrowDown className="w-3.5 h-3.5" />
@@ -4734,7 +4797,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     setExpandedOfferEditorIdx(null);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-[#9F1239] bg-white border border-[#E5E0D8] rounded hover:bg-red-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-epm-accent bg-white border border-epm-border rounded hover:bg-red-50 cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
                                 Quitar
@@ -4761,7 +4824,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   )
                                 )
                               }
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -4780,7 +4843,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   )
                                 )
                               }
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                             >
                               <option value="Iniciación">Iniciación</option>
                               <option value="Básico">Básico</option>
@@ -4803,7 +4866,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 )
                               }
                               placeholder="Ej. 6 a 12 años"
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                             />
                           </div>
                         </div>
@@ -4824,7 +4887,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 )
                               )
                             }
-                            className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-[#E5E0D8] rounded-lg"
+                            className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-epm-border rounded-lg"
                           />
                         </div>
 
@@ -4843,37 +4906,37 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                 )
                               )
                             }
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                           />
                         </div>
 
-                        <div className="pt-2 border-t border-[#E5E0D8] flex flex-wrap items-center justify-between gap-2">
+                        <div className="pt-2 border-t border-epm-border flex flex-wrap items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={() =>
                               setExpandedOfferEditorIdx(modulesExpanded ? null : idx)
                             }
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-epm-accent hover:underline cursor-pointer"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                             {modulesExpanded
                               ? `Ocultar módulos (${offer.modules.length})`
                               : `Editar módulos de "Ver plan de estudios" (${offer.modules.length})`}
                           </button>
-                          <span className="text-[11px] text-[#5C564F]">
+                          <span className="text-[11px] text-epm-muted">
                             Preinscribirse en {offer.instrument || '...'}
                           </span>
                         </div>
 
                         {modulesExpanded && (
-                          <div className="pt-2 space-y-2 border-t border-[#E5E0D8]">
+                          <div className="pt-2 space-y-2 border-t border-epm-border">
                             {offer.modules.map((mod, mIdx) => (
                               <div
                                 key={mIdx}
-                                className="bg-white border border-[#E5E0D8] rounded-lg p-2.5 space-y-1.5"
+                                className="bg-white border border-epm-border rounded-lg p-2.5 space-y-1.5"
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-mono text-[#5C564F]">
+                                  <span className="text-[11px] font-mono text-epm-muted">
                                     Módulo {mIdx + 1}
                                   </span>
                                   <button
@@ -4915,7 +4978,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     )
                                   }
                                   placeholder="Título del módulo"
-                                  className="w-full px-2 py-1 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded"
+                                  className="w-full px-2 py-1 text-xs bg-epm-canvas border border-epm-border rounded"
                                 />
                                 <input
                                   type="text"
@@ -4938,7 +5001,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     )
                                   }
                                   placeholder="Objetivo pedagógico"
-                                  className="w-full px-2 py-1 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded"
+                                  className="w-full px-2 py-1 text-xs bg-epm-canvas border border-epm-border rounded"
                                 />
                                 <input
                                   type="text"
@@ -4961,7 +5024,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     )
                                   }
                                   placeholder="Repertorio"
-                                  className="w-full px-2 py-1 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded"
+                                  className="w-full px-2 py-1 text-xs bg-epm-canvas border border-epm-border rounded"
                                 />
                               </div>
                             ))}
@@ -4983,7 +5046,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                     )
                                   )
                                 }
-                                className="inline-flex items-center gap-1 text-xs font-medium text-[#9F1239] hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-epm-accent hover:underline cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 Agregar módulo
@@ -5001,15 +5064,15 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
                 {/* Sucursales y Horarios */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 min-w-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E0D8] pb-3">
+                <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-epm-border pb-3">
                     <h3 className="text-base font-serif font-semibold">
                       5. Sección Sucursales y Horarios
                     </h3>
                     <button
                       type="button"
                       onClick={() => setActiveTab('sucursales')}
-                      className="text-xs text-[#9F1239] font-medium hover:underline cursor-pointer"
+                      className="text-xs text-epm-accent font-medium hover:underline cursor-pointer"
                     >
                       Editar sedes en Sucursales →
                     </button>
@@ -5023,7 +5086,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, branchesEyebrow: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -5036,7 +5099,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, branchesTitle: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -5048,7 +5111,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, branchesDescription: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -5062,14 +5125,14 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, branchScheduleLabel: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
 
                 {/* Preinscripción */}
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 min-w-0">
-                  <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+                <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 min-w-0">
+                  <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
                     6. Sección Preinscripción
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -5082,7 +5145,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         onChange={(e) =>
                           setWebForm((p) => ({ ...p, preEnrollEyebrow: e.target.value }))
                         }
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                     <div>
@@ -5095,7 +5158,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         onChange={(e) =>
                           setWebForm((p) => ({ ...p, preEnrollButtonText: e.target.value }))
                         }
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                   </div>
@@ -5109,7 +5172,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, preEnrollTitle: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -5121,7 +5184,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                       onChange={(e) =>
                         setWebForm((p) => ({ ...p, preEnrollDescription: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -5135,7 +5198,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         onChange={(e) =>
                           setWebForm((p) => ({ ...p, morningShiftLabel: e.target.value }))
                         }
-                        className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                     <div>
@@ -5148,16 +5211,16 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         onChange={(e) =>
                           setWebForm((p) => ({ ...p, afternoonShiftLabel: e.target.value }))
                         }
-                        className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Pie de página */}
-                <div className="lg:col-span-2 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 flex flex-col justify-between min-w-0">
+                <div className="lg:col-span-2 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 flex flex-col justify-between min-w-0">
                   <div className="space-y-4">
-                    <h3 className="text-base font-serif font-semibold border-b border-[#E5E0D8] pb-3">
+                    <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
                       7. Pie de Página (Footer)
                     </h3>
                     <div>
@@ -5169,19 +5232,19 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                         maxLength={160}
                         value={webForm.footerText}
                         onChange={(e) => setWebForm((p) => ({ ...p, footerText: e.target.value }))}
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
-                    <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3 text-xs text-[#5C564F]">
+                    <div className="bg-epm-canvas border border-epm-border rounded-lg p-3 text-xs text-epm-muted">
                       Vista previa: © {new Date().getFullYear()} {webForm.footerText}
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-[#E5E0D8] flex justify-end">
+                  <div className="pt-4 border-t border-epm-border flex justify-end">
                     <button
                       type="submit"
                       disabled={busy}
-                      className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] disabled:opacity-60 cursor-pointer"
+                      className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 cursor-pointer"
                     >
                       <Save className="w-4 h-4" />
                       {busy ? 'Guardando...' : 'Publicar cambios en la Web'}
@@ -5211,6 +5274,41 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             setFeedback('Fotografía ajustada al cuadro del carrusel. Recuerda guardar los cambios en la Web.');
           }}
         />
+      )}
+      {themeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setThemeModalOpen(false);
+          }}
+        >
+          <div className="max-w-5xl w-full max-h-[92vh] overflow-y-auto bg-epm-canvas border border-epm-border rounded-2xl p-4 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-serif font-semibold text-epm-ink">
+                  Festividades de El Salvador · Selector de Paleta
+                </h2>
+                <p className="text-xs text-epm-muted">
+                  Selecciona un mes para aplicar su paleta e iconos de fondo en toda la plataforma.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setThemeModalOpen(false)}
+                aria-label="Cerrar selector de paleta"
+                className="p-2 border border-epm-border bg-white rounded-lg text-epm-muted hover:text-epm-ink cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <HolidayThemePanel
+              activeThemeId={webForm.holidayTheme || 'default'}
+              busy={busy}
+              compact
+              onApplyTheme={handleApplyHolidayTheme}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

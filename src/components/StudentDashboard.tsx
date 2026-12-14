@@ -293,10 +293,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex overflow-x-clip">
+    <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex overflow-x-clip">
       {/* Sidebar */}
-      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-[#E5E0D8] p-5 shrink-0">
-        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#E5E0D8]">
+      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-epm-border p-5 shrink-0">
+        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-epm-border">
           <img
             src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
             alt="Logo EPM"
@@ -305,7 +305,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           />
           <div className="min-w-0">
             <p className="text-sm font-serif font-semibold truncate">Alumno Activo</p>
-            <p className="text-xs text-[#5C564F] truncate">{profile.branchName}</p>
+            <p className="text-xs text-epm-muted truncate">{profile.branchName}</p>
           </div>
         </div>
 
@@ -317,19 +317,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === item.id
-                  ? 'bg-[#9F1239] text-white'
-                  : 'text-[#5C564F] hover:bg-[#FAF8F4] hover:text-[#1C1917]'
+                  ? 'bg-epm-accent text-white'
+                  : 'text-epm-muted hover:bg-epm-canvas hover:text-epm-ink'
               }`}
             >
               {item.icon}
               <span>{item.label}</span>
             </button>
           ))}
-          <div className="pt-2 mt-2 border-t border-[#E5E0D8]">
+          <div className="pt-2 mt-2 border-t border-epm-border">
             <button
               type="button"
               onClick={() => void onSignOut()}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -337,28 +337,28 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           </div>
         </nav>
 
-        <div className="pt-4 border-t border-[#E5E0D8]">
+        <div className="pt-4 border-t border-epm-border">
           <div className="text-xs">
-            <p className="font-semibold text-[#1C1917] truncate">{profile.displayName}</p>
-            <p className="text-[#5C564F] truncate">{profile.instrument}</p>
+            <p className="font-semibold text-epm-ink truncate">{profile.displayName}</p>
+            <p className="text-epm-muted truncate">{profile.instrument}</p>
           </div>
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-[#E5E0D8] px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3">
+        <header className="bg-white border-b border-epm-border px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="lg:hidden p-2 border border-[#E5E0D8] rounded-lg cursor-pointer"
+              className="lg:hidden p-2 border border-epm-border rounded-lg cursor-pointer"
               aria-label="Abrir menú"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
             <div className="min-w-0">
-              <p className="text-xs text-[#5C564F] truncate">
+              <p className="text-xs text-epm-muted truncate">
                 Portal del Alumno · {profile.branchName}
               </p>
               <h1 className="text-lg font-serif font-semibold truncate">{profile.displayName}</h1>
@@ -371,7 +371,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
         </header>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-[#E5E0D8] p-4 space-y-1">
+          <div className="lg:hidden bg-white border-b border-epm-border p-4 space-y-1">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -381,7 +381,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
                   setMobileMenuOpen(false);
                 }}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
-                  activeTab === item.id ? 'bg-[#9F1239] text-white' : 'text-[#5C564F]'
+                  activeTab === item.id ? 'bg-epm-accent text-white' : 'text-epm-muted'
                 }`}
               >
                 {item.icon}
@@ -394,7 +394,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
                 setMobileMenuOpen(false);
                 void onSignOut();
               }}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -422,18 +422,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           {activeTab === 'horario' && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <p className="text-xs text-[#5C564F]">Instrumento</p>
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <p className="text-xs text-epm-muted">Instrumento</p>
                   <p className="text-xl font-serif font-semibold mt-1">{profile.instrument}</p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <p className="text-xs text-[#5C564F]">Reservas activas registradas</p>
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <p className="text-xs text-epm-muted">Reservas activas registradas</p>
                   <p className="text-xl font-serif font-semibold mt-1 tabular-nums">
                     {myBookings.length}
                   </p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-5">
-                  <p className="text-xs text-[#5C564F]">Avance del plan de estudio</p>
+                <div className="bg-white border border-epm-border rounded-xl p-5">
+                  <p className="text-xs text-epm-muted">Avance del plan de estudio</p>
                   <p className="text-xl font-serif font-semibold mt-1 tabular-nums">
                     {progress ? `${progress.overallPercentage}%` : 'Por asignar'}
                   </p>
@@ -454,68 +454,68 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           )}
 
           {activeTab === 'progreso' && (
-            <div className="bg-white border border-[#E5E0D8] rounded-xl p-6 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E5E0D8]">
+            <div className="bg-white border border-epm-border rounded-xl p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-epm-border">
                 <div>
-                  <p className="text-xs text-[#5C564F]">Seguimiento académico</p>
+                  <p className="text-xs text-epm-muted">Seguimiento académico</p>
                   <h2 className="text-2xl font-serif font-semibold">
                     {assignedPlan ? assignedPlan.title : 'Plan de estudio por asignar'}
                   </h2>
                   {assignedPlan && (
-                    <p className="text-xs text-[#5C564F] mt-1">
+                    <p className="text-xs text-epm-muted mt-1">
                       {assignedPlan.instrument} · Nivel {assignedPlan.level} · {assignedPlan.ageRange}
                     </p>
                   )}
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-xs text-[#5C564F]">Progreso acumulado</p>
-                  <p className="text-3xl font-serif font-semibold text-[#9F1239] tabular-nums">
+                  <p className="text-xs text-epm-muted">Progreso acumulado</p>
+                  <p className="text-3xl font-serif font-semibold text-epm-accent tabular-nums">
                     {progress?.overallPercentage ?? 0}%
                   </p>
                 </div>
               </div>
 
               {!assignedPlan ? (
-                <p className="text-sm text-[#5C564F]">
+                <p className="text-sm text-epm-muted">
                   El administrador de tu sucursal asignará tu plan de estudio oficial en cuanto complete tu expediente inicial.
                 </p>
               ) : (
                 <div className="space-y-4">
-                  <div className="w-full h-2.5 bg-[#FAF8F4] border border-[#E5E0D8] rounded-full overflow-hidden">
+                  <div className="w-full h-2.5 bg-epm-canvas border border-epm-border rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#9F1239] transition-all"
+                      className="h-full bg-epm-accent transition-all"
                       style={{ width: `${progress?.overallPercentage ?? 0}%` }}
                     />
                   </div>
 
                   {progress?.currentStageNote && (
-                    <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl p-4 text-sm">
-                      <p className="text-xs font-semibold text-[#1C1917] mb-1">
+                    <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 text-sm">
+                      <p className="text-xs font-semibold text-epm-ink mb-1">
                         Observación actual de tu maestro
                       </p>
-                      <p className="text-[#5C564F]">{progress.currentStageNote}</p>
+                      <p className="text-epm-muted">{progress.currentStageNote}</p>
                     </div>
                   )}
 
-                  <div className="divide-y divide-[#E5E0D8] border border-[#E5E0D8] rounded-xl overflow-hidden">
+                  <div className="divide-y divide-epm-border border border-epm-border rounded-xl overflow-hidden">
                     {assignedPlan.modules.map((mod, idx) => {
                       const done = progress?.completedModuleIndices?.includes(idx) ?? false;
                       return (
                         <div key={idx} className="p-4 flex items-start justify-between gap-4 bg-white">
                           <div>
-                            <p className="text-sm font-semibold text-[#1C1917]">
+                            <p className="text-sm font-semibold text-epm-ink">
                               {idx + 1}. {mod.title}
                             </p>
-                            <p className="text-xs text-[#5C564F] mt-1">{mod.objective}</p>
+                            <p className="text-xs text-epm-muted mt-1">{mod.objective}</p>
                             {mod.repertoire && (
-                              <p className="text-xs text-[#9F1239] mt-1">
+                              <p className="text-xs text-epm-accent mt-1">
                                 Repertorio: {mod.repertoire}
                               </p>
                             )}
                           </div>
                           <span
                             className={`text-xs font-medium shrink-0 ${
-                              done ? 'text-emerald-700' : 'text-[#5C564F]'
+                              done ? 'text-emerald-700' : 'text-epm-muted'
                             }`}
                           >
                             {done ? 'Completado' : 'En curso'}
@@ -532,63 +532,63 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           {activeTab === 'asistencia' && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
-                  <p className="text-xs text-[#5C564F]">Presentes</p>
+                <div className="bg-white border border-epm-border rounded-xl p-4">
+                  <p className="text-xs text-epm-muted">Presentes</p>
                   <p className="text-2xl font-serif font-semibold tabular-nums text-emerald-700 mt-1">
                     {attendanceSummary.present}
                   </p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
-                  <p className="text-xs text-[#5C564F]">Tardanzas</p>
+                <div className="bg-white border border-epm-border rounded-xl p-4">
+                  <p className="text-xs text-epm-muted">Tardanzas</p>
                   <p className="text-2xl font-serif font-semibold tabular-nums text-amber-700 mt-1">
                     {attendanceSummary.late}
                   </p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
-                  <p className="text-xs text-[#5C564F]">Ausencias</p>
+                <div className="bg-white border border-epm-border rounded-xl p-4">
+                  <p className="text-xs text-epm-muted">Ausencias</p>
                   <p className="text-2xl font-serif font-semibold tabular-nums text-red-700 mt-1">
                     {attendanceSummary.absent}
                   </p>
                 </div>
-                <div className="bg-white border border-[#E5E0D8] rounded-xl p-4">
-                  <p className="text-xs text-[#5C564F]">Justificados</p>
-                  <p className="text-2xl font-serif font-semibold tabular-nums text-[#1C1917] mt-1">
+                <div className="bg-white border border-epm-border rounded-xl p-4">
+                  <p className="text-xs text-epm-muted">Justificados</p>
+                  <p className="text-2xl font-serif font-semibold tabular-nums text-epm-ink mt-1">
                     {attendanceSummary.excused}
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#E5E0D8]">
+              <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-epm-border">
                   <h2 className="text-base font-semibold">Historial de asistencia</h2>
-                  <p className="text-xs text-[#5C564F]">
+                  <p className="text-xs text-epm-muted">
                     Registro verificado y administrado por el Administrador de Sucursal.
                   </p>
                 </div>
                 {attendanceList.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#5C564F]">
+                  <div className="p-8 text-center text-sm text-epm-muted">
                     Aún no hay registros de asistencia capturados.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="bg-[#FAF8F4] border-b border-[#E5E0D8] text-xs text-[#5C564F]">
+                        <tr className="bg-epm-canvas border-b border-epm-border text-xs text-epm-muted">
                           <th className="py-3 px-4">Fecha</th>
                           <th className="py-3 px-4">Horario</th>
                           <th className="py-3 px-4">Estado</th>
                           <th className="py-3 px-4">Observaciones</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E0D8]">
+                      <tbody className="divide-y divide-epm-border">
                         {attendanceList.map((rec) => (
-                          <tr key={rec.id} className="hover:bg-[#FAF8F4]/50">
+                          <tr key={rec.id} className="hover:bg-epm-canvas/50">
                             <td className="py-3 px-4 font-mono tabular-nums text-xs">{rec.date}</td>
                             <td className="py-3 px-4 font-mono tabular-nums text-xs">{rec.hourSlot}</td>
                             <td className="py-3 px-4 text-xs font-semibold">
                               {statusLabels[rec.status]}
                             </td>
-                            <td className="py-3 px-4 text-xs text-[#5C564F]">
+                            <td className="py-3 px-4 text-xs text-epm-muted">
                               {rec.notes || 'Sin observaciones'}
                             </td>
                           </tr>
@@ -602,15 +602,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           )}
 
           {activeTab === 'reportes' && (
-            <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5">
+            <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
               <div>
                 <h2 className="text-xl font-serif font-semibold">Reportes mensuales de desempeño</h2>
-                <p className="text-xs text-[#5C564F]">
+                <p className="text-xs text-epm-muted">
                   Evaluaciones emitidas por tu Administrador de Sucursal.
                 </p>
               </div>
               {reports.length === 0 ? (
-                <p className="text-sm text-[#5C564F]">
+                <p className="text-sm text-epm-muted">
                   Todavía no tienes reportes mensuales publicados.
                 </p>
               ) : (
@@ -618,41 +618,41 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
                   {reports.map((rep) => (
                     <div
                       key={rep.id}
-                      className="border border-[#E5E0D8] bg-[#FAF8F4] rounded-xl p-4 sm:p-5 space-y-3"
+                      className="border border-epm-border bg-epm-canvas rounded-xl p-4 sm:p-5 space-y-3"
                     >
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="text-sm font-semibold">{rep.instrument}</p>
-                        <span className="text-xs font-mono tabular-nums text-[#9F1239] shrink-0">
+                        <span className="text-xs font-mono tabular-nums text-epm-accent shrink-0">
                           {rep.monthKey}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                         <div>
-                          <p className="text-[#5C564F]">Técnica</p>
+                          <p className="text-epm-muted">Técnica</p>
                           <p className="font-mono tabular-nums font-semibold text-sm">
                             {rep.technicalScore}/100
                           </p>
                         </div>
                         <div>
-                          <p className="text-[#5C564F]">Solfeo/Ritmo</p>
+                          <p className="text-epm-muted">Solfeo/Ritmo</p>
                           <p className="font-mono tabular-nums font-semibold text-sm">
                             {rep.rhythmReadingScore}/100
                           </p>
                         </div>
                         <div>
-                          <p className="text-[#5C564F]">Asistencia</p>
+                          <p className="text-epm-muted">Asistencia</p>
                           <p className="font-mono tabular-nums font-semibold text-sm">
                             {rep.attendanceRate}%
                           </p>
                         </div>
                       </div>
                       {rep.repertoireSummary && (
-                        <p className="text-xs text-[#1C1917]">
+                        <p className="text-xs text-epm-ink">
                           <strong>Repertorio:</strong> {rep.repertoireSummary}
                         </p>
                       )}
                       {rep.observations && (
-                        <p className="text-xs text-[#5C564F] leading-relaxed">
+                        <p className="text-xs text-epm-muted leading-relaxed">
                           {rep.observations}
                         </p>
                       )}

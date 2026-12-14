@@ -1169,9 +1169,9 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex overflow-x-clip">
-      <aside className="hidden lg:flex flex-col w-68 bg-white border-r border-[#E5E0D8] p-5 shrink-0 no-print">
-        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#E5E0D8]">
+    <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex overflow-x-clip">
+      <aside className="hidden lg:flex flex-col w-68 bg-white border-r border-epm-border p-5 shrink-0 no-print">
+        <div className="flex items-center gap-3 pb-5 mb-5 border-b border-epm-border">
           <img
             src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
             alt="Logo EPM"
@@ -1180,7 +1180,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
           />
           <div className="min-w-0">
             <p className="text-sm font-serif font-semibold truncate">Admin de Sucursal</p>
-            <p className="text-xs text-[#5C564F] truncate">{profile.branchName}</p>
+            <p className="text-xs text-epm-muted truncate">{profile.branchName}</p>
           </div>
         </div>
 
@@ -1192,19 +1192,19 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === item.id
-                  ? 'bg-[#9F1239] text-white'
-                  : 'text-[#5C564F] hover:bg-[#FAF8F4] hover:text-[#1C1917]'
+                  ? 'bg-epm-accent text-white'
+                  : 'text-epm-muted hover:bg-epm-canvas hover:text-epm-ink'
               }`}
             >
               {item.icon}
               <span>{item.label}</span>
             </button>
           ))}
-          <div className="pt-2 mt-2 border-t border-[#E5E0D8]">
+          <div className="pt-2 mt-2 border-t border-epm-border">
             <button
               type="button"
               onClick={() => void onSignOut()}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -1212,10 +1212,10 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
           </div>
         </nav>
 
-        <div className="pt-4 border-t border-[#E5E0D8]">
+        <div className="pt-4 border-t border-epm-border">
           <div className="text-xs">
-            <p className="font-semibold text-[#1C1917] truncate">{profile.displayName}</p>
-            <p className="text-[#5C564F] truncate">
+            <p className="font-semibold text-epm-ink truncate">{profile.displayName}</p>
+            <p className="text-epm-muted truncate">
               Prefijo: {branchInfo?.codePrefix || '...'} · {students.length} alumnos
             </p>
           </div>
@@ -1223,19 +1223,19 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-[#E5E0D8] px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 no-print">
+        <header className="bg-white border-b border-epm-border px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 no-print">
           <div className="flex items-center justify-between gap-3 min-w-0 w-full lg:w-auto">
             <div className="flex items-center gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                className="lg:hidden p-2 border border-[#E5E0D8] rounded-lg cursor-pointer shrink-0"
+                className="lg:hidden p-2 border border-epm-border rounded-lg cursor-pointer shrink-0"
                 aria-label="Abrir menú"
               >
                 {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               </button>
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-[#5C564F] truncate">
+                <p className="text-xs text-epm-muted truncate">
                   {profile.branchName} · {profile.displayName}
                 </p>
                 <h1 className="text-base sm:text-lg font-serif font-semibold truncate">
@@ -1262,8 +1262,8 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'resumen'
-                  ? 'bg-[#9F1239] text-white'
-                  : 'border border-[#E5E0D8] bg-[#FAF8F4] text-[#1C1917] hover:bg-white'
+                  ? 'bg-epm-accent text-white'
+                  : 'border border-epm-border bg-epm-canvas text-epm-ink hover:bg-white'
               }`}
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
@@ -1272,7 +1272,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             <button
               type="button"
               onClick={() => jumpToSection('operacion', 'branch-income-form')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Wallet className="w-3.5 h-3.5" />
               <span>Registrar Ingreso</span>
@@ -1280,7 +1280,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             <button
               type="button"
               onClick={() => jumpToSection('operacion', 'branch-class-form')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>Registrar Clase Impartida</span>
@@ -1288,9 +1288,9 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             <button
               type="button"
               onClick={() => jumpToSection('resumen', 'branch-agenda-section')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-[#E5E0D8] bg-[#FAF8F4] text-[#1C1917] rounded-lg hover:bg-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-epm-border bg-epm-canvas text-epm-ink rounded-lg hover:bg-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ListChecks className="w-3.5 h-3.5 text-[#9F1239]" />
+              <ListChecks className="w-3.5 h-3.5 text-epm-accent" />
               <span>Agenda diaria asignada</span>
             </button>
             <div className="hidden lg:block shrink-0">
@@ -1305,7 +1305,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         </header>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-[#E5E0D8] p-4 space-y-1 no-print">
+          <div className="lg:hidden bg-white border-b border-epm-border p-4 space-y-1 no-print">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -1315,7 +1315,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                   setMobileMenuOpen(false);
                 }}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
-                  activeTab === item.id ? 'bg-[#9F1239] text-white' : 'text-[#5C564F]'
+                  activeTab === item.id ? 'bg-epm-accent text-white' : 'text-epm-muted'
                 }`}
               >
                 {item.icon}
@@ -1328,7 +1328,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                 setMobileMenuOpen(false);
                 void onSignOut();
               }}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-[#9F1239] hover:bg-[#9F1239]/5 cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-epm-accent hover:bg-epm-accent/5 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Cerrar sesión</span>
@@ -1374,39 +1374,39 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
               <div className="space-y-6">
                 {/* Executive KPI Strip */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Alumnos activos</p>
-                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-[#1C1917] break-words">
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Alumnos activos</p>
+                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-epm-ink break-words">
                       {students.length}
                     </p>
-                    <p className="text-[11px] text-[#5C564F] mt-1 tabular-nums">
+                    <p className="text-[11px] text-epm-muted mt-1 tabular-nums">
                       {reports.filter((r) => r.monthKey === currentMonth).length} reportes este mes
                     </p>
                   </div>
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Ingresos del mes / hoy</p>
-                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-[#1C1917] break-words">
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Ingresos del mes / hoy</p>
+                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-epm-ink break-words">
                       {formatCurrencyUSD(monthIncomeTotal)}
                     </p>
-                    <p className="text-[11px] text-[#5C564F] mt-1 tabular-nums">
+                    <p className="text-[11px] text-epm-muted mt-1 tabular-nums">
                       Hoy: {formatCurrencyUSD(todayIncomeTotal)}
                     </p>
                   </div>
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Preinscripciones pendientes</p>
-                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-[#1C1917] break-words">
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Preinscripciones pendientes</p>
+                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-epm-ink break-words">
                       {pendingPreEnrollments.length}
                     </p>
-                    <p className="text-[11px] text-[#5C564F] mt-1 tabular-nums">
+                    <p className="text-[11px] text-epm-muted mt-1 tabular-nums">
                       {preEnrollments.length} solicitudes totales
                     </p>
                   </div>
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl p-3.5 sm:p-5 min-w-0">
-                    <p className="text-xs text-[#5C564F]">Agendas por atender</p>
-                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-[#1C1917] break-words">
+                  <div className="bg-white border border-epm-border rounded-xl p-3.5 sm:p-5 min-w-0">
+                    <p className="text-xs text-epm-muted">Agendas por atender</p>
+                    <p className="text-lg sm:text-2xl font-serif font-semibold tabular-nums mt-1 text-epm-ink break-words">
                       {pendingAgendas.length}
                     </p>
-                    <p className="text-[11px] text-[#5C564F] mt-1 tabular-nums">
+                    <p className="text-[11px] text-epm-muted mt-1 tabular-nums">
                       {classLogs.filter((c) => c.date === todayStr).length} clases registradas hoy
                     </p>
                   </div>
@@ -1414,55 +1414,55 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
 
                 {/* Operational Snapshot */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  <div className="lg:col-span-6 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4">
+                  <div className="lg:col-span-6 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h2 className="text-base font-serif font-semibold">
                           Estado operativo de {branchInfo?.name || profile.branchName}
                         </h2>
-                        <p className="text-xs text-[#5C564F] mt-0.5 font-mono tabular-nums">
+                        <p className="text-xs text-epm-muted mt-0.5 font-mono tabular-nums">
                           Prefijo {branchInfo?.codePrefix || '—'} · Corte {todayStr}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setActiveTab('asistencia_gps')}
-                        className="px-3 py-1.5 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {todayCheckIn ? 'Ver chequeo GPS' : 'Registrar GPS hoy'}
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E5E0D8] text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-epm-border text-xs">
                       <div className="space-y-1">
-                        <p className="text-[#5C564F] font-medium">Asistencia de administrador hoy</p>
+                        <p className="text-epm-muted font-medium">Asistencia de administrador hoy</p>
                         {todayCheckIn ? (
                           <>
                             <p className="font-semibold text-emerald-800">
                               Confirmada · {todayCheckIn.checkInTime}
                             </p>
-                            <p className="font-mono tabular-nums text-[#5C564F]">
+                            <p className="font-mono tabular-nums text-epm-muted">
                               {todayCheckIn.latitude.toFixed(4)}, {todayCheckIn.longitude.toFixed(4)}
                             </p>
                           </>
                         ) : (
-                          <p className="text-[#9F1239] font-medium">
+                          <p className="text-epm-accent font-medium">
                             Pendiente de registrar entrada con GPS y selfie hoy.
                           </p>
                         )}
                       </div>
 
                       <div className="space-y-1">
-                        <p className="text-[#5C564F] font-medium">Ocupación semanal ({weekKey})</p>
-                        <p className="font-semibold text-[#1C1917] tabular-nums">
+                        <p className="text-epm-muted font-medium">Ocupación semanal ({weekKey})</p>
+                        <p className="font-semibold text-epm-ink tabular-nums">
                           {totalEnabledSpots || 50} espacios habilitados · {permanentCount} permanentes
                         </p>
-                        <p className="text-[#5C564F] tabular-nums">
+                        <p className="text-epm-muted tabular-nums">
                           {weekBookingsCount} reservas semanales ·{' '}
                           <button
                             type="button"
                             onClick={() => setActiveTab('horario')}
-                            className="text-[#9F1239] hover:underline cursor-pointer"
+                            className="text-epm-accent hover:underline cursor-pointer"
                           >
                             Abrir horario
                           </button>
@@ -1471,33 +1471,33 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  <div className="lg:col-span-6 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4">
+                  <div className="lg:col-span-6 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h2 className="text-base font-serif font-semibold">
                           Preinscripciones recientes
                         </h2>
-                        <p className="text-xs text-[#5C564F] mt-0.5">
+                        <p className="text-xs text-epm-muted mt-0.5">
                           Nuevas familias interesadas en inscribirse en {profile.branchName}.
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setActiveTab('expedientes')}
-                        className="px-3 py-1.5 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Ir a expedientes
                       </button>
                     </div>
 
-                    <div className="divide-y divide-[#E5E0D8] text-xs">
+                    <div className="divide-y divide-epm-border text-xs">
                       {pendingPreEnrollments.slice(0, 4).map((pre) => (
                         <div key={pre.id} className="py-2.5 flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="font-semibold text-[#1C1917] truncate">
+                            <p className="font-semibold text-epm-ink truncate">
                               {pre.studentName}
                             </p>
-                            <p className="text-[#5C564F] truncate">
+                            <p className="text-epm-muted truncate">
                               {pre.instrument} · Tutor: {pre.guardianName} · Tel: {pre.phone}
                             </p>
                           </div>
@@ -1506,14 +1506,14 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               type="button"
                               disabled={busy}
                               onClick={() => void handlePreEnrollmentStatusChange(pre, 'enrolled', true)}
-                              className="px-2.5 py-1 bg-[#9F1239] text-white rounded hover:bg-[#881337] cursor-pointer"
+                              className="px-2.5 py-1 bg-epm-accent text-white rounded hover:bg-epm-accent-hover cursor-pointer"
                             >
                               Inscribir
                             </button>
                             <button
                               type="button"
                               onClick={() => setActiveTab('expedientes')}
-                              className="text-[#9F1239] hover:underline cursor-pointer"
+                              className="text-epm-accent hover:underline cursor-pointer"
                             >
                               Ver
                             </button>
@@ -1521,7 +1521,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                         </div>
                       ))}
                       {pendingPreEnrollments.length === 0 && (
-                        <p className="py-3 text-[#5C564F]">
+                        <p className="py-3 text-epm-muted">
                           Sin preinscripciones pendientes en esta sucursal.
                         </p>
                       )}
@@ -1532,35 +1532,35 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                 {/* Assigned Daily Agenda from General Admin (Moved here from Clases e ingresos) */}
                 <div
                   id="branch-agenda-section"
-                  className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden scroll-mt-6"
+                  className="bg-white border border-epm-border rounded-xl overflow-hidden scroll-mt-6"
                 >
-                  <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8] flex flex-wrap items-center justify-between gap-3">
+                  <div className="px-4 sm:px-6 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-serif font-semibold">
                         Agenda diaria asignada por Administración General
                       </h2>
-                      <p className="text-xs text-[#5C564F] mt-0.5 tabular-nums">
+                      <p className="text-xs text-epm-muted mt-0.5 tabular-nums">
                         {pendingAgendas.length} tareas activas · {agendas.length} asignadas en total
                       </p>
                     </div>
                   </div>
                   {agendas.length === 0 ? (
-                    <div className="p-4 sm:p-6 text-sm text-[#5C564F]">
+                    <div className="p-4 sm:p-6 text-sm text-epm-muted">
                       No tienes tareas asignadas en tu agenda por el momento.
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#E5E0D8]">
+                    <div className="divide-y divide-epm-border">
                       {agendas.map((ag) => (
                         <div
                           key={ag.id}
                           className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
                         >
                           <div className="space-y-1">
-                            <p className="font-mono tabular-nums text-[#5C564F]">
+                            <p className="font-mono tabular-nums text-epm-muted">
                               {ag.targetDate} · Prioridad {ag.priority === 'high' ? 'Alta' : 'Normal'}
                             </p>
-                            <p className="text-sm font-semibold text-[#1C1917]">{ag.title}</p>
-                            <p className="text-[#5C564F]">{ag.description}</p>
+                            <p className="text-sm font-semibold text-epm-ink">{ag.title}</p>
+                            <p className="text-epm-muted">{ag.description}</p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <select
@@ -1579,7 +1579,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                   );
                                 }
                               }}
-                              className="px-3 py-1.5 bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="px-3 py-1.5 bg-epm-canvas border border-epm-border rounded-lg"
                             >
                               <option value="pending">Pendiente</option>
                               <option value="in_progress">En proceso</option>
@@ -1594,32 +1594,32 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
 
                 {/* Recent Classes & Daily Income */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  <div className="lg:col-span-6 min-w-0 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8] flex items-center justify-between gap-2">
+                  <div className="lg:col-span-6 min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
+                    <div className="px-4 sm:px-6 py-4 border-b border-epm-border flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold">Últimas clases impartidas</h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab('operacion')}
-                        className="text-xs text-[#9F1239] hover:underline cursor-pointer shrink-0"
+                        className="text-xs text-epm-accent hover:underline cursor-pointer shrink-0"
                       >
                         Registrar clase
                       </button>
                     </div>
                     {classLogs.length === 0 ? (
-                      <div className="p-4 sm:p-6 text-xs text-[#5C564F]">
+                      <div className="p-4 sm:p-6 text-xs text-epm-muted">
                         No hay clases registradas todavía en esta sucursal.
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#E5E0D8]">
+                      <div className="divide-y divide-epm-border">
                         {classLogs.slice(0, 4).map((cls) => (
                           <div key={cls.id} className="px-4 sm:px-6 py-3 text-xs space-y-0.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-[#1C1917]">{cls.topicCovered}</span>
-                              <span className="font-mono tabular-nums text-[#5C564F] shrink-0">
+                              <span className="font-semibold text-epm-ink">{cls.topicCovered}</span>
+                              <span className="font-mono tabular-nums text-epm-muted shrink-0">
                                 {cls.date} · {cls.hourSlot}
                               </span>
                             </div>
-                            <p className="text-[#5C564F]">
+                            <p className="text-epm-muted">
                               {cls.instrument} · Prof. {cls.teacherName}
                             </p>
                           </div>
@@ -1628,32 +1628,32 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     )}
                   </div>
 
-                  <div className="lg:col-span-6 min-w-0 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8] flex items-center justify-between gap-2">
+                  <div className="lg:col-span-6 min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
+                    <div className="px-4 sm:px-6 py-4 border-b border-epm-border flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold">Ingresos recientes de sucursal</h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab('operacion')}
-                        className="text-xs text-[#9F1239] hover:underline cursor-pointer shrink-0"
+                        className="text-xs text-epm-accent hover:underline cursor-pointer shrink-0"
                       >
                         Registrar ingreso
                       </button>
                     </div>
                     {dailyIncome.length === 0 ? (
-                      <div className="p-4 sm:p-6 text-xs text-[#5C564F]">
+                      <div className="p-4 sm:p-6 text-xs text-epm-muted">
                         No hay movimientos de ingreso registrados todavía.
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#E5E0D8]">
+                      <div className="divide-y divide-epm-border">
                         {dailyIncome.slice(0, 4).map((inc) => (
                           <div key={inc.id} className="px-4 sm:px-6 py-3 text-xs flex items-center justify-between gap-3">
                             <div className="min-w-0">
-                              <p className="font-semibold text-[#1C1917] truncate">{inc.concept}</p>
-                              <p className="font-mono tabular-nums text-[#5C564F]">
+                              <p className="font-semibold text-epm-ink truncate">{inc.concept}</p>
+                              <p className="font-mono tabular-nums text-epm-muted">
                                 {inc.date} · {inc.recordedByName}
                               </p>
                             </div>
-                            <span className="font-mono tabular-nums font-semibold text-[#1C1917] shrink-0">
+                            <span className="font-mono tabular-nums font-semibold text-epm-ink shrink-0">
                               {formatCurrencyUSD(inc.amount)}
                             </span>
                           </div>
@@ -1671,26 +1671,26 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form
                 onSubmit={handleSubmitGpsAttendance}
-                className="lg:col-span-6 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-5"
+                className="lg:col-span-6 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5"
               >
                 <div>
                   <h2 className="text-xl font-serif font-semibold">
                     Registrar asistencia en instalaciones
                   </h2>
-                  <p className="text-xs text-[#5C564F] mt-1">
+                  <p className="text-xs text-epm-muted mt-1">
                     Captura tu ubicación GPS en tiempo real y adjunta una selfie tomada en la sucursal.
                   </p>
                 </div>
 
                 {/* Step 1: GPS */}
-                <div className="p-4 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl space-y-3">
+                <div className="p-4 bg-epm-canvas border border-epm-border rounded-xl space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold">1. Ubicación GPS del dispositivo</span>
                     <button
                       type="button"
                       disabled={gpsLoading}
                       onClick={handleCaptureGps}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1C1917] text-white rounded-lg hover:bg-black cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                     >
                       <MapPin className="w-3.5 h-3.5" />
                       {gpsLoading ? 'Localizando...' : 'Capturar GPS'}
@@ -1701,31 +1701,31 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       <p className="font-mono tabular-nums text-emerald-800 font-semibold">
                         Lat: {gpsCoords.lat.toFixed(6)} · Lng: {gpsCoords.lng.toFixed(6)}
                       </p>
-                      <p className="text-[#5C564F]">
+                      <p className="text-epm-muted">
                         Precisión aproximada: ±{Math.round(gpsCoords.accuracy)} metros
                       </p>
                     </div>
                   ) : (
-                    <p className="text-xs text-[#5C564F]">
+                    <p className="text-xs text-epm-muted">
                       Presiona "Capturar GPS" para registrar las coordenadas de tu llegada.
                     </p>
                   )}
                 </div>
 
                 {/* Step 2: Selfie */}
-                <div className="p-4 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl space-y-3">
+                <div className="p-4 bg-epm-canvas border border-epm-border rounded-xl space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold">2. Selfie en las instalaciones</span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => void handleStartCamera()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#EBE6DF] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-epm-border rounded-lg hover:bg-epm-surface-alt cursor-pointer"
                       >
                         <Camera className="w-3.5 h-3.5" />
                         Usar cámara
                       </button>
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E5E0D8] rounded-lg hover:bg-[#EBE6DF] cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-epm-border rounded-lg hover:bg-epm-surface-alt cursor-pointer">
                         <Upload className="w-3.5 h-3.5" />
                         Subir selfie
                         <input
@@ -1751,7 +1751,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       <button
                         type="button"
                         onClick={handleSnapSelfie}
-                        className="w-full py-2 bg-[#9F1239] text-white text-xs font-medium rounded-lg cursor-pointer"
+                        className="w-full py-2 bg-epm-accent text-white text-xs font-medium rounded-lg cursor-pointer"
                       >
                         Tomar fotografía ahora
                       </button>
@@ -1763,7 +1763,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       <img
                         src={selfieDataUrl}
                         alt="Vista previa selfie"
-                        className="w-24 h-24 rounded-lg object-cover border border-[#E5E0D8]"
+                        className="w-24 h-24 rounded-lg object-cover border border-epm-border"
                         referrerPolicy="no-referrer"
                       />
                       <div className="text-xs">
@@ -1790,46 +1790,46 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     value={checkInNotes}
                     onChange={(e) => setCheckInNotes(e.target.value)}
                     placeholder="Ej. Aulas preparadas e instrumentos afinados"
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] disabled:opacity-50 cursor-pointer"
+                  className="w-full py-2.5 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? 'Guardando...' : 'Confirmar entrada con GPS y selfie'}
                 </button>
               </form>
 
-              <div className="lg:col-span-6 min-w-0 bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                <div className="px-4 sm:px-6 py-4 border-b border-[#E5E0D8]">
+              <div className="lg:col-span-6 min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
+                <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
                   <h2 className="text-base font-semibold">Historial de registros GPS y selfie</h2>
                 </div>
                 {myCheckIns.length === 0 ? (
-                  <div className="p-6 text-sm text-[#5C564F]">
+                  <div className="p-6 text-sm text-epm-muted">
                     Aún no registras entradas en esta sucursal.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E5E0D8]">
+                  <div className="divide-y divide-epm-border">
                     {myCheckIns.map((rec) => (
                       <div key={rec.id} className="p-4 flex gap-4 items-start text-xs">
                         <img
                           src={rec.selfieDataUrl}
                           alt="Selfie asistencia"
-                          className="w-16 h-16 rounded-lg object-cover border border-[#E5E0D8] shrink-0"
+                          className="w-16 h-16 rounded-lg object-cover border border-epm-border shrink-0"
                           referrerPolicy="no-referrer"
                         />
                         <div className="space-y-1">
                           <p className="font-mono tabular-nums font-semibold">
                             {rec.date} · {rec.checkInTime}
                           </p>
-                          <p className="font-mono tabular-nums text-[#5C564F]">
+                          <p className="font-mono tabular-nums text-epm-muted">
                             {rec.latitude.toFixed(5)}, {rec.longitude.toFixed(5)} (±
                             {Math.round(rec.accuracyMeters)}m)
                           </p>
-                          {rec.notes && <p className="text-[#5C564F]">{rec.notes}</p>}
+                          {rec.notes && <p className="text-epm-muted">{rec.notes}</p>}
                         </div>
                       </div>
                     ))}
@@ -1896,14 +1896,14 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 {/* COLUMNA IZQUIERDA: Tabla de alumnos activos, vinculación, códigos y asistencia del día */}
                 <div className="xl:col-span-7 min-w-0 space-y-6">
-                  <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                    <div className="p-4 sm:p-5 border-b border-[#E5E0D8] space-y-4">
+                  <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                    <div className="p-4 sm:p-5 border-b border-epm-border space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                           <h2 className="text-lg font-serif font-semibold">
                             Alumnos activos de {profile.branchName}
                           </h2>
-                          <p className="text-xs text-[#5C564F] mt-0.5 tabular-nums">
+                          <p className="text-xs text-epm-muted mt-0.5 tabular-nums">
                             {students.length} alumnos activos · {pendingPre.length} preinscripciones pendientes
                           </p>
                         </div>
@@ -1914,13 +1914,13 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             value={attDate}
                             onChange={(e) => setAttDate(e.target.value)}
                             aria-label="Fecha de asistencia"
-                            className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                            className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                           />
                           <select
                             value={attHour}
                             onChange={(e) => setAttHour(e.target.value as HourSlot)}
                             aria-label="Horario de asistencia"
-                            className="px-2.5 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                            className="px-2.5 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                           >
                             {HOUR_SLOTS.map((h) => (
                               <option key={h} value={h}>
@@ -1932,19 +1932,19 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       </div>
 
                       <div className="relative">
-                        <Search className="w-4 h-4 text-[#5C564F] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-4 h-4 text-epm-muted absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           value={studentSearch}
                           onChange={(e) => setStudentSearch(e.target.value)}
                           placeholder="Buscar por nombre, instrumento, tutor, correo o código..."
-                          className="w-full pl-9 pr-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                          className="w-full pl-9 pr-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                         />
                       </div>
                     </div>
 
                     {filteredStudents.length === 0 ? (
-                      <div className="p-6 text-sm text-[#5C564F]">
+                      <div className="p-6 text-sm text-epm-muted">
                         {students.length === 0
                           ? 'Aún no hay alumnos vinculados en esta sucursal. Genera un código abajo o desde una preinscripción.'
                           : 'No se encontraron alumnos que coincidan con la búsqueda.'}
@@ -1953,7 +1953,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
-                            <tr className="border-b border-[#E5E0D8] bg-[#FAF8F4] text-[#5C564F]">
+                            <tr className="border-b border-epm-border bg-epm-canvas text-epm-muted">
                               <th className="py-3 px-4 font-semibold">Alumno e información</th>
                               <th className="py-3 px-4 font-semibold">Contacto y plan</th>
                               <th className="py-3 px-4 font-semibold">Vinculación / Solvencia</th>
@@ -1962,7 +1962,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               </th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#E5E0D8]">
+                          <tbody className="divide-y divide-epm-border">
                             {filteredStudents.map((st) => {
                               const priv = studentPrivateMap[st.uid];
                               const planTitle =
@@ -1985,7 +1985,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                   key={st.uid}
                                   onClick={() => setSelectedStudentUid(st.uid)}
                                   className={`cursor-pointer transition-colors ${
-                                    isSelected ? 'bg-[#FAF8F4]' : 'hover:bg-[#FAF8F4]/70'
+                                    isSelected ? 'bg-epm-canvas' : 'hover:bg-epm-canvas/70'
                                   }`}
                                 >
                                   <td className="py-3.5 px-4 align-top">
@@ -1994,24 +1994,24 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                         <img
                                           src={st.photoDataUrl}
                                           alt={st.displayName}
-                                          className="w-9 h-9 rounded-lg object-cover border border-[#E5E0D8] shrink-0"
+                                          className="w-9 h-9 rounded-lg object-cover border border-epm-border shrink-0"
                                           referrerPolicy="no-referrer"
                                         />
                                       ) : (
-                                        <div className="w-9 h-9 rounded-lg bg-[#E5E0D8]/60 text-[#1C1917] flex items-center justify-center font-serif font-semibold text-xs shrink-0">
+                                        <div className="w-9 h-9 rounded-lg bg-epm-border/60 text-epm-ink flex items-center justify-center font-serif font-semibold text-xs shrink-0">
                                           {initials || 'AL'}
                                         </div>
                                       )}
                                       <div className="min-w-0">
-                                        <p className="font-semibold text-[#1C1917] flex items-center gap-1.5">
+                                        <p className="font-semibold text-epm-ink flex items-center gap-1.5">
                                           <span>{st.displayName}</span>
                                           {isSelected && (
-                                            <span className="text-[10px] font-mono text-[#9F1239]">
+                                            <span className="text-[10px] font-mono text-epm-accent">
                                               ● Perfil abierto
                                             </span>
                                           )}
                                         </p>
-                                        <p className="text-[#5C564F]">
+                                        <p className="text-epm-muted">
                                           {st.instrument || 'Sin instrumento'} ·{' '}
                                           {st.active ? 'Activo' : 'Inactivo'}
                                         </p>
@@ -2020,13 +2020,13 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                   </td>
 
                                   <td className="py-3.5 px-4 align-top space-y-0.5">
-                                    <p className="text-[#1C1917] truncate max-w-[180px]">
+                                    <p className="text-epm-ink truncate max-w-[180px]">
                                       {planTitle}
                                     </p>
-                                    <p className="text-[#5C564F] truncate max-w-[180px]">
+                                    <p className="text-epm-muted truncate max-w-[180px]">
                                       Tutor: {priv?.guardianName || 'Por registrar'}
                                     </p>
-                                    <p className="font-mono tabular-nums text-[11px] text-[#5C564F]">
+                                    <p className="font-mono tabular-nums text-[11px] text-epm-muted">
                                       {priv?.guardianPhone || priv?.phone || priv?.email || 'Sin contacto'}
                                     </p>
                                   </td>
@@ -2067,7 +2067,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                                   `Código ${pendingInvite.code} copiado.`
                                                 );
                                               }}
-                                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium border border-[#E5E0D8] rounded hover:bg-[#FAF8F4] cursor-pointer"
+                                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium border border-epm-border rounded hover:bg-epm-canvas cursor-pointer"
                                             >
                                               <Copy className="w-2.5 h-2.5" />
                                               Copiar código
@@ -2077,7 +2077,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                       }
                                       return (
                                         <div className="space-y-1">
-                                          <p className="text-[#9F1239] font-medium">
+                                          <p className="text-epm-accent font-medium">
                                             Necesita código
                                           </p>
                                           <button
@@ -2087,7 +2087,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                               e.stopPropagation();
                                               void createInviteCodeForStudent(st.displayName);
                                             }}
-                                            className="px-2 py-0.5 text-[10px] font-medium bg-[#1C1917] text-white rounded hover:bg-black cursor-pointer"
+                                            className="px-2 py-0.5 text-[10px] font-medium bg-epm-ink text-white rounded hover:bg-black cursor-pointer"
                                           >
                                             Generar código
                                           </button>
@@ -2101,7 +2101,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                           e.stopPropagation();
                                           handleRedirectToInitialIncome(st);
                                         }}
-                                        className="text-[#9F1239] font-semibold hover:underline cursor-pointer text-left"
+                                        className="text-epm-accent font-semibold hover:underline cursor-pointer text-left"
                                       >
                                         {solvency.label} →
                                       </button>
@@ -2109,7 +2109,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                       <p
                                         className={`font-medium ${
                                           solvency.status === 'overdue'
-                                            ? 'text-[#9F1239]'
+                                            ? 'text-epm-accent'
                                             : solvency.status === 'upcoming'
                                               ? 'text-amber-800'
                                               : 'text-emerald-800'
@@ -2146,11 +2146,11 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                             className={`w-7 h-7 rounded-md text-[11px] font-mono font-semibold border transition-colors cursor-pointer ${
                                               active
                                                 ? opt.status === 'absent'
-                                                  ? 'bg-[#9F1239] text-white border-[#9F1239]'
+                                                  ? 'bg-epm-accent text-white border-epm-accent'
                                                   : opt.status === 'late'
                                                     ? 'bg-amber-700 text-white border-amber-700'
                                                     : 'bg-emerald-800 text-white border-emerald-800'
-                                                : 'bg-white text-[#5C564F] border-[#E5E0D8] hover:border-[#1C1917] hover:text-[#1C1917]'
+                                                : 'bg-white text-epm-muted border-epm-border hover:border-epm-ink hover:text-epm-ink'
                                             }`}
                                           >
                                             {opt.code}
@@ -2158,7 +2158,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                         );
                                       })}
                                     </div>
-                                    <p className="text-[10px] text-[#5C564F] mt-1 font-mono tabular-nums">
+                                    <p className="text-[10px] text-epm-muted mt-1 font-mono tabular-nums">
                                       {dayAtt
                                         ? `${dayAtt.status === 'present' ? 'Presente' : dayAtt.status === 'late' ? 'Tardanza' : dayAtt.status === 'absent' ? 'Ausente' : 'Justificado'} · ${dayAtt.hourSlot}`
                                         : 'Sin registro hoy'}
@@ -2175,32 +2175,32 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
 
                   {/* Preinscripciones pendientes */}
                   {pendingPre.length > 0 && (
-                    <div className="bg-white border border-[#E5E0D8] rounded-xl overflow-hidden">
-                      <div className="p-5 border-b border-[#E5E0D8]">
+                    <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
+                      <div className="p-5 border-b border-epm-border">
                         <h3 className="text-base font-serif font-semibold">
                           Preinscripciones pendientes
                         </h3>
-                        <p className="text-xs text-[#5C564F] mt-0.5">
+                        <p className="text-xs text-epm-muted mt-0.5">
                           Cambia el estado a Inscrito para activar al alumno en la tabla superior.
                         </p>
                       </div>
 
-                      <div className="divide-y divide-[#E5E0D8] text-xs">
+                      <div className="divide-y divide-epm-border text-xs">
                         {pendingPre.map((pe) => (
                           <div
                             key={pe.id}
                             className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                           >
                             <div>
-                              <p className="font-semibold text-[#1C1917]">
+                              <p className="font-semibold text-epm-ink">
                                 {pe.notes?.startsWith('[INSCRIPCIÓN ONLINE]') && (
-                                  <span className="text-[#9F1239] font-mono mr-1.5">
+                                  <span className="text-epm-accent font-mono mr-1.5">
                                     [INSCRIPCIÓN ONLINE]
                                   </span>
                                 )}
                                 {pe.studentName} ({pe.studentAge} años) · {pe.instrument}
                               </p>
-                              <p className="text-[#5C564F]">
+                              <p className="text-epm-muted">
                                 Tutor: {pe.guardianName} · {pe.phone}
                                 {pe.email ? ` · ${pe.email}` : ''}
                               </p>
@@ -2216,7 +2216,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                     false
                                   )
                                 }
-                                className="px-2 py-1 bg-[#FAF8F4] border border-[#E5E0D8] rounded"
+                                className="px-2 py-1 bg-epm-canvas border border-epm-border rounded"
                               >
                                 <option value="pending">Pendiente</option>
                                 <option value="contacted">Contactado</option>
@@ -2234,23 +2234,23 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                 {/* COLUMNA DERECHA: Perfil completo del alumno */}
                 <div className="xl:col-span-5 min-w-0 xl:sticky xl:top-6 space-y-6">
                   {!selectedStudent || !selectedSolvency ? (
-                    <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 text-sm text-[#5C564F]">
+                    <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 text-sm text-epm-muted">
                       Selecciona un alumno en la tabla de la izquierda para ver su perfil, cargar fotografía, editar su expediente y revisar su solvencia.
                     </div>
                   ) : (
-                    <div className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-6">
+                    <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-6">
                       {/* Profile Header + Photo Upload */}
-                      <div className="flex items-start gap-3 sm:gap-4 pb-5 border-b border-[#E5E0D8]">
+                      <div className="flex items-start gap-3 sm:gap-4 pb-5 border-b border-epm-border">
                         <div className="shrink-0 space-y-2 text-center">
                           {selectedStudent.photoDataUrl ? (
                             <img
                               src={selectedStudent.photoDataUrl}
                               alt={selectedStudent.displayName}
-                              className="w-20 h-20 rounded-xl object-cover border border-[#E5E0D8]"
+                              className="w-20 h-20 rounded-xl object-cover border border-epm-border"
                               referrerPolicy="no-referrer"
                             />
                           ) : (
-                            <div className="w-20 h-20 rounded-xl bg-[#FAF8F4] border border-[#E5E0D8] flex items-center justify-center font-serif text-xl font-semibold text-[#5C564F]">
+                            <div className="w-20 h-20 rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center font-serif text-xl font-semibold text-epm-muted">
                               {selectedStudent.displayName
                                 .split(' ')
                                 .slice(0, 2)
@@ -2258,7 +2258,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                 .join('')}
                             </div>
                           )}
-                          <label className="inline-flex items-center justify-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-[#E5E0D8] bg-[#FAF8F4] rounded-lg hover:bg-white cursor-pointer w-full">
+                          <label className="inline-flex items-center justify-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-epm-border bg-epm-canvas rounded-lg hover:bg-white cursor-pointer w-full">
                             <Camera className="w-3 h-3" />
                             <span>{selectedStudent.photoDataUrl ? 'Cambiar' : 'Agregar foto'}</span>
                             <input
@@ -2271,17 +2271,17 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                         </div>
 
                         <div className="min-w-0 flex-1 space-y-1">
-                          <p className="text-[11px] font-mono uppercase tracking-wider text-[#5C564F]">
+                          <p className="text-[11px] font-mono uppercase tracking-wider text-epm-muted">
                             Perfil del alumno
                           </p>
-                          <h2 className="text-xl font-serif font-semibold text-[#1C1917] truncate">
+                          <h2 className="text-xl font-serif font-semibold text-epm-ink truncate">
                             {selectedStudent.displayName}
                           </h2>
-                          <p className="text-xs text-[#5C564F]">
+                          <p className="text-xs text-epm-muted">
                             {selectedStudent.instrument} ·{' '}
                             {selectedStudent.active ? 'Alumno activo' : 'Inactivo'}
                           </p>
-                          <p className="text-xs font-mono text-[#1C1917]">
+                          <p className="text-xs font-mono text-epm-ink">
                             {selectedStudent.invitationCode
                               ? `Vinculado · ${selectedStudent.invitationCode}`
                               : 'Sin código vinculado'}
@@ -2312,7 +2312,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               }
                             }}
                             aria-label="Esquema de fechas de pago"
-                            className="w-full sm:w-auto px-2.5 py-1 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                            className="w-full sm:w-auto px-2.5 py-1 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                           >
                             <option value="biweekly_15_30">Cortes 15 y 30 del mes</option>
                             <option value="day_15">Corte día 15 mensual</option>
@@ -2324,19 +2324,19 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRedirectToInitialIncome(selectedStudent)}
-                            className="w-full text-left rounded-xl p-3.5 sm:p-4 border bg-rose-50 border-rose-200 hover:border-[#9F1239] text-[#1C1917] text-xs flex items-start gap-3 transition-colors cursor-pointer"
+                            className="w-full text-left rounded-xl p-3.5 sm:p-4 border bg-rose-50 border-rose-200 hover:border-epm-accent text-epm-ink text-xs flex items-start gap-3 transition-colors cursor-pointer"
                           >
-                            <AlertTriangle className="w-4 h-4 text-[#9F1239] shrink-0 mt-0.5" />
+                            <AlertTriangle className="w-4 h-4 text-epm-accent shrink-0 mt-0.5" />
                             <div className="space-y-1 flex-1 min-w-0">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="font-semibold text-sm text-[#9F1239]">
+                                <p className="font-semibold text-sm text-epm-accent">
                                   {selectedSolvency.label}
                                 </p>
-                                <span className="text-[11px] font-medium text-[#9F1239] underline shrink-0">
+                                <span className="text-[11px] font-medium text-epm-accent underline shrink-0">
                                   Ir a Registrar Ingreso →
                                 </span>
                               </div>
-                              <p className="text-[#5C564F]">{selectedSolvency.detail}</p>
+                              <p className="text-epm-muted">{selectedSolvency.detail}</p>
                             </div>
                           </button>
                         ) : (
@@ -2350,7 +2350,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             }`}
                           >
                             {selectedSolvency.status === 'overdue' ? (
-                              <AlertTriangle className="w-4 h-4 text-[#9F1239] shrink-0 mt-0.5" />
+                              <AlertTriangle className="w-4 h-4 text-epm-accent shrink-0 mt-0.5" />
                             ) : selectedSolvency.status === 'upcoming' ? (
                               <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                             ) : (
@@ -2369,16 +2369,16 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                           return (
                             <form
                               onSubmit={handleRecordStudentPayment}
-                              className="p-3.5 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl space-y-2.5"
+                              className="p-3.5 bg-epm-canvas border border-epm-border rounded-xl space-y-2.5"
                             >
                               <div className="space-y-0.5">
-                                <p className="text-xs font-semibold text-[#1C1917]">
+                                <p className="text-xs font-semibold text-epm-ink">
                                   {isFirstPayment
                                     ? 'Realizar primer pago'
                                     : 'Registrar pago de colegiatura (USD)'}
                                 </p>
                                 {isFirstPayment && (
-                                  <p className="text-[11px] text-[#5C564F]">
+                                  <p className="text-[11px] text-epm-muted">
                                     Monto fijo de matrícula inicial: $8.00 USD.
                                   </p>
                                 )}
@@ -2389,12 +2389,12 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                   required
                                   value={quickPayDate}
                                   onChange={(e) => setQuickPayDate(e.target.value)}
-                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-epm-border rounded-lg"
                                 />
                                 {isFirstPayment ? (
-                                  <div className="px-2.5 py-1.5 text-xs font-mono font-semibold bg-[#EBE6DF]/60 border border-[#E5E0D8] rounded-lg text-[#1C1917] flex items-center justify-between">
+                                  <div className="px-2.5 py-1.5 text-xs font-mono font-semibold bg-epm-surface-alt/60 border border-epm-border rounded-lg text-epm-ink flex items-center justify-between">
                                     <span>$8.00</span>
-                                    <span className="text-[10px] text-[#5C564F]">USD fijo</span>
+                                    <span className="text-[10px] text-epm-muted">USD fijo</span>
                                   </div>
                                 ) : (
                                   <input
@@ -2405,7 +2405,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                     value={quickPayAmount}
                                     onChange={(e) => setQuickPayAmount(e.target.value)}
                                     placeholder="Monto USD ($)"
-                                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#E5E0D8] rounded-lg"
+                                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-epm-border rounded-lg"
                                   />
                                 )}
                               </div>
@@ -2420,15 +2420,15 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                   }
                                   onChange={(e) => setQuickPayConcept(e.target.value)}
                                   placeholder="Concepto de pago (USD)"
-                                  className="w-full sm:flex-1 px-2.5 py-1.5 text-xs bg-white border border-[#E5E0D8] rounded-lg"
+                                  className="w-full sm:flex-1 px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
                                 />
                                 <button
                                   type="submit"
                                   disabled={busy}
                                   className={`px-3 py-1.5 text-xs font-medium text-white rounded-lg cursor-pointer whitespace-nowrap shrink-0 ${
                                     isFirstPayment
-                                      ? 'bg-[#9F1239] hover:bg-[#881337]'
-                                      : 'bg-[#1C1917] hover:bg-black'
+                                      ? 'bg-epm-accent hover:bg-epm-accent-hover'
+                                      : 'bg-epm-ink hover:bg-black'
                                   }`}
                                 >
                                   {isFirstPayment ? 'Matricular' : 'Registrar pago'}
@@ -2436,8 +2436,8 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               </div>
 
                               {selectedSolvency.monthPayments.length > 0 && (
-                                <div className="pt-2 border-t border-[#E5E0D8] space-y-1 text-[11px]">
-                                  <p className="text-[#5C564F] font-medium">Pagos del mes en BD:</p>
+                                <div className="pt-2 border-t border-epm-border space-y-1 text-[11px]">
+                                  <p className="text-epm-muted font-medium">Pagos del mes en BD:</p>
                                   {selectedSolvency.monthPayments.map((pay) => (
                                     <div key={pay.id} className="flex justify-between gap-2">
                                       <span className="truncate">
@@ -2458,7 +2458,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       {/* Editar información del alumno */}
                       <form
                         onSubmit={handleSaveStudentDossierAndPlan}
-                        className="pt-4 border-t border-[#E5E0D8] space-y-3"
+                        className="pt-4 border-t border-epm-border space-y-3"
                       >
                         <h3 className="text-sm font-semibold">Editar información del expediente</h3>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2471,7 +2471,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               required
                               value={displayNameEdit}
                               onChange={(e) => setDisplayNameEdit(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -2479,7 +2479,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             <select
                               value={instrumentEdit}
                               onChange={(e) => setInstrumentEdit(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                             >
                               {INSTRUMENTS_LIST.map((inst) => (
                                 <option key={inst} value={inst}>
@@ -2494,7 +2494,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               type="email"
                               value={emailEdit}
                               onChange={(e) => setEmailEdit(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -2505,7 +2505,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               type="tel"
                               value={phoneEdit}
                               onChange={(e) => setPhoneEdit(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -2516,7 +2516,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               type="text"
                               value={guardianEdit}
                               onChange={(e) => setGuardianEdit(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -2527,7 +2527,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               type="tel"
                               value={guardianPhoneEdit}
                               onChange={(e) => setGuardianPhoneEdit(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -2538,7 +2538,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               type="date"
                               value={birthDateEdit}
                               onChange={(e) => setBirthDateEdit(e.target.value)}
-                              className="w-full px-3 py-1.5 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                             />
                           </div>
                           <div>
@@ -2546,7 +2546,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             <select
                               value={studentActiveEdit ? 'active' : 'inactive'}
                               onChange={(e) => setStudentActiveEdit(e.target.value === 'active')}
-                              className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                              className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                             >
                               <option value="active">Activo</option>
                               <option value="inactive">Inactivo</option>
@@ -2561,7 +2561,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                           <select
                             value={assignPlanId}
                             onChange={(e) => setAssignPlanId(e.target.value)}
-                            className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                            className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                           >
                             {studyPlans.map((p) => (
                               <option key={p.id} value={p.id}>
@@ -2580,7 +2580,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             value={stageNote}
                             onChange={(e) => setStageNote(e.target.value)}
                             placeholder="Ej. Excelente lectura en clave de Sol"
-                            className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                            className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                           />
                         </div>
 
@@ -2592,24 +2592,24 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             rows={2}
                             value={privateNotesEdit}
                             onChange={(e) => setPrivateNotesEdit(e.target.value)}
-                            className="w-full px-3 py-1.5 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                            className="w-full px-3 py-1.5 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                           />
                         </div>
 
                         <button
                           type="submit"
                           disabled={busy}
-                          className="w-full py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg hover:bg-[#881337] cursor-pointer"
+                          className="w-full py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer"
                         >
                           Guardar información y plan de estudio
                         </button>
                       </form>
 
                       {activePlanForStudent && studentProgress && (
-                        <div className="pt-4 border-t border-[#E5E0D8] space-y-2">
+                        <div className="pt-4 border-t border-epm-border space-y-2">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-semibold">Módulos del plan</span>
-                            <span className="font-mono tabular-nums text-[#9F1239]">
+                            <span className="font-mono tabular-nums text-epm-accent">
                               {studentProgress.overallPercentage}%
                             </span>
                           </div>
@@ -2619,7 +2619,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               return (
                                 <label
                                   key={idx}
-                                  className="flex items-center gap-2.5 text-xs p-2 bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg cursor-pointer"
+                                  className="flex items-center gap-2.5 text-xs p-2 bg-epm-canvas border border-epm-border rounded-lg cursor-pointer"
                                 >
                                   <input
                                     type="checkbox"
@@ -2651,10 +2651,10 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       )}
 
                       {/* Recent attendance history for selected student */}
-                      <div className="pt-4 border-t border-[#E5E0D8] space-y-2">
+                      <div className="pt-4 border-t border-epm-border space-y-2">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold">Historial reciente de asistencia</span>
-                          <span className="font-mono tabular-nums text-[#5C564F]">
+                          <span className="font-mono tabular-nums text-epm-muted">
                             {
                               studentAttendance.filter(
                                 (sa) => sa.studentUid === selectedStudent.uid
@@ -2663,7 +2663,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             registros
                           </span>
                         </div>
-                        <div className="divide-y divide-[#E5E0D8] border border-[#E5E0D8] rounded-xl max-h-40 overflow-y-auto">
+                        <div className="divide-y divide-epm-border border border-epm-border rounded-xl max-h-40 overflow-y-auto">
                           {studentAttendance
                             .filter((sa) => sa.studentUid === selectedStudent.uid)
                             .slice(0, 6)
@@ -2672,7 +2672,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                 key={sa.id}
                                 className="px-3 py-2 text-xs flex justify-between gap-2"
                               >
-                                <span className="font-mono tabular-nums text-[#5C564F]">
+                                <span className="font-mono tabular-nums text-epm-muted">
                                   {sa.date} · {sa.hourSlot}
                                 </span>
                                 <span className="font-medium">
@@ -2688,7 +2688,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             ))}
                           {studentAttendance.filter((sa) => sa.studentUid === selectedStudent.uid)
                             .length === 0 && (
-                            <p className="p-3 text-xs text-[#5C564F]">
+                            <p className="p-3 text-xs text-epm-muted">
                               Sin asistencias registradas aún; márcala directo en la tabla izquierda.
                             </p>
                           )}
@@ -2706,7 +2706,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form
                 onSubmit={handleCreateMonthlyReport}
-                className="lg:col-span-5 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4 h-fit no-print"
+                className="lg:col-span-5 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 h-fit no-print"
               >
                 <h2 className="text-lg font-serif font-semibold">
                   Generar reporte mensual de desempeño
@@ -2717,7 +2717,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     required
                     value={repStudentUid}
                     onChange={(e) => setRepStudentUid(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   >
                     {students.map((st) => (
                       <option key={st.uid} value={st.uid}>
@@ -2733,7 +2733,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     required
                     value={repMonthKey}
                     onChange={(e) => setRepMonthKey(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm font-mono bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -2746,7 +2746,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       required
                       value={repTechnical}
                       onChange={(e) => setRepTechnical(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-2.5 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -2758,7 +2758,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       required
                       value={repRhythm}
                       onChange={(e) => setRepRhythm(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-2.5 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
@@ -2770,7 +2770,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       required
                       value={repAttendanceRate}
                       onChange={(e) => setRepAttendanceRate(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-2.5 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
@@ -2782,7 +2782,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     value={repRepertoire}
                     onChange={(e) => setRepRepertoire(e.target.value)}
                     placeholder="Obras o estudios abordados en el mes"
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <div>
@@ -2792,25 +2792,25 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     required
                     value={repObservations}
                     onChange={(e) => setRepObservations(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy || students.length === 0}
-                  className="w-full py-2.5 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] cursor-pointer"
+                  className="w-full py-2.5 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover cursor-pointer"
                 >
                   Emitir reporte mensual
                 </button>
               </form>
 
-              <div className="lg:col-span-7 min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-4">
+              <div className="lg:col-span-7 min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-semibold">Reportes emitidos</h2>
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                    className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     Imprimir / PDF
@@ -2818,19 +2818,19 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                 </div>
 
                 {reports.length === 0 ? (
-                  <p className="text-sm text-[#5C564F]">Aún no hay reportes mensuales emitidos.</p>
+                  <p className="text-sm text-epm-muted">Aún no hay reportes mensuales emitidos.</p>
                 ) : (
                   <div className="space-y-4">
                     {reports.map((rep) => (
                       <div
                         key={rep.id}
-                        className="p-4 bg-[#FAF8F4] border border-[#E5E0D8] rounded-xl space-y-2 text-xs"
+                        className="p-4 bg-epm-canvas border border-epm-border rounded-xl space-y-2 text-xs"
                       >
                         <div className="flex items-baseline justify-between">
-                          <span className="text-sm font-semibold text-[#1C1917]">
+                          <span className="text-sm font-semibold text-epm-ink">
                             {rep.studentName} · {rep.instrument}
                           </span>
-                          <span className="font-mono text-[#9F1239]">{rep.monthKey}</span>
+                          <span className="font-mono text-epm-accent">{rep.monthKey}</span>
                         </div>
                         <p className="font-mono tabular-nums">
                           Técnica: {rep.technicalScore}/100 · Solfeo: {rep.rhythmReadingScore}/100 ·
@@ -2839,7 +2839,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                         <p>
                           <strong>Repertorio:</strong> {rep.repertoireSummary}
                         </p>
-                        <p className="text-[#5C564F]">{rep.observations}</p>
+                        <p className="text-epm-muted">{rep.observations}</p>
                       </div>
                     ))}
                   </div>
@@ -2856,7 +2856,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                 <form
                   id="branch-class-form"
                   onSubmit={handleCreateClassLog}
-                  className="min-w-0 bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-3 scroll-mt-6"
+                  className="min-w-0 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-3 scroll-mt-6"
                 >
                   <h2 className="text-base font-semibold">Registrar clase impartida y contenido</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -2865,12 +2865,12 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       required
                       value={logDate}
                       onChange={(e) => setLogDate(e.target.value)}
-                      className="px-2.5 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="px-2.5 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                     />
                     <select
                       value={logHour}
                       onChange={(e) => setLogHour(e.target.value as HourSlot)}
-                      className="px-2.5 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="px-2.5 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                     >
                       {HOUR_SLOTS.map((h) => (
                         <option key={h} value={h}>
@@ -2884,7 +2884,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       value={logInstrument}
                       onChange={(e) => setLogInstrument(e.target.value)}
                       placeholder="Instrumento"
-                      className="px-2.5 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="px-2.5 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <input
@@ -2893,7 +2893,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     value={logStudents}
                     onChange={(e) => setLogStudents(e.target.value)}
                     placeholder="Alumnos participantes"
-                    className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                   />
                   <input
                     type="text"
@@ -2901,25 +2901,25 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     value={logTopic}
                     onChange={(e) => setLogTopic(e.target.value)}
                     placeholder="Tema o contenido visto en clase"
-                    className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                   />
                   <textarea
                     rows={2}
                     value={logNotes}
                     onChange={(e) => setLogNotes(e.target.value)}
                     placeholder="Notas pedagógicas y tarea asignada"
-                    className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                    className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                   />
                   <button
                     type="submit"
                     disabled={busy}
-                    className="px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg cursor-pointer"
                   >
                     Guardar bitácora de clase
                   </button>
 
                   {classLogs.length > 0 && (
-                    <div className="pt-3 border-t border-[#E5E0D8] space-y-2 max-h-48 overflow-y-auto">
+                    <div className="pt-3 border-t border-epm-border space-y-2 max-h-48 overflow-y-auto">
                       {classLogs.slice(0, 6).map((cl) => (
                         <div key={cl.id} className="text-xs">
                           <span className="font-mono">{cl.date} {cl.hourSlot}</span> ·{' '}
@@ -2935,7 +2935,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                   <form
                     id="branch-income-form"
                     onSubmit={handleCreateIncome}
-                    className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-3 scroll-mt-6"
+                    className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-3 scroll-mt-6"
                   >
                     <h2 className="text-base font-semibold">Registrar ingreso diario</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -2944,7 +2944,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                         required
                         value={incDate}
                         onChange={(e) => setIncDate(e.target.value)}
-                        className="px-2.5 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="px-2.5 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                       />
                       <input
                         type="number"
@@ -2954,7 +2954,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                         value={incAmount}
                         onChange={(e) => setIncAmount(e.target.value)}
                         placeholder="Monto USD ($)"
-                        className="px-2.5 py-2 text-xs font-mono bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="px-2.5 py-2 text-xs font-mono bg-epm-canvas border border-epm-border rounded-lg"
                       />
                       <select
                         value={incCategory}
@@ -2963,7 +2963,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                             e.target.value as 'tuition' | 'enrollment' | 'materials' | 'other'
                           )
                         }
-                        className="px-2.5 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                        className="px-2.5 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                       >
                         <option value="tuition">Colegiatura</option>
                         <option value="enrollment">Inscripción</option>
@@ -2977,18 +2977,18 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       value={incConcept}
                       onChange={(e) => setIncConcept(e.target.value)}
                       placeholder="Concepto del pago"
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                     <button
                       type="submit"
                       disabled={busy}
-                      className="px-4 py-2 text-xs font-medium bg-[#1C1917] text-white rounded-lg cursor-pointer"
+                      className="px-4 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg cursor-pointer"
                     >
                       Registrar ingreso
                     </button>
 
                     {dailyIncome.length > 0 && (
-                      <div className="pt-2 border-t border-[#E5E0D8] space-y-1 text-xs max-h-32 overflow-y-auto">
+                      <div className="pt-2 border-t border-epm-border space-y-1 text-xs max-h-32 overflow-y-auto">
                         {dailyIncome.slice(0, 5).map((inc) => (
                           <div key={inc.id} className="flex justify-between">
                             <span>
@@ -3005,7 +3005,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
 
                   <form
                     onSubmit={handlePublishBranchNotice}
-                    className="bg-white border border-[#E5E0D8] rounded-xl p-4 sm:p-6 space-y-3"
+                    className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-3"
                   >
                     <h2 className="text-base font-semibold">Enviar aviso a alumnos de sucursal</h2>
                     <input
@@ -3014,7 +3014,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       value={branchNoticeTitle}
                       onChange={(e) => setBranchNoticeTitle(e.target.value)}
                       placeholder="Título del aviso"
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                     <textarea
                       rows={2}
@@ -3022,12 +3022,12 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       value={branchNoticeMsg}
                       onChange={(e) => setBranchNoticeMsg(e.target.value)}
                       placeholder="Mensaje para la campana de avisos de tus alumnos"
-                      className="w-full px-3 py-2 text-xs bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                     <button
                       type="submit"
                       disabled={busy}
-                      className="px-4 py-2 text-xs font-medium bg-[#9F1239] text-white rounded-lg cursor-pointer"
+                      className="px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg cursor-pointer"
                     >
                       Publicar aviso de sucursal
                     </button>

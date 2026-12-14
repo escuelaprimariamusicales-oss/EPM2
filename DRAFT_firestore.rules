@@ -386,7 +386,7 @@ service cloud.firestore {
           'offerEyebrow', 'offerTitle', 'offerDescription', 'academicOffers',
           'branchesEyebrow', 'branchesTitle', 'branchesDescription', 'branchScheduleLabel',
           'preEnrollEyebrow', 'preEnrollTitle', 'preEnrollDescription', 'preEnrollButtonText',
-          'morningShiftLabel', 'afternoonShiftLabel', 'footerText', 'updatedAt'
+          'morningShiftLabel', 'afternoonShiftLabel', 'footerText', 'holidayTheme', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         data.brandName is string && data.brandName.size() >= 2 && data.brandName.size() <= 100 &&
@@ -418,6 +418,7 @@ service cloud.firestore {
         data.morningShiftLabel is string && data.morningShiftLabel.size() >= 2 && data.morningShiftLabel.size() <= 80 &&
         data.afternoonShiftLabel is string && data.afternoonShiftLabel.size() >= 2 && data.afternoonShiftLabel.size() <= 80 &&
         data.footerText is string && data.footerText.size() <= 160 &&
+        (!('holidayTheme' in data) || data.holidayTheme in ['default', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']) &&
         data.updatedAt is timestamp;
     }
 

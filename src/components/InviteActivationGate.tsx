@@ -187,9 +187,9 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex flex-col justify-center items-center p-4 sm:p-6 overflow-x-clip">
-      <div className="max-w-lg w-full bg-white border border-[#E5E0D8] rounded-2xl p-5 sm:p-8">
-        <div className="flex items-center justify-between gap-3 pb-5 sm:pb-6 mb-5 sm:mb-6 border-b border-[#E5E0D8]">
+    <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex flex-col justify-center items-center p-4 sm:p-6 overflow-x-clip">
+      <div className="max-w-lg w-full bg-white border border-epm-border rounded-2xl p-5 sm:p-8">
+        <div className="flex items-center justify-between gap-3 pb-5 sm:pb-6 mb-5 sm:mb-6 border-b border-epm-border">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
@@ -201,23 +201,23 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
               <h1 className="text-base sm:text-lg font-serif font-semibold truncate">
                 Activación con código
               </h1>
-              <p className="text-xs text-[#5C564F] truncate">{firebaseUser.email}</p>
+              <p className="text-xs text-epm-muted truncate">{firebaseUser.email}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => void onSignOut()}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C564F] hover:text-[#1C1917] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-epm-muted hover:text-epm-ink cursor-pointer shrink-0"
           >
             <LogOut className="w-4 h-4" />
             Salir
           </button>
         </div>
 
-        <p className="text-sm text-[#5C564F] leading-relaxed mb-6">
-          Para ingresar como <strong className="text-[#1C1917]">Administrador de Sucursal</strong>,{' '}
-          <strong className="text-[#1C1917]">Socio</strong> o{' '}
-          <strong className="text-[#1C1917]">Alumno Activo</strong> es obligatorio ingresar el código de invitación asignado a tu sucursal.
+        <p className="text-sm text-epm-muted leading-relaxed mb-6">
+          Para ingresar como <strong className="text-epm-ink">Administrador de Sucursal</strong>,{' '}
+          <strong className="text-epm-ink">Socio</strong> o{' '}
+          <strong className="text-epm-ink">Alumno Activo</strong> es obligatorio ingresar el código de invitación asignado a tu sucursal.
         </p>
 
         {error && (
@@ -230,18 +230,18 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
         {!validatedInvite ? (
           <form onSubmit={handleVerifyCode} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+              <label className="block text-xs font-medium text-epm-ink mb-1.5">
                 Código de invitación por sucursal
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#5C564F] absolute left-3.5 top-3" />
+                <KeyRound className="w-4 h-4 text-epm-muted absolute left-3.5 top-3" />
                 <input
                   type="text"
                   required
                   value={codeInput}
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                   placeholder="Ej. EPM-CENTRAL-ALU-4K92"
-                  className="w-full pl-10 pr-4 py-2.5 text-sm font-mono uppercase bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm font-mono uppercase bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                 />
               </div>
             </div>
@@ -249,7 +249,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
             <button
               type="submit"
               disabled={checking}
-              className="w-full py-2.5 px-4 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 transition-colors cursor-pointer"
             >
               {checking ? 'Verificando código...' : 'Validar código de invitación'}
             </button>
@@ -274,7 +274,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+              <label className="block text-xs font-medium text-epm-ink mb-1.5">
                 Nombre completo
               </label>
               <input
@@ -282,20 +282,20 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
                 required
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
               />
             </div>
 
             {validatedInvite.role === 'student' && (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                  <label className="block text-xs font-medium text-epm-ink mb-1.5">
                     Instrumento principal
                   </label>
                   <select
                     value={instrument}
                     onChange={(e) => setInstrument(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                   >
                     {INSTRUMENTS_LIST.map((inst) => (
                       <option key={inst} value={inst}>
@@ -307,7 +307,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    <label className="block text-xs font-medium text-epm-ink mb-1.5">
                       Nombre de padre / tutor
                     </label>
                     <input
@@ -315,11 +315,11 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
                       value={guardianName}
                       onChange={(e) => setGuardianName(e.target.value)}
                       placeholder="Nombre del tutor"
-                      className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                      className="w-full px-3.5 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                    <label className="block text-xs font-medium text-epm-ink mb-1.5">
                       Teléfono de contacto
                     </label>
                     <input
@@ -327,7 +327,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
                       value={guardianPhone}
                       onChange={(e) => setGuardianPhone(e.target.value)}
                       placeholder="55 0000 0000"
-                      className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                      className="w-full px-3.5 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                     />
                   </div>
                 </div>
@@ -336,7 +336,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
 
             {(validatedInvite.role === 'branch_admin' || validatedInvite.role === 'partner') && (
               <div>
-                <label className="block text-xs font-medium text-[#1C1917] mb-1.5">
+                <label className="block text-xs font-medium text-epm-ink mb-1.5">
                   {validatedInvite.role === 'partner'
                     ? 'Teléfono de contacto del socio (opcional)'
                     : 'Teléfono de contacto de sucursal'}
@@ -346,7 +346,7 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="55 0000 0000"
-                  className="w-full px-3.5 py-2 text-sm bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg focus:outline-none focus:border-[#9F1239]"
+                  className="w-full px-3.5 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
                 />
               </div>
             )}
@@ -355,14 +355,14 @@ export const InviteActivationGate: React.FC<InviteActivationGateProps> = ({
               <button
                 type="button"
                 onClick={() => setValidatedInvite(null)}
-                className="px-4 py-2.5 text-sm font-medium border border-[#E5E0D8] rounded-lg hover:bg-[#FAF8F4] cursor-pointer"
+                className="px-4 py-2.5 text-sm font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
               >
                 Cambiar código
               </button>
               <button
                 type="submit"
                 disabled={activating}
-                className="sm:flex-1 py-2.5 px-4 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] disabled:opacity-60 transition-colors cursor-pointer"
+                className="sm:flex-1 py-2.5 px-4 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {activating ? 'Activando cuenta...' : 'Completar registro'}
               </button>

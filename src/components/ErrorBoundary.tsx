@@ -37,22 +37,22 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-[#FAF8F4] text-[#1C1917] flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white border border-[#E5E0D8] rounded-xl p-8">
-            <div className="flex items-center gap-3 text-[#9F1239] mb-4">
+        <div className="min-h-screen bg-epm-canvas epm-festive-bg text-epm-ink flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-white border border-epm-border rounded-xl p-8">
+            <div className="flex items-center gap-3 text-epm-accent mb-4">
               <AlertTriangle className="w-6 h-6 shrink-0" />
               <h1 className="text-xl font-semibold">Error de conexión o permisos</h1>
             </div>
-            <p className="text-sm text-[#5C564F] leading-relaxed mb-4">
+            <p className="text-sm text-epm-muted leading-relaxed mb-4">
               No pudimos completar la operación solicitada. Verifica tu sesión e intenta recargar la vista.
             </p>
-            <div className="bg-[#FAF8F4] border border-[#E5E0D8] rounded-lg p-3 text-xs font-mono text-[#5C564F] break-all mb-6">
+            <div className="bg-epm-canvas border border-epm-border rounded-lg p-3 text-xs font-mono text-epm-muted break-all mb-6">
               {parsedDetail}
             </div>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#9F1239] text-white text-sm font-medium rounded-lg hover:bg-[#881337] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-epm-accent text-white text-sm font-medium rounded-lg hover:bg-epm-accent-hover transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               Recargar plataforma

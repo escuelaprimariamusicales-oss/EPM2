@@ -374,6 +374,13 @@
         "morningShiftLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
         "afternoonShiftLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
         "footerText": { "type": "string", "maxLength": 160 },
+        "holidayTheme": {
+          "type": "string",
+          "enum": [
+            "default", "enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+          ]
+        },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
