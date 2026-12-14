@@ -42,12 +42,17 @@ import { ScheduleGrid } from './ScheduleGrid';
 
 interface StudentDashboardProps {
   profile: UserProfile;
+  logoUrl?: string;
   onSignOut: () => Promise<void>;
 }
 
 type StudentTab = 'mis_clases' | 'horario' | 'progreso' | 'asistencia' | 'reportes';
 
-export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onSignOut }) => {
+export const StudentDashboard: React.FC<StudentDashboardProps> = ({
+  profile,
+  logoUrl = '/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png',
+  onSignOut,
+}) => {
   const isOnlineStudent = isOnlineBranch(profile.branchName);
   const [activeTab, setActiveTab] = useState<StudentTab>(() =>
     isOnlineBranch(profile.branchName) ? 'mis_clases' : 'horario'
@@ -298,7 +303,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
       <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-epm-border p-5 shrink-0">
         <div className="flex items-center gap-3 pb-5 mb-5 border-b border-epm-border">
           <img
-            src="/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png"
+            src={logoUrl}
             alt="Logo EPM"
             className="w-9 h-9 object-contain"
             referrerPolicy="no-referrer"
@@ -413,6 +418,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ profile, onS
           {activeTab === 'mis_clases' && isOnlineStudent && (
             <OnlineStudentClasses
               profile={profile}
+              logoUrl={logoUrl}
               classContents={onlineClassContents}
               submissions={onlineSubmissions}
               onFeedback={(msg) => setFeedback(msg)}

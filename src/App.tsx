@@ -26,6 +26,7 @@ function AppShell() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [intendedRole, setIntendedRole] = useState<UserRole | null>(null);
   const [pendingInviteCode, setPendingInviteCode] = useState<string>('');
+  const [siteLogoUrl, setSiteLogoUrl] = useState<string>('/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png');
   const intendedRoleRef = useRef<UserRole | null>(null);
 
   const loadOrBootstrapProfile = useCallback(async (user: User, roleChoice?: UserRole | null) => {
@@ -114,6 +115,9 @@ function AppShell() {
         if (snap.exists()) {
           const data = snap.data() as Partial<SiteLandingConfig>;
           applySalvadoranThemeToDocument(data.holidayTheme || 'default');
+          if (data.logoUrl && data.logoUrl.trim()) {
+            setSiteLogoUrl(data.logoUrl);
+          }
         } else {
           applySalvadoranThemeToDocument('default');
         }
@@ -222,7 +226,7 @@ function AppShell() {
     return <PartnerDashboard profile={profile} onSignOut={handleSignOut} />;
   }
 
-  return <StudentDashboard profile={profile} onSignOut={handleSignOut} />;
+  return <StudentDashboard profile={profile} logoUrl={siteLogoUrl} onSignOut={handleSignOut} />;
 }
 
 export default function App() {

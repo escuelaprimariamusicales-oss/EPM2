@@ -5,13 +5,12 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
-  ExternalLink,
   FileCheck2,
   Lock,
   PlayCircle,
   Send,
-  Sparkles,
   Video,
+  X,
 } from 'lucide-react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -20,16 +19,18 @@ import {
   getOnlineClassOrder,
   getTodayDateStr,
   makeOnlineSubmissionDocId,
-  parseVideoEmbedUrl,
 } from '../lib/scheduleUtils';
 import {
+  DEFAULT_SITE_CONFIG,
   OnlineClassContent,
   OnlineStudentSubmission,
   UserProfile,
 } from '../types';
+import { OnlineClassFilePreview } from './OnlineClassFilePreview';
 
 interface OnlineStudentClassesProps {
   profile: UserProfile;
+  logoUrl?: string;
   classContents: OnlineClassContent[];
   submissions: OnlineStudentSubmission[];
   onFeedback: (msg: string) => void;
@@ -40,12 +41,14 @@ const WEEKS = [1, 2, 3, 4] as const;
 
 export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
   profile,
+  logoUrl = DEFAULT_SITE_CONFIG.logoUrl,
   classContents,
   submissions,
   onFeedback,
 }) => {
   const [selectedModule, setSelectedModule] = useState(1);
   const [selectedWeek, setSelectedWeek] = useState(1);
+  const [lockNoticeMessage, setLockNoticeMessage] = useState<string | null>(null);
 
   const [activityResponse, setActivityResponse] = useState('');
   const [activityAttachmentUrl, setActivityAttachmentUrl] = useState('');
@@ -103,10 +106,6 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
 
   const isPublished = Boolean(currentContent?.isPublished);
   const isUnlocked = selectedOrder <= maxUnlockedOrder;
-  const videoEmbed = useMemo(
-    () => parseVideoEmbedUrl(currentContent?.videoUrl || ''),
-    [currentContent?.videoUrl]
-  );
 
   const completedClassesCount = useMemo(() => {
     let count = 0;
@@ -185,7 +184,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
         onFeedback(
           selectedOrder < 48
             ? `¡Excelente! Enviaste la actividad y evaluación de la Semana ${selectedWeek} (Módulo ${selectedModule}). La siguiente clase ha quedado desbloqueada.`
-            : `¡Felicidades! Completaste el Módulo 12 · Semana 4.`
+            : '¡Felicidades! Completaste el Módulo 12 · Semana 4.'
         );
       } else {
         onFeedback(
@@ -248,12 +247,19 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
               return s && ((s.activitySubmitted && s.evaluationSubmitted) || s.status === 'approved');
             }).length;
             const active = selectedModule === modNum;
+            const isLockedModule = modNum >= 2 && !modUnlocked;
 
             return (
               <button
                 key={modNum}
                 type="button"
                 onClick={() => {
+                  if (isLockedModule) {
+                    setLockNoticeMessage(
+                      'Tienes que haber aprobado el módulo anterior para desbloquear el contenido'
+                    );
+                    return;
+                  }
                   setSelectedModule(modNum);
                   setSelectedWeek(1);
                 }}
@@ -262,9 +268,9 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     ? 'bg-epm-accent text-white border-epm-accent'
                     : modDoneCount === 4
                       ? 'bg-emerald-50 text-emerald-950 border-emerald-200'
-                      : modUnlocked
+                      : !isLockedModule
                         ? 'bg-epm-canvas text-epm-ink border-epm-border hover:border-epm-accent/50'
-                        : 'bg-epm-canvas/60 text-epm-muted border-epm-border'
+                        : 'bg-epm-canvas/60 text-epm-muted border-epm-border hover:border-epm-accent/40'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -275,10 +281,8 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                         active ? 'text-emerald-300' : 'text-emerald-700'
                       }`}
                     />
-                  ) : !modUnlocked && modPublishedCount > 0 ? (
-                    <Lock
-                      className={`w-3 h-3 shrink-0 ${active ? 'text-white/80' : 'text-epm-muted'}`}
-                    />
+                  ) : isLockedModule ? (
+                    <Lock className="w-3.5 h-3.5 shrink-0 text-epm-muted" />
                   ) : null}
                 </div>
                 <p
@@ -286,9 +290,11 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     active ? 'text-white/85' : 'text-epm-muted'
                   }`}
                 >
-                  {modPublishedCount === 0
-                    ? 'Próximamente'
-                    : `${modDoneCount}/4 completadas`}
+                  {isLockedModule
+                    ? 'Bloqueado'
+                    : modPublishedCount === 0
+                      ? 'Próximamente'
+                      : `${modDoneCount}/4 completadas`}
                 </p>
               </button>
             );
@@ -308,31 +314,43 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
               ((wkSub!.activitySubmitted && wkSub!.evaluationSubmitted) ||
                 wkSub!.status === 'approved');
             const active = selectedWeek === wk;
+            const isLockedWeek = wk >= 2 && !wkUnlocked;
 
             return (
               <button
                 key={wk}
                 type="button"
-                onClick={() => setSelectedWeek(wk)}
+                onClick={() => {
+                  if (!wkUnlocked) {
+                    setLockNoticeMessage(
+                      'Tienes que haber aprobado la semana anterior para desbloquear el contenido'
+                    );
+                    return;
+                  }
+                  setSelectedWeek(wk);
+                }}
                 className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                   active
                     ? 'bg-epm-ink text-white border-epm-ink'
-                    : 'bg-epm-canvas text-epm-ink border-epm-border hover:bg-white'
+                    : !wkUnlocked
+                      ? 'bg-epm-canvas/60 text-epm-muted border-epm-border hover:border-epm-accent/40'
+                      : 'bg-epm-canvas text-epm-ink border-epm-border hover:bg-white'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-semibold">Semana {wk}</span>
-                  {!wkPublished ? (
-                    <Sparkles
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        active ? 'text-amber-300' : 'text-epm-muted'
-                      }`}
-                    />
-                  ) : !wkUnlocked ? (
+                  {isLockedWeek || !wkUnlocked ? (
                     <Lock
                       className={`w-3.5 h-3.5 shrink-0 ${
                         active ? 'text-white/75' : 'text-epm-muted'
                       }`}
+                    />
+                  ) : !wkPublished ? (
+                    <img
+                      src={logoUrl}
+                      alt="Logo EPM"
+                      className="w-4 h-4 object-contain shrink-0"
+                      referrerPolicy="no-referrer"
                     />
                   ) : wkCompleted ? (
                     <CheckCircle2
@@ -353,10 +371,10 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                     active ? 'text-white/80' : 'text-epm-muted'
                   }`}
                 >
-                  {!wkPublished
-                    ? 'Próximamente'
-                    : !wkUnlocked
-                      ? 'Bloqueada'
+                  {isLockedWeek || !wkUnlocked
+                    ? 'Bloqueada'
+                    : !wkPublished
+                      ? 'Próximamente'
                       : wkCompleted
                         ? 'Superada (ver)'
                         : 'Disponible'}
@@ -370,8 +388,13 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
       {/* Main Class Viewport */}
       {!isPublished ? (
         <div className="bg-white border border-epm-border rounded-xl p-8 sm:p-12 text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center text-epm-accent">
-            <Sparkles className="w-6 h-6" />
+          <div className="w-14 h-14 mx-auto rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center p-2">
+            <img
+              src={logoUrl}
+              alt="Logo Escuela Primaria Musical"
+              className="w-10 h-10 object-contain"
+              referrerPolicy="no-referrer"
+            />
           </div>
           <p className="text-xs font-mono uppercase tracking-wider text-epm-muted">
             Módulo {selectedModule} · Semana {selectedWeek}
@@ -379,9 +402,6 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
           <h3 className="text-2xl font-serif font-semibold text-epm-ink">
             Contenido exclusivo próximamente
           </h3>
-          <p className="text-sm text-epm-muted max-w-md mx-auto">
-            El administrador de EPM ONLINE aún está preparando esta clase. En cuanto sea publicada aparecerá aquí lista para tu estudio.
-          </p>
         </div>
       ) : !isUnlocked ? (
         <div className="bg-white border border-epm-border rounded-xl p-8 sm:p-12 text-center space-y-3">
@@ -395,7 +415,7 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
             Clase bloqueada
           </h3>
           <p className="text-sm text-epm-muted max-w-md mx-auto">
-            Esta clase se desbloqueará automáticamente cuando envíes tu actividad y evaluación de la clase anterior.
+            Tienes que haber aprobado la semana anterior para desbloquear el contenido.
           </p>
           <button
             type="button"
@@ -452,59 +472,19 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
 
           {/* Video + Reading Material */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Video Player */}
+            {/* Video / Multimedia */}
             <div className="lg:col-span-7 bg-white border border-epm-border rounded-xl p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-epm-ink flex items-center gap-2">
-                  <Video className="w-4 h-4 text-epm-accent" />
-                  <span>Video de la clase</span>
-                </h4>
-                {currentContent?.videoUrl && (
-                  <a
-                    href={currentContent.videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-epm-accent hover:underline"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Abrir enlace
-                  </a>
-                )}
-              </div>
+              <h4 className="text-sm font-semibold text-epm-ink flex items-center gap-2">
+                <Video className="w-4 h-4 text-epm-accent" />
+                <span>Video o multimedia de la clase</span>
+              </h4>
 
-              {videoEmbed ? (
-                <div className="rounded-xl overflow-hidden border border-epm-border bg-black aspect-video">
-                  {videoEmbed.type === 'direct' ? (
-                    <video controls className="w-full h-full" src={videoEmbed.embedUrl} />
-                  ) : videoEmbed.type === 'external' ? (
-                    <div className="w-full h-full bg-epm-ink text-white flex flex-col items-center justify-center p-6 text-center gap-3">
-                      <PlayCircle className="w-10 h-10 text-amber-300" />
-                      <p className="text-sm font-medium">Video alojado en plataforma externa</p>
-                      <a
-                        href={videoEmbed.embedUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        Ver video ahora
-                      </a>
-                    </div>
-                  ) : (
-                    <iframe
-                      src={videoEmbed.embedUrl}
-                      title={currentContent?.classTitle || 'Clase EPM ONLINE'}
-                      className="w-full h-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-epm-border bg-epm-canvas p-8 text-center text-xs text-epm-muted">
-                  Esta clase no incluye video; revisa el material de lectura y las asignaciones.
-                </div>
-              )}
+              <OnlineClassFilePreview
+                url={currentContent?.videoUrl}
+                fileName={currentContent?.videoFileName}
+                mimeType={currentContent?.videoFileMime}
+                emptyLabel="Esta clase no incluye archivo multimedia; revisa el material de lectura y las asignaciones."
+              />
             </div>
 
             {/* Reading Material */}
@@ -520,22 +500,19 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 text-xs sm:text-sm text-epm-ink leading-relaxed whitespace-pre-wrap max-h-72 overflow-y-auto">
                   {currentContent.readingContent}
                 </div>
-              ) : (
+              ) : !currentContent?.readingUrl ? (
                 <p className="text-xs text-epm-muted">
                   Sin texto adicional de lectura para esta semana.
                 </p>
-              )}
+              ) : null}
 
               {currentContent?.readingUrl && (
-                <a
-                  href={currentContent.readingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Abrir material de lectura
-                </a>
+                <OnlineClassFilePreview
+                  url={currentContent.readingUrl}
+                  fileName={currentContent.readingFileName}
+                  mimeType={currentContent.readingFileMime}
+                  compact
+                />
               )}
             </div>
           </div>
@@ -565,6 +542,15 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 {currentContent?.activityInstructions ||
                   'Realiza la práctica explicada en el video y comparte tu evidencia o comentarios.'}
               </div>
+
+              {currentContent?.activityFileUrl && (
+                <OnlineClassFilePreview
+                  url={currentContent.activityFileUrl}
+                  fileName={currentContent.activityFileName}
+                  mimeType={currentContent.activityFileMime}
+                  compact
+                />
+              )}
 
               {currentSub && currentSub.activityGrade >= 0 && (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs space-y-1">
@@ -650,6 +636,15 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                   'Responde o adjunta la demostración evaluativa de esta semana.'}
               </div>
 
+              {currentContent?.evaluationFileUrl && (
+                <OnlineClassFilePreview
+                  url={currentContent.evaluationFileUrl}
+                  fileName={currentContent.evaluationFileName}
+                  mimeType={currentContent.evaluationFileMime}
+                  compact
+                />
+              )}
+
               {currentSub && currentSub.evaluationGrade >= 0 && (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs space-y-1">
                   <p className="font-semibold text-emerald-950 font-mono tabular-nums">
@@ -709,6 +704,56 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notice Modal for Locked Module / Week */}
+      {lockNoticeMessage && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLockNoticeMessage(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="epm-lock-notice-title"
+            className="bg-white border border-epm-border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-center relative"
+          >
+            <button
+              type="button"
+              onClick={() => setLockNoticeMessage(null)}
+              aria-label="Cerrar aviso"
+              className="absolute top-4 right-4 p-1.5 border border-epm-border rounded-lg text-epm-muted hover:text-epm-ink cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="w-12 h-12 mx-auto rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center text-epm-accent">
+              <Lock className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3
+                id="epm-lock-notice-title"
+                className="text-lg font-serif font-semibold text-epm-ink"
+              >
+                Contenido bloqueado
+              </h3>
+              <p className="text-sm text-epm-ink leading-relaxed">
+                {lockNoticeMessage}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setLockNoticeMessage(null)}
+              className="w-full px-5 py-2.5 text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer"
+            >
+              Entendido
+            </button>
           </div>
         </div>
       )}

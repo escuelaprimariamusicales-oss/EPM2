@@ -431,8 +431,10 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'branchId', 'branchAdminUid', 'moduleNumber', 'weekNumber', 'classOrder',
-          'moduleTitle', 'classTitle', 'videoUrl', 'readingTitle', 'readingUrl', 'readingContent',
-          'activityTitle', 'activityInstructions', 'evaluationTitle', 'evaluationInstructions',
+          'moduleTitle', 'classTitle', 'videoUrl', 'videoFileName', 'videoFileMime',
+          'readingTitle', 'readingUrl', 'readingFileName', 'readingFileMime', 'readingContent',
+          'activityTitle', 'activityInstructions', 'activityFileUrl', 'activityFileName', 'activityFileMime',
+          'evaluationTitle', 'evaluationInstructions', 'evaluationFileUrl', 'evaluationFileName', 'evaluationFileMime',
           'isPublished', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
@@ -444,15 +446,49 @@ service cloud.firestore {
         data.moduleTitle is string && data.moduleTitle.size() <= 100 &&
         data.classTitle is string && data.classTitle.size() <= 140 &&
         data.videoUrl is string && data.videoUrl.size() <= 600 &&
+        (!('videoFileName' in data) || (data.videoFileName is string && data.videoFileName.size() <= 200)) &&
+        (!('videoFileMime' in data) || (data.videoFileMime is string && data.videoFileMime.size() <= 120)) &&
         data.readingTitle is string && data.readingTitle.size() <= 140 &&
         data.readingUrl is string && data.readingUrl.size() <= 600 &&
+        (!('readingFileName' in data) || (data.readingFileName is string && data.readingFileName.size() <= 200)) &&
+        (!('readingFileMime' in data) || (data.readingFileMime is string && data.readingFileMime.size() <= 120)) &&
         data.readingContent is string && data.readingContent.size() <= 4000 &&
         data.activityTitle is string && data.activityTitle.size() <= 140 &&
         data.activityInstructions is string && data.activityInstructions.size() <= 2500 &&
+        (!('activityFileUrl' in data) || (data.activityFileUrl is string && data.activityFileUrl.size() <= 600)) &&
+        (!('activityFileName' in data) || (data.activityFileName is string && data.activityFileName.size() <= 200)) &&
+        (!('activityFileMime' in data) || (data.activityFileMime is string && data.activityFileMime.size() <= 120)) &&
         data.evaluationTitle is string && data.evaluationTitle.size() <= 140 &&
         data.evaluationInstructions is string && data.evaluationInstructions.size() <= 2500 &&
+        (!('evaluationFileUrl' in data) || (data.evaluationFileUrl is string && data.evaluationFileUrl.size() <= 600)) &&
+        (!('evaluationFileName' in data) || (data.evaluationFileName is string && data.evaluationFileName.size() <= 200)) &&
+        (!('evaluationFileMime' in data) || (data.evaluationFileMime is string && data.evaluationFileMime.size() <= 120)) &&
         data.isPublished is bool &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineFileMeta(data) {
+      return data.keys().hasAll([
+          'id', 'branchId', 'uploadedByUid', 'fileName', 'mimeType', 'sizeBytes', 'chunkCount', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'branchId', 'uploadedByUid', 'fileName', 'mimeType', 'sizeBytes', 'chunkCount', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.branchId) &&
+        isValidId(data.uploadedByUid) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 13000000 &&
+        data.chunkCount is number && data.chunkCount >= 1 && data.chunkCount <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOnlineFileChunk(data) {
+      return data.keys().hasAll(['index', 'data']) &&
+        data.keys().hasOnly(['index', 'data']) &&
+        data.index is number && data.index >= 0 && data.index < 60 &&
+        data.data is string && data.data.size() >= 1 && data.data.size() <= 500000;
     }
 
     function isValidOnlineStudentSubmission(data) {
@@ -1088,6 +1124,52 @@ service cloud.firestore {
           )
         );
       allow delete: if isGeneralAdmin() && isValidId(submissionId);
+    }
+
+    // 18. EPM ONLINE Uploaded Class Files & Chunks
+    match /online_files/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId) && (
+        isGeneralAdmin() || isMemberOfBranch(existing().branchId)
+      );
+      allow list: if false;
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(fileId) &&
+        isValidOnlineFileMeta(incoming()) &&
+        incoming().id == fileId &&
+        incoming().uploadedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/branches/$(incoming().branchId)) && (
+          isGeneralAdmin() || isBranchAdminOf(incoming().branchId)
+        );
+      allow update: if false;
+      allow delete: if isSignedIn() && isEmailVerified() && isValidId(fileId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn() && isValidId(fileId) && isValidId(chunkId) &&
+          exists(/databases/$(database)/documents/online_files/$(fileId)) && (
+            isGeneralAdmin() ||
+            isMemberOfBranch(get(/databases/$(database)/documents/online_files/$(fileId)).data.branchId)
+          );
+        allow list: if isSignedIn() && isValidId(fileId) &&
+          exists(/databases/$(database)/documents/online_files/$(fileId)) && (
+            isGeneralAdmin() ||
+            isMemberOfBranch(get(/databases/$(database)/documents/online_files/$(fileId)).data.branchId)
+          );
+        allow create: if isSignedIn() && isEmailVerified() && isValidId(fileId) && isValidId(chunkId) &&
+          isValidOnlineFileChunk(incoming()) &&
+          exists(/databases/$(database)/documents/online_files/$(fileId)) &&
+          get(/databases/$(database)/documents/online_files/$(fileId)).data.uploadedByUid == request.auth.uid && (
+            isGeneralAdmin() ||
+            isBranchAdminOf(get(/databases/$(database)/documents/online_files/$(fileId)).data.branchId)
+          );
+        allow update: if false;
+        allow delete: if isSignedIn() && isEmailVerified() && isValidId(fileId) && isValidId(chunkId) &&
+          exists(/databases/$(database)/documents/online_files/$(fileId)) && (
+            isGeneralAdmin() ||
+            isBranchAdminOf(get(/databases/$(database)/documents/online_files/$(fileId)).data.branchId)
+          );
+      }
     }
   }
 }

@@ -1,22 +1,25 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
   EyeOff,
   FileCheck2,
-  PlayCircle,
+  Loader2,
   Save,
+  Trash2,
+  Upload,
   Video,
 } from 'lucide-react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { uploadOnlineClassFile } from '../lib/onlineFileStorage';
 import {
   getOnlineClassOrder,
   makeOnlineClassDocId,
-  parseVideoEmbedUrl,
 } from '../lib/scheduleUtils';
 import { OnlineClassContent } from '../types';
+import { OnlineClassFilePreview } from './OnlineClassFilePreview';
 
 interface OnlineModulesAdminProps {
   branchId: string;
@@ -24,6 +27,8 @@ interface OnlineModulesAdminProps {
   classContents: OnlineClassContent[];
   onSavedFeedback: (msg: string) => void;
 }
+
+type UploadSlotKey = 'video' | 'reading' | 'activity' | 'evaluation';
 
 const MODULES = Array.from({ length: 12 }, (_, i) => i + 1);
 const WEEKS = [1, 2, 3, 4] as const;
@@ -39,16 +44,38 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
 
   const [moduleTitle, setModuleTitle] = useState('');
   const [classTitle, setClassTitle] = useState('');
+
   const [videoUrl, setVideoUrl] = useState('');
+  const [videoFileName, setVideoFileName] = useState('');
+  const [videoFileMime, setVideoFileMime] = useState('');
+
   const [readingTitle, setReadingTitle] = useState('');
   const [readingUrl, setReadingUrl] = useState('');
+  const [readingFileName, setReadingFileName] = useState('');
+  const [readingFileMime, setReadingFileMime] = useState('');
   const [readingContent, setReadingContent] = useState('');
+
   const [activityTitle, setActivityTitle] = useState('');
   const [activityInstructions, setActivityInstructions] = useState('');
+  const [activityFileUrl, setActivityFileUrl] = useState('');
+  const [activityFileName, setActivityFileName] = useState('');
+  const [activityFileMime, setActivityFileMime] = useState('');
+
   const [evaluationTitle, setEvaluationTitle] = useState('');
   const [evaluationInstructions, setEvaluationInstructions] = useState('');
+  const [evaluationFileUrl, setEvaluationFileUrl] = useState('');
+  const [evaluationFileName, setEvaluationFileName] = useState('');
+  const [evaluationFileMime, setEvaluationFileMime] = useState('');
+
+  const [uploadingSlot, setUploadingSlot] = useState<UploadSlotKey | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const readingInputRef = useRef<HTMLInputElement | null>(null);
+  const activityInputRef = useRef<HTMLInputElement | null>(null);
+  const evaluationInputRef = useRef<HTMLInputElement | null>(null);
 
   const contentByKey = useMemo(() => {
     const map = new Map<string, OnlineClassContent>();
@@ -69,14 +96,28 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
 
     setModuleTitle(existingModuleTitle);
     setClassTitle(currentDoc?.classTitle || `Clase Semana ${selectedWeek}`);
+
     setVideoUrl(currentDoc?.videoUrl || '');
+    setVideoFileName(currentDoc?.videoFileName || '');
+    setVideoFileMime(currentDoc?.videoFileMime || '');
+
     setReadingTitle(currentDoc?.readingTitle || '');
     setReadingUrl(currentDoc?.readingUrl || '');
+    setReadingFileName(currentDoc?.readingFileName || '');
+    setReadingFileMime(currentDoc?.readingFileMime || '');
     setReadingContent(currentDoc?.readingContent || '');
+
     setActivityTitle(currentDoc?.activityTitle || '');
     setActivityInstructions(currentDoc?.activityInstructions || '');
+    setActivityFileUrl(currentDoc?.activityFileUrl || '');
+    setActivityFileName(currentDoc?.activityFileName || '');
+    setActivityFileMime(currentDoc?.activityFileMime || '');
+
     setEvaluationTitle(currentDoc?.evaluationTitle || '');
     setEvaluationInstructions(currentDoc?.evaluationInstructions || '');
+    setEvaluationFileUrl(currentDoc?.evaluationFileUrl || '');
+    setEvaluationFileName(currentDoc?.evaluationFileName || '');
+    setEvaluationFileMime(currentDoc?.evaluationFileMime || '');
   }, [selectedModule, selectedWeek, currentDoc, classContents]);
 
   const totalPublishedCount = useMemo(
@@ -84,7 +125,45 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
     [classContents]
   );
 
-  const videoPreview = useMemo(() => parseVideoEmbedUrl(videoUrl), [videoUrl]);
+  const handleFileUpload = async (slot: UploadSlotKey, file: File | null | undefined) => {
+    if (!file) return;
+    setLocalError(null);
+    setUploadingSlot(slot);
+    setUploadProgress(5);
+
+    try {
+      const uploaded = await uploadOnlineClassFile(file, branchId, (pct) => {
+        setUploadProgress(pct);
+      });
+
+      if (slot === 'video') {
+        setVideoUrl(uploaded.url);
+        setVideoFileName(uploaded.fileName);
+        setVideoFileMime(uploaded.mimeType);
+      } else if (slot === 'reading') {
+        setReadingUrl(uploaded.url);
+        setReadingFileName(uploaded.fileName);
+        setReadingFileMime(uploaded.mimeType);
+      } else if (slot === 'activity') {
+        setActivityFileUrl(uploaded.url);
+        setActivityFileName(uploaded.fileName);
+        setActivityFileMime(uploaded.mimeType);
+      } else {
+        setEvaluationFileUrl(uploaded.url);
+        setEvaluationFileName(uploaded.fileName);
+        setEvaluationFileMime(uploaded.mimeType);
+      }
+    } catch (err) {
+      setLocalError(
+        err instanceof Error
+          ? err.message
+          : 'No pudimos subir el archivo seleccionado. Inténtalo de nuevo.'
+      );
+    } finally {
+      setUploadingSlot(null);
+      setUploadProgress(0);
+    }
+  };
 
   const persistClass = async (publish: boolean) => {
     setLocalError(null);
@@ -94,10 +173,12 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
         readingContent.trim().length > 0 ||
         readingUrl.trim().length > 0 ||
         activityInstructions.trim().length > 0 ||
-        evaluationInstructions.trim().length > 0;
+        activityFileUrl.trim().length > 0 ||
+        evaluationInstructions.trim().length > 0 ||
+        evaluationFileUrl.trim().length > 0;
       if (!hasAnyContent) {
         setLocalError(
-          'Agrega al menos un video, material de lectura, actividad o evaluación antes de publicar esta semana.'
+          'Sube o redacta al menos un video, material de lectura, actividad o evaluación antes de publicar esta semana.'
         );
         return;
       }
@@ -118,20 +199,30 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
         moduleTitle: (moduleTitle.trim() || `Módulo ${selectedModule}`).slice(0, 100),
         classTitle: (classTitle.trim() || `Clase Semana ${selectedWeek}`).slice(0, 140),
         videoUrl: videoUrl.trim().slice(0, 600),
+        videoFileName: videoFileName.trim().slice(0, 200),
+        videoFileMime: videoFileMime.trim().slice(0, 120),
         readingTitle: readingTitle.trim().slice(0, 140),
         readingUrl: readingUrl.trim().slice(0, 600),
+        readingFileName: readingFileName.trim().slice(0, 200),
+        readingFileMime: readingFileMime.trim().slice(0, 120),
         readingContent: readingContent.trim().slice(0, 4000),
         activityTitle: activityTitle.trim().slice(0, 140),
         activityInstructions: activityInstructions.trim().slice(0, 2500),
+        activityFileUrl: activityFileUrl.trim().slice(0, 600),
+        activityFileName: activityFileName.trim().slice(0, 200),
+        activityFileMime: activityFileMime.trim().slice(0, 120),
         evaluationTitle: evaluationTitle.trim().slice(0, 140),
         evaluationInstructions: evaluationInstructions.trim().slice(0, 2500),
+        evaluationFileUrl: evaluationFileUrl.trim().slice(0, 600),
+        evaluationFileName: evaluationFileName.trim().slice(0, 200),
+        evaluationFileMime: evaluationFileMime.trim().slice(0, 120),
         isPublished: publish,
         updatedAt: serverTimestamp(),
       });
       onSavedFeedback(
         publish
           ? `Módulo ${selectedModule} · Semana ${selectedWeek} guardado y publicado para los alumnos de EPM ONLINE.`
-          : `Módulo ${selectedModule} · Semana ${selectedWeek} ocultado ("Contenido exclusivo próximamente").`
+          : `Módulo ${selectedModule} · Semana ${selectedWeek} ocultado («Contenido exclusivo próximamente»).`
       );
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : 'No se pudo guardar el contenido.');
@@ -139,6 +230,85 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  const renderUploadControls = (params: {
+    slot: UploadSlotKey;
+    inputRef: React.RefObject<HTMLInputElement | null>;
+    buttonLabel: string;
+    url: string;
+    fileName: string;
+    mimeType: string;
+    onClear: () => void;
+  }) => {
+    const isThisUploading = uploadingSlot === params.slot;
+    const isAnyUploading = uploadingSlot !== null;
+
+    return (
+      <div className="space-y-2.5">
+        <input
+          ref={params.inputRef}
+          type="file"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            void handleFileUpload(params.slot, file);
+          }}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isAnyUploading || saving}
+            onClick={() => params.inputRef.current?.click()}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-white border border-epm-border text-epm-ink rounded-lg hover:border-epm-accent hover:text-epm-accent disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {isThisUploading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-epm-accent" />
+            ) : (
+              <Upload className="w-3.5 h-3.5 text-epm-accent" />
+            )}
+            <span>
+              {isThisUploading
+                ? `Subiendo archivo (${uploadProgress}%)...`
+                : params.url
+                  ? 'Reemplazar archivo'
+                  : params.buttonLabel}
+            </span>
+          </button>
+
+          {params.url && !isThisUploading && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={params.onClear}
+              className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 cursor-pointer whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Quitar archivo</span>
+            </button>
+          )}
+        </div>
+
+        {isThisUploading && (
+          <div className="w-full h-1.5 bg-white border border-epm-border rounded-full overflow-hidden">
+            <div
+              className="h-full bg-epm-accent transition-all"
+              style={{ width: `${Math.max(8, uploadProgress)}%` }}
+            />
+          </div>
+        )}
+
+        {params.url && (
+          <OnlineClassFilePreview
+            url={params.url}
+            fileName={params.fileName}
+            mimeType={params.mimeType}
+            compact
+          />
+        )}
+      </div>
+    );
   };
 
   return (
@@ -153,7 +323,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
             Módulos de clases (12 módulos · 4 semanas por módulo)
           </h2>
           <p className="text-xs text-epm-muted mt-1">
-            Carga 1 video, 1 material de lectura, 1 actividad y 1 evaluación por cada semana. Las clases sin publicar mostrarán «Contenido exclusivo próximamente».
+            Sube archivos (MP4, MP3, PDF o cualquier otro formato) para el video, material de lectura, actividad y evaluación de cada semana.
           </p>
         </div>
         <div className="shrink-0 bg-epm-canvas border border-epm-border rounded-xl px-4 py-3 text-left sm:text-right">
@@ -272,7 +442,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               currentDoc?.isPublished ? 'text-emerald-800' : 'text-epm-muted'
             }`}
           >
-            Estado actual: {currentDoc?.isPublished ? 'Publicado para alumnos' : 'Sin publicar (Próximamente)'}
+            Estado actual: {currentDoc?.isPublished ? 'Publicado para alumnos' : 'Sin publicar'}
           </span>
         </div>
 
@@ -305,7 +475,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               maxLength={140}
               value={classTitle}
               onChange={(e) => setClassTitle(e.target.value)}
-              placeholder={`Ej. Postura, digitación y lectura rítmica`}
+              placeholder="Ej. Postura, digitación y lectura rítmica"
               className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
             />
           </div>
@@ -317,50 +487,24 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
           <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-epm-ink">
               <Video className="w-4 h-4 text-epm-accent" />
-              <span>1. Video de la clase</span>
+              <span>1. Video o multimedia de la clase</span>
             </div>
-            <div>
-              <label className="block text-xs text-epm-muted mb-1">
-                Enlace del video (YouTube, Vimeo, Google Drive o MP4)
-              </label>
-              <input
-                type="url"
-                maxLength={600}
-                value={videoUrl}
-                onChange={(e) => setVideoUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=..."
-                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
-              />
-            </div>
-
-            {videoPreview && (
-              <div className="rounded-lg overflow-hidden border border-epm-border bg-black aspect-video">
-                {videoPreview.type === 'direct' ? (
-                  <video controls className="w-full h-full" src={videoPreview.embedUrl} />
-                ) : videoPreview.type === 'external' ? (
-                  <div className="w-full h-full bg-epm-ink text-white flex flex-col items-center justify-center p-4 text-center gap-2">
-                    <PlayCircle className="w-8 h-8 text-white/80" />
-                    <p className="text-xs text-white/80">Enlace externo configurado</p>
-                    <a
-                      href={videoPreview.embedUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs underline text-amber-300"
-                    >
-                      Probar video en nueva pestaña
-                    </a>
-                  </div>
-                ) : (
-                  <iframe
-                    src={videoPreview.embedUrl}
-                    title="Vista previa del video"
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                )}
-              </div>
-            )}
+            <p className="text-xs text-epm-muted">
+              Sube el archivo de la clase (MP4, MP3, PDF o cualquier formato compatible).
+            </p>
+            {renderUploadControls({
+              slot: 'video',
+              inputRef: videoInputRef,
+              buttonLabel: 'Subir archivo de video / audio',
+              url: videoUrl,
+              fileName: videoFileName,
+              mimeType: videoFileMime,
+              onClear: () => {
+                setVideoUrl('');
+                setVideoFileName('');
+                setVideoFileMime('');
+              },
+            })}
           </div>
 
           {/* Cuadro 2: Material de lectura */}
@@ -381,24 +525,29 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-epm-muted mb-1">
-                Enlace a PDF / documento (opcional)
+              <label className="block text-xs text-epm-muted mb-1.5">
+                Archivo de material de lectura (PDF, MP3, documento, etc.)
               </label>
-              <input
-                type="url"
-                maxLength={600}
-                value={readingUrl}
-                onChange={(e) => setReadingUrl(e.target.value)}
-                placeholder="https://drive.google.com/..."
-                className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
-              />
+              {renderUploadControls({
+                slot: 'reading',
+                inputRef: readingInputRef,
+                buttonLabel: 'Subir archivo de lectura',
+                url: readingUrl,
+                fileName: readingFileName,
+                mimeType: readingFileMime,
+                onClear: () => {
+                  setReadingUrl('');
+                  setReadingFileName('');
+                  setReadingFileMime('');
+                },
+              })}
             </div>
             <div>
               <label className="block text-xs text-epm-muted mb-1">
                 Contenido o resumen de lectura
               </label>
               <textarea
-                rows={4}
+                rows={3}
                 maxLength={4000}
                 value={readingContent}
                 onChange={(e) => setReadingContent(e.target.value)}
@@ -426,15 +575,33 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               />
             </div>
             <div>
+              <label className="block text-xs text-epm-muted mb-1.5">
+                Archivo adjunto de la actividad (PDF, MP4, MP3, etc.)
+              </label>
+              {renderUploadControls({
+                slot: 'activity',
+                inputRef: activityInputRef,
+                buttonLabel: 'Subir archivo de actividad',
+                url: activityFileUrl,
+                fileName: activityFileName,
+                mimeType: activityFileMime,
+                onClear: () => {
+                  setActivityFileUrl('');
+                  setActivityFileName('');
+                  setActivityFileMime('');
+                },
+              })}
+            </div>
+            <div>
               <label className="block text-xs text-epm-muted mb-1">
                 Instrucciones de la actividad para el alumno
               </label>
               <textarea
-                rows={4}
+                rows={3}
                 maxLength={2500}
                 value={activityInstructions}
                 onChange={(e) => setActivityInstructions(e.target.value)}
-                placeholder="Describe qué debe practicar o enviar el alumno (por ejemplo: enlace a video corto o descripción del ejercicio)..."
+                placeholder="Describe qué debe practicar o enviar el alumno..."
                 className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg"
               />
             </div>
@@ -458,11 +625,29 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               />
             </div>
             <div>
+              <label className="block text-xs text-epm-muted mb-1.5">
+                Archivo adjunto de la evaluación (PDF, MP4, MP3, etc.)
+              </label>
+              {renderUploadControls({
+                slot: 'evaluation',
+                inputRef: evaluationInputRef,
+                buttonLabel: 'Subir archivo de evaluación',
+                url: evaluationFileUrl,
+                fileName: evaluationFileName,
+                mimeType: evaluationFileMime,
+                onClear: () => {
+                  setEvaluationFileUrl('');
+                  setEvaluationFileName('');
+                  setEvaluationFileMime('');
+                },
+              })}
+            </div>
+            <div>
               <label className="block text-xs text-epm-muted mb-1">
                 Preguntas o criterios de evaluación
               </label>
               <textarea
-                rows={4}
+                rows={3}
                 maxLength={2500}
                 value={evaluationInstructions}
                 onChange={(e) => setEvaluationInstructions(e.target.value)}
@@ -477,7 +662,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
           {currentDoc?.isPublished ? (
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || uploadingSlot !== null}
               onClick={() => void persistClass(false)}
               className="px-4 py-2.5 text-xs font-medium border border-epm-border text-epm-muted hover:text-epm-ink rounded-lg cursor-pointer"
             >
@@ -490,7 +675,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
           )}
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || uploadingSlot !== null}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Save className="w-4 h-4" />

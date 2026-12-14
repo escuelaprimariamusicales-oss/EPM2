@@ -367,15 +367,41 @@ export interface OnlineClassContent {
   moduleTitle: string;
   classTitle: string;
   videoUrl: string;
+  videoFileName?: string;
+  videoFileMime?: string;
   readingTitle: string;
   readingUrl: string;
+  readingFileName?: string;
+  readingFileMime?: string;
   readingContent: string;
   activityTitle: string;
   activityInstructions: string;
+  activityFileUrl?: string;
+  activityFileName?: string;
+  activityFileMime?: string;
   evaluationTitle: string;
   evaluationInstructions: string;
+  evaluationFileUrl?: string;
+  evaluationFileName?: string;
+  evaluationFileMime?: string;
   isPublished: boolean;
   updatedAt?: unknown;
+}
+
+export interface OnlineFileMeta {
+  id: string;
+  branchId: string;
+  uploadedByUid: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  chunkCount: number;
+  createdAt?: unknown;
+}
+
+export interface OnlineFileChunk {
+  index: number;
+  data: string;
 }
 
 export type OnlineSubmissionStatus =
