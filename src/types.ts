@@ -560,7 +560,7 @@ export const DEFAULT_SITE_CONFIG: SiteLandingConfig = {
   preEnrollEyebrow: 'Primer paso para visitantes',
   preEnrollTitle: 'Preinscripción sencilla',
   preEnrollDescription:
-    'Envía los datos del aspirante. El equipo de la sucursal seleccionada se comunicará contigo y te entregará tu código de invitación institucional.',
+    'Envía los datos del aspirante. El equipo de la sucursal seleccionada le contactará por WhatsApp y le entregará su código de invitación institucional.',
   preEnrollButtonText: 'Enviar preinscripción',
   morningShiftLabel: 'Matutino (08:00 – 12:00)',
   afternoonShiftLabel: 'Vespertino (13:30 – 16:00)',

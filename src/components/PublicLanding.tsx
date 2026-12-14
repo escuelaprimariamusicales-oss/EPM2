@@ -748,7 +748,7 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 <div className="text-sm text-emerald-950">
                   <p className="font-semibold">Preinscripción registrada correctamente</p>
                   <p className="text-xs mt-1">
-                    Folio de seguimiento: <span className="font-mono font-semibold">{submitFolio}</span>. Una vez aprobada tu cita diagnóstica recibirás un código de invitación para activar el portal del alumno.
+                    Folio de seguimiento: <span className="font-mono font-semibold">{submitFolio}</span>. Se le contactará por WhatsApp para coordinar la cita diagnóstica y entregar el código de invitación para activar el portal del alumno.
                   </p>
                 </div>
               </div>
@@ -807,14 +807,14 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-epm-ink mb-1.5">
-                    Teléfono de contacto
+                    Teléfono / WhatsApp de contacto
                   </label>
                   <input
                     type="tel"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Ej. 55 1234 5678"
+                    placeholder="Ej. 7123 4567"
                     className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
                   />
                 </div>
@@ -1158,176 +1158,197 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
       {onlineModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
           <div className="bg-white border border-epm-border rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-epm-border">
-              <div>
-                <p className="text-xs font-mono uppercase tracking-wider text-epm-accent">
-                  Sucursal Virtual · EPM ONLINE
-                </p>
-                <h3 className="text-2xl font-serif font-semibold text-epm-ink mt-0.5">
-                  Inscripción Online
-                </h3>
-                <p className="text-xs text-epm-muted mt-1">
-                  Completa tus datos para quedar inscrito en EPM ONLINE y recibir tu acceso al portal «Mis Clases» con 12 módulos virtuales.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOnlineModalOpen(false)}
-                aria-label="Cerrar inscripción online"
-                className="p-1.5 text-epm-muted hover:text-epm-ink cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {onlineSubmitFolio && (
-              <div className="mb-5 bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-                <div className="text-xs sm:text-sm text-emerald-950">
-                  <p className="font-semibold">¡Inscripción en EPM ONLINE registrada!</p>
-                  <p className="mt-1">
-                    Folio: <span className="font-mono font-semibold">{onlineSubmitFolio}</span>. El equipo de EPM ONLINE validará tu alta y te enviará tu código para ingresar con Google a «Mis Clases».
+            {onlineSubmitFolio ? (
+              <div className="py-4 sm:py-6 text-center space-y-5">
+                <div className="w-14 h-14 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+                <div className="space-y-2.5 max-w-md mx-auto">
+                  <p className="text-xs font-mono uppercase tracking-wider text-epm-accent">
+                    Inscripción Online · EPM ONLINE
+                  </p>
+                  <p className="text-base sm:text-lg font-serif font-semibold text-epm-ink leading-relaxed">
+                    Gracias por inscribirse, en breve le contactará personal de nuestra institución para enviarle el LINK DE PAGO e información relacionada a sus clases en línea
+                  </p>
+                  <p className="text-xs text-epm-muted">
+                    Folio de seguimiento: <span className="font-mono font-semibold text-epm-ink">{onlineSubmitFolio}</span>
                   </p>
                 </div>
-              </div>
-            )}
-
-            {onlineFormError && (
-              <div className="mb-5 bg-red-50 border border-red-200 text-red-900 rounded-xl p-3.5 text-xs sm:text-sm">
-                {onlineFormError}
-              </div>
-            )}
-
-            <form onSubmit={handleOnlineEnrollSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-epm-ink mb-1">
-                    Nombre completo del alumno
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={onlineStudentName}
-                    onChange={(e) => setOnlineStudentName(e.target.value)}
-                    placeholder="Ej. Mateo Ramírez"
-                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-epm-ink mb-1">
-                    Edad (años)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min={3}
-                    max={99}
-                    value={onlineStudentAge}
-                    onChange={(e) => setOnlineStudentAge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-medium text-epm-ink mb-1">
-                    Nombre del padre, madre o tutor
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={onlineGuardianName}
-                    onChange={(e) => setOnlineGuardianName(e.target.value)}
-                    placeholder="Ej. Andrea Ramírez"
-                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-epm-ink mb-1">
-                    Teléfono / WhatsApp de contacto
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={onlinePhone}
-                    onChange={(e) => setOnlinePhone(e.target.value)}
-                    placeholder="Ej. 7123 4567"
-                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-medium text-epm-ink mb-1">
-                    Correo electrónico (opcional)
-                  </label>
-                  <input
-                    type="email"
-                    value={onlineEmail}
-                    onChange={(e) => setOnlineEmail(e.target.value)}
-                    placeholder="correo@ejemplo.com"
-                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-epm-ink mb-1">
-                    Instrumento o programa
-                  </label>
-                  <select
-                    value={onlineInstrument}
-                    onChange={(e) => setOnlineInstrument(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlineModalOpen(false);
+                      setOnlineSubmitFolio(null);
+                    }}
+                    className="inline-flex items-center justify-center min-w-36 px-8 py-3 text-sm font-semibold bg-epm-accent text-white rounded-xl hover:bg-epm-accent-hover transition-colors cursor-pointer"
                   >
-                    {availableInstruments.map((inst) => (
-                      <option key={inst} value={inst}>
-                        {inst}
-                      </option>
-                    ))}
-                  </select>
+                    OK
+                  </button>
                 </div>
               </div>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-epm-border">
+                  <div>
+                    <p className="text-xs font-mono uppercase tracking-wider text-epm-accent">
+                      Sucursal Virtual · EPM ONLINE
+                    </p>
+                    <h3 className="text-2xl font-serif font-semibold text-epm-ink mt-0.5">
+                      Inscripción Online
+                    </h3>
+                    <p className="text-xs text-epm-muted mt-1">
+                      Completa tus datos para quedar inscrito en EPM ONLINE y recibir tu acceso al portal «Mis Clases» con 12 módulos virtuales.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOnlineModalOpen(false)}
+                    aria-label="Cerrar inscripción online"
+                    className="p-1.5 text-epm-muted hover:text-epm-ink cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
 
-              <div className="bg-epm-canvas border border-epm-border rounded-lg px-3.5 py-2.5 text-xs text-epm-muted">
-                Sucursal asignada:{' '}
-                <strong className="text-epm-ink">
-                  {onlineBranch ? `${onlineBranch.name} (${onlineBranch.codePrefix})` : 'EPM ONLINE'}
-                </strong>
-              </div>
+                {onlineFormError && (
+                  <div className="mb-5 bg-red-50 border border-red-200 text-red-900 rounded-xl p-3.5 text-xs sm:text-sm">
+                    {onlineFormError}
+                  </div>
+                )}
 
-              <div>
-                <label className="block text-xs font-medium text-epm-ink mb-1">
-                  Nivel actual u observaciones (opcional)
-                </label>
-                <textarea
-                  rows={2}
-                  maxLength={440}
-                  value={onlineNotes}
-                  onChange={(e) => setOnlineNotes(e.target.value)}
-                  placeholder="Cuéntanos si ya tienes instrumento o conocimientos previos."
-                  className="w-full px-3.5 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
-                />
-              </div>
+                <form onSubmit={handleOnlineEnrollSubmit} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium text-epm-ink mb-1">
+                        Nombre completo del alumno
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={onlineStudentName}
+                        onChange={(e) => setOnlineStudentName(e.target.value)}
+                        placeholder="Ej. Mateo Ramírez"
+                        className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-epm-ink mb-1">
+                        Edad (años)
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={3}
+                        max={99}
+                        value={onlineStudentAge}
+                        onChange={(e) => setOnlineStudentAge(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
+                      />
+                    </div>
+                  </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setOnlineModalOpen(false)}
-                  className="px-4 py-2.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
-                >
-                  Cerrar
-                </button>
-                <button
-                  type="submit"
-                  disabled={onlineSubmitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer"
-                >
-                  <MonitorPlay className="w-4 h-4" />
-                  <span>{onlineSubmitting ? 'Inscribiendo...' : 'Confirmar Inscripción Online'}</span>
-                </button>
-              </div>
-            </form>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-medium text-epm-ink mb-1">
+                        Nombre del padre, madre o tutor
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={onlineGuardianName}
+                        onChange={(e) => setOnlineGuardianName(e.target.value)}
+                        placeholder="Ej. Andrea Ramírez"
+                        className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-epm-ink mb-1">
+                        Teléfono / WhatsApp de contacto
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={onlinePhone}
+                        onChange={(e) => setOnlinePhone(e.target.value)}
+                        placeholder="Ej. 7123 4567"
+                        className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg tabular-nums focus:outline-none focus:border-epm-accent"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-medium text-epm-ink mb-1">
+                        Correo electrónico (opcional)
+                      </label>
+                      <input
+                        type="email"
+                        value={onlineEmail}
+                        onChange={(e) => setOnlineEmail(e.target.value)}
+                        placeholder="correo@ejemplo.com"
+                        className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-epm-ink mb-1">
+                        Instrumento o programa
+                      </label>
+                      <select
+                        value={onlineInstrument}
+                        onChange={(e) => setOnlineInstrument(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
+                      >
+                        {availableInstruments.map((inst) => (
+                          <option key={inst} value={inst}>
+                            {inst}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="bg-epm-canvas border border-epm-border rounded-lg px-3.5 py-2.5 text-xs text-epm-muted">
+                    Sucursal asignada:{' '}
+                    <strong className="text-epm-ink">
+                      {onlineBranch ? `${onlineBranch.name} (${onlineBranch.codePrefix})` : 'EPM ONLINE'}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-epm-ink mb-1">
+                      Nivel actual u observaciones (opcional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={440}
+                      value={onlineNotes}
+                      onChange={(e) => setOnlineNotes(e.target.value)}
+                      placeholder="Cuéntanos si ya tienes instrumento o conocimientos previos."
+                      className="w-full px-3.5 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setOnlineModalOpen(false)}
+                      className="px-4 py-2.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer"
+                    >
+                      Cerrar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={onlineSubmitting}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer"
+                    >
+                      <MonitorPlay className="w-4 h-4" />
+                      <span>{onlineSubmitting ? 'Inscribiendo...' : 'Confirmar Inscripción Online'}</span>
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}

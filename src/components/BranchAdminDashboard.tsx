@@ -15,6 +15,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  MessageCircle,
   Printer,
   Search,
   Upload,
@@ -77,6 +78,7 @@ import {
   sanitizeId,
 } from '../lib/scheduleUtils';
 import { NoticeBell } from './NoticeBell';
+import { OnlineContactModal } from './OnlineContactModal';
 import { OnlineModulesAdmin } from './OnlineModulesAdmin';
 import { OnlineStudentProgressPanel } from './OnlineStudentProgressPanel';
 import { ScheduleGrid } from './ScheduleGrid';
@@ -123,6 +125,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [contactModalPre, setContactModalPre] = useState<PreEnrollment | null>(null);
 
   // GPS + Selfie state
   const [gpsCoords, setGpsCoords] = useState<{
@@ -240,6 +243,13 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         (snap) => {
           const list: PreEnrollment[] = [];
           snap.forEach((d) => list.push(d.data() as PreEnrollment));
+          const getTs = (item: PreEnrollment) => {
+            const c = item.createdAt as { toMillis?: () => number; seconds?: number } | undefined;
+            if (c && typeof c.toMillis === 'function') return c.toMillis();
+            if (c && typeof c.seconds === 'number') return c.seconds * 1000;
+            return 0;
+          };
+          list.sort((a, b) => getTs(b) - getTs(a));
           setPreEnrollments(list);
         },
         (e) => handleFirestoreError(e, OperationType.LIST, 'pre_enrollments')
@@ -1359,7 +1369,9 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             const monthIncomeTotal = dailyIncome
               .filter((d) => d.date.startsWith(currentMonth))
               .reduce((sum, d) => sum + Number(d.amount || 0), 0);
-            const pendingPreEnrollments = preEnrollments.filter((p) => p.status === 'pending');
+            const pendingPreEnrollments = preEnrollments.filter(
+              (p) => p.status === 'pending' || p.status === 'contacted'
+            );
             const pendingAgendas = agendas.filter((a) => a.status !== 'completed');
 
             const cellValues = Object.values(slotConfig?.slots || {});
@@ -1491,35 +1503,57 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                     </div>
 
                     <div className="divide-y divide-epm-border text-xs">
-                      {pendingPreEnrollments.slice(0, 4).map((pre) => (
-                        <div key={pre.id} className="py-2.5 flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-epm-ink truncate">
-                              {pre.studentName}
-                            </p>
-                            <p className="text-epm-muted truncate">
-                              {pre.instrument} · Tutor: {pre.guardianName} · Tel: {pre.phone}
-                            </p>
+                      {pendingPreEnrollments.slice(0, 6).map((pre) => {
+                        const isContacted = pre.status === 'contacted';
+                        return (
+                          <div key={pre.id} className="py-2.5 flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-epm-ink truncate">
+                                {pre.studentName}
+                              </p>
+                              <p className="text-epm-muted truncate">
+                                {pre.instrument} · Tutor: {pre.guardianName} · Tel: {pre.phone}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                              {isOnlineBranchAccount && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setContactModalPre(pre)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                    isContacted
+                                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200'
+                                      : 'bg-[#15803D] text-white hover:bg-[#166534]'
+                                  }`}
+                                >
+                                  {isContacted ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  ) : (
+                                    <MessageCircle className="w-3 h-3" />
+                                  )}
+                                  <span>{isContacted ? 'CONTACTADO' : 'CONTACTAR'}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handlePreEnrollmentStatusChange(pre, 'enrolled', true)}
+                                className="px-2.5 py-1 bg-epm-accent text-white rounded hover:bg-epm-accent-hover cursor-pointer whitespace-nowrap"
+                              >
+                                Inscribir
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('expedientes')}
+                                className="text-epm-accent hover:underline cursor-pointer"
+                              >
+                                Ver
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void handlePreEnrollmentStatusChange(pre, 'enrolled', true)}
-                              className="px-2.5 py-1 bg-epm-accent text-white rounded hover:bg-epm-accent-hover cursor-pointer"
-                            >
-                              Inscribir
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab('expedientes')}
-                              className="text-epm-accent hover:underline cursor-pointer"
-                            >
-                              Ver
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                       {pendingPreEnrollments.length === 0 && (
                         <p className="py-3 text-epm-muted">
                           Sin preinscripciones pendientes en esta sucursal.
@@ -2205,7 +2239,26 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                 {pe.email ? ` · ${pe.email}` : ''}
                               </p>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {isOnlineBranchAccount && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setContactModalPre(pe)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                    pe.status === 'contacted'
+                                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200'
+                                      : 'bg-[#15803D] text-white hover:bg-[#166534]'
+                                  }`}
+                                >
+                                  {pe.status === 'contacted' ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  ) : (
+                                    <MessageCircle className="w-3 h-3" />
+                                  )}
+                                  <span>{pe.status === 'contacted' ? 'CONTACTADO' : 'CONTACTAR'}</span>
+                                </button>
+                              )}
                               <select
                                 value={pe.status}
                                 disabled={busy}
@@ -3038,6 +3091,18 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
           )}
         </main>
       </div>
+
+      {contactModalPre && (
+        <OnlineContactModal
+          preEnrollment={contactModalPre}
+          busy={busy}
+          onClose={() => setContactModalPre(null)}
+          onMarkContacted={async (pre) => {
+            await handlePreEnrollmentStatusChange(pre, 'contacted', false);
+            setContactModalPre(null);
+          }}
+        />
+      )}
     </div>
   );
 };
