@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardList,
   FileBarChart2,
+  Headset,
   LogOut,
   Menu,
   Video,
@@ -37,6 +38,7 @@ import {
 } from '../types';
 import { getWeekKey, isOnlineBranch, makeBookingKey, sanitizeId } from '../lib/scheduleUtils';
 import { NoticeBell } from './NoticeBell';
+import { OnlineCustomerService } from './OnlineCustomerService';
 import { OnlineStudentClasses } from './OnlineStudentClasses';
 import { ScheduleGrid } from './ScheduleGrid';
 
@@ -46,7 +48,13 @@ interface StudentDashboardProps {
   onSignOut: () => Promise<void>;
 }
 
-type StudentTab = 'mis_clases' | 'horario' | 'progreso' | 'asistencia' | 'reportes';
+type StudentTab =
+  | 'mis_clases'
+  | 'horario'
+  | 'progreso'
+  | 'asistencia'
+  | 'reportes'
+  | 'servicio_cliente';
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   profile,
@@ -71,6 +79,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isOnlineStudent) return;
     const unsub = onSnapshot(
       doc(db, 'slot_configs', profile.branchId),
       (snap) => {
@@ -79,9 +88,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       (err) => handleFirestoreError(err, OperationType.GET, `slot_configs/${profile.branchId}`)
     );
     return () => unsub();
-  }, [profile.branchId]);
+  }, [isOnlineStudent, profile.branchId]);
 
   useEffect(() => {
+    if (isOnlineStudent) return;
     const scheduleId = `${profile.branchId}_${weekKey}`;
     const unsub = onSnapshot(
       doc(db, 'week_schedules', scheduleId),
@@ -91,9 +101,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       (err) => handleFirestoreError(err, OperationType.GET, `week_schedules/${scheduleId}`)
     );
     return () => unsub();
-  }, [profile.branchId, weekKey]);
+  }, [isOnlineStudent, profile.branchId, weekKey]);
 
   useEffect(() => {
+    if (isOnlineStudent) return;
     const q = query(collection(db, 'slot_bookings'), where('studentUid', '==', profile.uid));
     const unsub = onSnapshot(
       q,
@@ -105,9 +116,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       (err) => handleFirestoreError(err, OperationType.LIST, 'slot_bookings')
     );
     return () => unsub();
-  }, [profile.uid]);
+  }, [isOnlineStudent, profile.uid]);
 
   useEffect(() => {
+    if (isOnlineStudent) return;
     const q = query(collection(db, 'student_attendance'), where('studentUid', '==', profile.uid));
     const unsub = onSnapshot(
       q,
@@ -120,7 +132,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       (err) => handleFirestoreError(err, OperationType.LIST, 'student_attendance')
     );
     return () => unsub();
-  }, [profile.uid]);
+  }, [isOnlineStudent, profile.uid]);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -150,6 +162,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   }, [progress?.studyPlanId, profile.studyPlanId]);
 
   useEffect(() => {
+    if (isOnlineStudent) return;
     const q = query(collection(db, 'monthly_reports'), where('studentUid', '==', profile.uid));
     const unsub = onSnapshot(
       q,
@@ -162,7 +175,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       (err) => handleFirestoreError(err, OperationType.LIST, 'monthly_reports')
     );
     return () => unsub();
-  }, [profile.uid]);
+  }, [isOnlineStudent, profile.uid]);
 
   useEffect(() => {
     if (!isOnlineStudent) {
@@ -280,15 +293,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     };
   }, [attendanceList]);
 
-  const navItems: { id: StudentTab; label: string; icon: React.ReactNode }[] = [
-    ...(isOnlineStudent
-      ? [{ id: 'mis_clases' as StudentTab, label: 'Mis Clases', icon: <Video className="w-4 h-4" /> }]
-      : []),
-    { id: 'horario', label: 'Horario y reservas', icon: <Calendar className="w-4 h-4" /> },
-    { id: 'progreso', label: 'Plan de estudio', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'asistencia', label: 'Mi asistencia', icon: <ClipboardList className="w-4 h-4" /> },
-    { id: 'reportes', label: 'Reportes mensuales', icon: <FileBarChart2 className="w-4 h-4" /> },
-  ];
+  const navItems: { id: StudentTab; label: string; icon: React.ReactNode }[] = isOnlineStudent
+    ? [
+        { id: 'mis_clases', label: 'Mis Clases', icon: <Video className="w-4 h-4" /> },
+        { id: 'progreso', label: 'Plan de estudio', icon: <BookOpen className="w-4 h-4" /> },
+        {
+          id: 'servicio_cliente',
+          label: 'Servicio al cliente',
+          icon: <Headset className="w-4 h-4" />,
+        },
+      ]
+    : [
+        { id: 'horario', label: 'Horario y reservas', icon: <Calendar className="w-4 h-4" /> },
+        { id: 'progreso', label: 'Plan de estudio', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'asistencia', label: 'Mi asistencia', icon: <ClipboardList className="w-4 h-4" /> },
+        { id: 'reportes', label: 'Reportes mensuales', icon: <FileBarChart2 className="w-4 h-4" /> },
+      ];
 
   const statusLabels: Record<StudentAttendance['status'], string> = {
     present: 'Presente',
@@ -425,7 +445,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             />
           )}
 
-          {activeTab === 'horario' && (
+          {activeTab === 'servicio_cliente' && isOnlineStudent && (
+            <OnlineCustomerService
+              studentName={profile.displayName}
+              branchName={profile.branchName}
+              onFeedback={(msg) => setFeedback(msg)}
+            />
+          )}
+
+          {activeTab === 'horario' && !isOnlineStudent && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white border border-epm-border rounded-xl p-5">
@@ -535,7 +563,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
           )}
 
-          {activeTab === 'asistencia' && (
+          {activeTab === 'asistencia' && !isOnlineStudent && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="bg-white border border-epm-border rounded-xl p-4">
@@ -607,7 +635,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
           )}
 
-          {activeTab === 'reportes' && (
+          {activeTab === 'reportes' && !isOnlineStudent && (
             <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
               <div>
                 <h2 className="text-xl font-serif font-semibold">Reportes mensuales de desempeño</h2>
