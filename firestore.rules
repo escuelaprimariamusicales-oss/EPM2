@@ -491,6 +491,32 @@ service cloud.firestore {
         data.data is string && data.data.size() >= 1 && data.data.size() <= 500000;
     }
 
+    function isValidSubtitleEntry(m, k) {
+      return !(k in m) || (m[k] is string && m[k].size() <= 240);
+    }
+
+    function isValidOnlineModuleNotices(data) {
+      return data.keys().hasAll(['branchId', 'subtitles', 'updatedAt']) &&
+        data.keys().hasOnly(['branchId', 'subtitles', 'updatedAt']) &&
+        isValidId(data.branchId) &&
+        data.subtitles is map &&
+        data.subtitles.size() <= 12 &&
+        data.subtitles.keys().hasOnly(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']) &&
+        isValidSubtitleEntry(data.subtitles, '1') &&
+        isValidSubtitleEntry(data.subtitles, '2') &&
+        isValidSubtitleEntry(data.subtitles, '3') &&
+        isValidSubtitleEntry(data.subtitles, '4') &&
+        isValidSubtitleEntry(data.subtitles, '5') &&
+        isValidSubtitleEntry(data.subtitles, '6') &&
+        isValidSubtitleEntry(data.subtitles, '7') &&
+        isValidSubtitleEntry(data.subtitles, '8') &&
+        isValidSubtitleEntry(data.subtitles, '9') &&
+        isValidSubtitleEntry(data.subtitles, '10') &&
+        isValidSubtitleEntry(data.subtitles, '11') &&
+        isValidSubtitleEntry(data.subtitles, '12') &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidOnlineStudentSubmission(data) {
       return data.keys().hasAll([
           'id', 'branchId', 'branchAdminUid', 'studentUid', 'studentName',
@@ -1170,6 +1196,21 @@ service cloud.firestore {
             isBranchAdminOf(get(/databases/$(database)/documents/online_files/$(fileId)).data.branchId)
           );
       }
+    }
+
+    match /online_module_notices/{branchId} {
+      allow get: if isSignedIn() && isValidId(branchId) && (
+        isGeneralAdmin() || isMemberOfBranch(branchId)
+      );
+      allow list: if false;
+      allow create, update: if isSignedIn() && isEmailVerified() && isValidId(branchId) &&
+        isValidOnlineModuleNotices(incoming()) &&
+        incoming().branchId == branchId &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/branches/$(branchId)) && (
+          isGeneralAdmin() || isBranchAdminOf(branchId)
+        );
+      allow delete: if isGeneralAdmin() && isValidId(branchId);
     }
   }
 }

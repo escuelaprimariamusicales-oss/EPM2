@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   EyeOff,
@@ -11,7 +12,7 @@ import {
   Upload,
   Video,
 } from 'lucide-react';
-import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   deleteOnlineClassFilesBatch,
@@ -100,6 +101,10 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
   const [confirmDeleteModule, setConfirmDeleteModule] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
+  const [moduleSubtitles, setModuleSubtitles] = useState<Record<string, string>>({});
+  const [comingSoonSubtitleInput, setComingSoonSubtitleInput] = useState('');
+  const [savingSubtitle, setSavingSubtitle] = useState(false);
+
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const readingInputRef = useRef<HTMLInputElement | null>(null);
   const activityInputRef = useRef<HTMLInputElement | null>(null);
@@ -158,6 +163,80 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
     setEvaluationFileMime(currentDoc?.evaluationFileMime || '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedModule, selectedWeek, currentDocVersion]);
+
+  useEffect(() => {
+    if (!branchId) return;
+    const noticesRef = doc(db, 'online_module_notices', branchId);
+    const unsub = onSnapshot(
+      noticesRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setModuleSubtitles({});
+          return;
+        }
+        const raw = snap.data()?.subtitles;
+        const clean: Record<string, string> = {};
+        if (raw && typeof raw === 'object') {
+          for (const m of MODULES) {
+            const key = String(m);
+            const val = (raw as Record<string, unknown>)[key];
+            if (typeof val === 'string' && val.trim().length > 0) {
+              clean[key] = val.trim().slice(0, 240);
+            }
+          }
+        }
+        setModuleSubtitles(clean);
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, `online_module_notices/${branchId}`);
+      }
+    );
+    return () => unsub();
+  }, [branchId]);
+
+  const savedModuleSubtitle = moduleSubtitles[String(selectedModule)] || '';
+
+  useEffect(() => {
+    setComingSoonSubtitleInput(savedModuleSubtitle);
+  }, [selectedModule, savedModuleSubtitle]);
+
+  const saveComingSoonSubtitle = async (nextRaw: string) => {
+    if (!branchId) return;
+    const key = String(selectedModule);
+    const trimmed = nextRaw.trim().slice(0, 240);
+    const nextSubtitles: Record<string, string> = {};
+    for (const m of MODULES) {
+      const mKey = String(m);
+      if (mKey === key) {
+        if (trimmed) nextSubtitles[mKey] = trimmed;
+      } else if (moduleSubtitles[mKey]?.trim()) {
+        nextSubtitles[mKey] = moduleSubtitles[mKey].trim().slice(0, 240);
+      }
+    }
+
+    setLocalError(null);
+    setSavingSubtitle(true);
+    try {
+      await setDoc(doc(db, 'online_module_notices', branchId), {
+        branchId,
+        subtitles: nextSubtitles,
+        updatedAt: serverTimestamp(),
+      });
+      setComingSoonSubtitleInput(trimmed);
+      onSavedFeedback(
+        trimmed
+          ? `Subtítulo del Módulo ${selectedModule} guardado. Los alumnos lo verán debajo de «Contenido exclusivo próximamente».`
+          : `Subtítulo del Módulo ${selectedModule} eliminado.`
+      );
+    } catch (err) {
+      setLocalError(
+        err instanceof Error ? err.message : 'No se pudo guardar el subtítulo del módulo.'
+      );
+      handleFirestoreError(err, OperationType.WRITE, `online_module_notices/${branchId}`);
+    } finally {
+      setSavingSubtitle(false);
+    }
+  };
 
   const totalPublishedCount = useMemo(
     () => classContents.filter((c) => c.isPublished).length,
@@ -584,6 +663,55 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               )}
             </div>
           )}
+
+          {/* Optional subtitle beneath "Contenido exclusivo próximamente" for selected module */}
+          <div className="pt-3 border-t border-epm-border/70 space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-epm-ink">
+              <CalendarClock className="w-3.5 h-3.5 text-epm-accent shrink-0" />
+              <span>
+                Subtítulo bajo «Contenido exclusivo próximamente» (Módulo {selectedModule})
+              </span>
+            </div>
+            <p className="text-[11px] text-epm-muted">
+              Opcional. Se mostrará a los alumnos debajo de «Contenido exclusivo próximamente» en las semanas sin publicar de este módulo (por ejemplo, una fecha de lanzamiento).
+            </p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                maxLength={240}
+                value={comingSoonSubtitleInput}
+                onChange={(e) => setComingSoonSubtitleInput(e.target.value)}
+                placeholder="Ej. Disponible a partir del 15 de enero de 2027"
+                className="flex-1 px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={savingSubtitle || saving || deleting}
+                  onClick={() => void saveComingSoonSubtitle(comingSoonSubtitleInput)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  {savingSubtitle ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>{savingSubtitle ? 'Guardando...' : 'Guardar subtítulo'}</span>
+                </button>
+                {savedModuleSubtitle && (
+                  <button
+                    type="button"
+                    disabled={savingSubtitle || saving || deleting}
+                    onClick={() => void saveComingSoonSubtitle('')}
+                    className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Quitar</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

@@ -12,7 +12,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   computeMaxUnlockedOnlineClassOrder,
@@ -56,6 +56,39 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
   const [evaluationAttachmentUrl, setEvaluationAttachmentUrl] = useState('');
   const [submittingType, setSubmittingType] = useState<'activity' | 'evaluation' | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [moduleSubtitles, setModuleSubtitles] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!profile.branchId) return;
+    const noticesRef = doc(db, 'online_module_notices', profile.branchId);
+    const unsub = onSnapshot(
+      noticesRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setModuleSubtitles({});
+          return;
+        }
+        const raw = snap.data()?.subtitles;
+        const clean: Record<string, string> = {};
+        if (raw && typeof raw === 'object') {
+          for (const m of MODULES) {
+            const key = String(m);
+            const val = (raw as Record<string, unknown>)[key];
+            if (typeof val === 'string' && val.trim().length > 0) {
+              clean[key] = val.trim().slice(0, 240);
+            }
+          }
+        }
+        setModuleSubtitles(clean);
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, `online_module_notices/${profile.branchId}`);
+      }
+    );
+    return () => unsub();
+  }, [profile.branchId]);
+
+  const comingSoonSubtitle = (moduleSubtitles[String(selectedModule)] || '').trim();
 
   const contentsByOrder = useMemo(() => {
     const map = new Map<number, OnlineClassContent>();
@@ -402,6 +435,11 @@ export const OnlineStudentClasses: React.FC<OnlineStudentClassesProps> = ({
           <h3 className="text-2xl font-serif font-semibold text-epm-ink">
             Contenido exclusivo próximamente
           </h3>
+          {comingSoonSubtitle && (
+            <p className="text-sm text-epm-muted max-w-md mx-auto">
+              {comingSoonSubtitle}
+            </p>
+          )}
         </div>
       ) : !isUnlocked ? (
         <div className="bg-white border border-epm-border rounded-xl p-8 sm:p-12 text-center space-y-3">

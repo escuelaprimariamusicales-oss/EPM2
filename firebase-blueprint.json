@@ -461,6 +461,20 @@
       },
       "required": ["index", "data"]
     },
+    "OnlineModuleNotices": {
+      "title": "OnlineModuleNotices",
+      "description": "Subtítulos opcionales por módulo mostrados bajo «Contenido exclusivo próximamente» en EPM ONLINE.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subtitles": {
+          "type": "object",
+          "description": "Mapa de número de módulo (\"1\"..\"12\") a subtítulo (máximo 240 caracteres)."
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "subtitles", "updatedAt"]
+    },
     "OnlineStudentSubmission": {
       "title": "OnlineStudentSubmission",
       "description": "Entregas y calificaciones de actividad y evaluación semanal para alumnos de EPM ONLINE.",
@@ -522,6 +536,7 @@
     "/online_class_contents/{classId}": { "schema": { "$ref": "#/entities/OnlineClassContent" }, "description": "Módulos semanales de clases para EPM ONLINE" },
     "/online_student_submissions/{submissionId}": { "schema": { "$ref": "#/entities/OnlineStudentSubmission" }, "description": "Entregas y calificaciones de alumnos de EPM ONLINE" },
     "/online_files/{fileId}": { "schema": { "$ref": "#/entities/OnlineFileMeta" }, "description": "Metadatos de archivos cargados para clases de EPM ONLINE" },
-    "/online_files/{fileId}/chunks/{chunkId}": { "schema": { "$ref": "#/entities/OnlineFileChunk" }, "description": "Fragmentos de archivos cargados para clases de EPM ONLINE" }
+    "/online_files/{fileId}/chunks/{chunkId}": { "schema": { "$ref": "#/entities/OnlineFileChunk" }, "description": "Fragmentos de archivos cargados para clases de EPM ONLINE" },
+    "/online_module_notices/{branchId}": { "schema": { "$ref": "#/entities/OnlineModuleNotices" }, "description": "Subtítulos por módulo bajo «Contenido exclusivo próximamente» en EPM ONLINE" }
   }
 }

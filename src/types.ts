@@ -404,6 +404,12 @@ export interface OnlineFileChunk {
   data: string;
 }
 
+export interface OnlineModuleNotices {
+  branchId: string;
+  subtitles: Record<string, string>; // keys: "1".."12", values: max 240 chars
+  updatedAt?: unknown;
+}
+
 export type OnlineSubmissionStatus =
   | 'in_progress'
   | 'submitted'
