@@ -11,9 +11,12 @@ import {
   Upload,
   Video,
 } from 'lucide-react';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { uploadOnlineClassFile } from '../lib/onlineFileStorage';
+import {
+  deleteOnlineClassFilesBatch,
+  uploadOnlineClassFile,
+} from '../lib/onlineFileStorage';
 import {
   getOnlineClassOrder,
   makeOnlineClassDocId,
@@ -32,6 +35,28 @@ type UploadSlotKey = 'video' | 'reading' | 'activity' | 'evaluation';
 
 const MODULES = Array.from({ length: 12 }, (_, i) => i + 1);
 const WEEKS = [1, 2, 3, 4] as const;
+
+function getDocFileUrls(item: OnlineClassContent | null): string[] {
+  if (!item) return [];
+  return [
+    item.videoUrl,
+    item.readingUrl,
+    item.activityFileUrl,
+    item.evaluationFileUrl,
+  ]
+    .map((u) => (u || '').trim())
+    .filter(Boolean);
+}
+
+function getDocVersionKey(item: OnlineClassContent | null): string {
+  if (!item) return 'none';
+  const ts = item.updatedAt as { seconds?: number; nanoseconds?: number } | null | undefined;
+  const tsKey =
+    ts && typeof ts === 'object' && typeof ts.seconds === 'number'
+      ? `${ts.seconds}_${ts.nanoseconds ?? 0}`
+      : String(item.isPublished);
+  return `${item.id}_${tsKey}`;
+}
 
 export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
   branchId,
@@ -70,6 +95,9 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
   const [uploadingSlot, setUploadingSlot] = useState<UploadSlotKey | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteWeek, setConfirmDeleteWeek] = useState(false);
+  const [confirmDeleteModule, setConfirmDeleteModule] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -86,9 +114,19 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
   }, [classContents]);
 
   const currentDoc = contentByKey.get(`${selectedModule}_${selectedWeek}`) || null;
+  const currentDocVersion = getDocVersionKey(currentDoc);
+  const moduleSavedDocs = useMemo(
+    () =>
+      WEEKS.map((w) => contentByKey.get(`${selectedModule}_${w}`)).filter(
+        (d): d is OnlineClassContent => Boolean(d)
+      ),
+    [contentByKey, selectedModule]
+  );
 
   useEffect(() => {
     setLocalError(null);
+    setConfirmDeleteWeek(false);
+    setConfirmDeleteModule(false);
     const existingModuleTitle =
       currentDoc?.moduleTitle ||
       classContents.find((c) => c.moduleNumber === selectedModule && c.moduleTitle)?.moduleTitle ||
@@ -118,7 +156,8 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
     setEvaluationFileUrl(currentDoc?.evaluationFileUrl || '');
     setEvaluationFileName(currentDoc?.evaluationFileName || '');
     setEvaluationFileMime(currentDoc?.evaluationFileMime || '');
-  }, [selectedModule, selectedWeek, currentDoc, classContents]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedModule, selectedWeek, currentDocVersion]);
 
   const totalPublishedCount = useMemo(
     () => classContents.filter((c) => c.isPublished).length,
@@ -165,27 +204,106 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
     }
   };
 
+  const hasAnyContent =
+    videoUrl.trim().length > 0 ||
+    readingContent.trim().length > 0 ||
+    readingUrl.trim().length > 0 ||
+    activityInstructions.trim().length > 0 ||
+    activityFileUrl.trim().length > 0 ||
+    evaluationInstructions.trim().length > 0 ||
+    evaluationFileUrl.trim().length > 0;
+
+  const deleteCurrentWeekContent = async () => {
+    const docId = currentDoc?.id || makeOnlineClassDocId(branchId, selectedModule, selectedWeek);
+    const previousFileUrls = getDocFileUrls(currentDoc);
+    setLocalError(null);
+    setDeleting(true);
+    try {
+      await deleteDoc(doc(db, 'online_class_contents', docId));
+      await deleteOnlineClassFilesBatch(previousFileUrls);
+      setVideoUrl('');
+      setVideoFileName('');
+      setVideoFileMime('');
+      setReadingTitle('');
+      setReadingUrl('');
+      setReadingFileName('');
+      setReadingFileMime('');
+      setReadingContent('');
+      setActivityTitle('');
+      setActivityInstructions('');
+      setActivityFileUrl('');
+      setActivityFileName('');
+      setActivityFileMime('');
+      setEvaluationTitle('');
+      setEvaluationInstructions('');
+      setEvaluationFileUrl('');
+      setEvaluationFileName('');
+      setEvaluationFileMime('');
+      setConfirmDeleteWeek(false);
+      onSavedFeedback(
+        `Contenido de Módulo ${selectedModule} · Semana ${selectedWeek} eliminado también para los alumnos («Contenido exclusivo próximamente»).`
+      );
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'No se pudo eliminar el contenido de esta semana.');
+      handleFirestoreError(err, OperationType.DELETE, `online_class_contents/${docId}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const deleteCurrentModuleContent = async () => {
+    if (moduleSavedDocs.length === 0) return;
+    setLocalError(null);
+    setDeleting(true);
+    try {
+      const filesToDelete: string[] = [];
+      for (const weekDoc of moduleSavedDocs) {
+        filesToDelete.push(...getDocFileUrls(weekDoc));
+        await deleteDoc(doc(db, 'online_class_contents', weekDoc.id));
+      }
+      await deleteOnlineClassFilesBatch(filesToDelete);
+      setConfirmDeleteModule(false);
+      setConfirmDeleteWeek(false);
+      onSavedFeedback(
+        `Se eliminó todo el contenido del Módulo ${selectedModule} (${moduleSavedDocs.length} semana${moduleSavedDocs.length === 1 ? '' : 's'}) tanto para administración como para los alumnos.`
+      );
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'No se pudo eliminar el contenido del módulo.');
+      handleFirestoreError(
+        err,
+        OperationType.DELETE,
+        `online_class_contents/module_${selectedModule}`
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const persistClass = async (publish: boolean) => {
     setLocalError(null);
-    if (publish) {
-      const hasAnyContent =
-        videoUrl.trim().length > 0 ||
-        readingContent.trim().length > 0 ||
-        readingUrl.trim().length > 0 ||
-        activityInstructions.trim().length > 0 ||
-        activityFileUrl.trim().length > 0 ||
-        evaluationInstructions.trim().length > 0 ||
-        evaluationFileUrl.trim().length > 0;
-      if (!hasAnyContent) {
+    // If the admin cleared all files and text from an existing class and clicks Save, remove it for students too
+    if (!hasAnyContent) {
+      if (currentDoc) {
+        await deleteCurrentWeekContent();
+        return;
+      }
+      if (publish) {
         setLocalError(
-          'Sube o redacta al menos un video, material de lectura, actividad o evaluación antes de publicar esta semana.'
+          'Sube o redacta al menos un video, material de lectura, actividad o evaluación para publicar esta semana.'
         );
         return;
       }
+      return;
     }
 
     const docId = makeOnlineClassDocId(branchId, selectedModule, selectedWeek);
     const classOrder = getOnlineClassOrder(selectedModule, selectedWeek);
+    const nextFileUrls = new Set(
+      [videoUrl, readingUrl, activityFileUrl, evaluationFileUrl]
+        .map((u) => u.trim())
+        .filter(Boolean)
+    );
+    const removedFileUrls = getDocFileUrls(currentDoc).filter((u) => !nextFileUrls.has(u));
 
     setSaving(true);
     try {
@@ -219,6 +337,9 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
         isPublished: publish,
         updatedAt: serverTimestamp(),
       });
+      if (removedFileUrls.length > 0) {
+        void deleteOnlineClassFilesBatch(removedFileUrls);
+      }
       onSavedFeedback(
         publish
           ? `Módulo ${selectedModule} · Semana ${selectedWeek} guardado y publicado para los alumnos de EPM ONLINE.`
@@ -259,7 +380,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={isAnyUploading || saving}
+            disabled={isAnyUploading || saving || deleting}
             onClick={() => params.inputRef.current?.click()}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-white border border-epm-border text-epm-ink rounded-lg hover:border-epm-accent hover:text-epm-accent disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
           >
@@ -280,7 +401,7 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
           {params.url && !isThisUploading && (
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || deleting}
               onClick={params.onClear}
               className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 cursor-pointer whitespace-nowrap"
             >
@@ -417,6 +538,52 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
               })}
             </div>
           </div>
+
+          {moduleSavedDocs.length > 0 && (
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-epm-border/70">
+              {!confirmDeleteModule ? (
+                <>
+                  <span className="text-[11px] text-epm-muted">
+                    Este módulo tiene {moduleSavedDocs.length} semana{moduleSavedDocs.length === 1 ? '' : 's'} con contenido guardado.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={saving || deleting || uploadingSlot !== null}
+                    onClick={() => setConfirmDeleteModule(true)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Eliminar contenido del Módulo {selectedModule}</span>
+                  </button>
+                </>
+              ) : (
+                <div className="w-full bg-red-50 border border-red-200 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <p className="text-xs text-red-950">
+                    ¿Eliminar todo el contenido y archivos de las {moduleSavedDocs.length} semana{moduleSavedDocs.length === 1 ? '' : 's'} del Módulo {selectedModule}? También se eliminará para los alumnos.
+                  </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setConfirmDeleteModule(false)}
+                      className="px-3 py-1.5 text-xs font-medium bg-white border border-epm-border text-epm-ink rounded-lg hover:bg-epm-canvas cursor-pointer whitespace-nowrap"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => void deleteCurrentModuleContent()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-red-700 text-white rounded-lg hover:bg-red-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      <span>{deleting ? 'Eliminando...' : 'Sí, eliminar módulo'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -658,33 +825,91 @@ export const OnlineModulesAdmin: React.FC<OnlineModulesAdminProps> = ({
           </div>
         </div>
 
-        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {currentDoc?.isPublished ? (
-            <button
-              type="button"
-              disabled={saving || uploadingSlot !== null}
-              onClick={() => void persistClass(false)}
-              className="px-4 py-2.5 text-xs font-medium border border-epm-border text-epm-muted hover:text-epm-ink rounded-lg cursor-pointer"
-            >
-              Ocultar clase (volver a Próximamente)
-            </button>
-          ) : (
-            <span className="text-xs text-epm-muted">
-              Al publicar, esta clase quedará disponible según el avance del alumno.
-            </span>
+        <div className="pt-2 space-y-3">
+          {confirmDeleteWeek && currentDoc && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <p className="text-xs text-red-950">
+                ¿Eliminar todo el contenido y archivos de Módulo {selectedModule} · Semana {selectedWeek}? Desaparecerá de inmediato para los alumnos.
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setConfirmDeleteWeek(false)}
+                  className="px-3 py-1.5 text-xs font-medium bg-white border border-epm-border text-epm-ink rounded-lg hover:bg-epm-canvas cursor-pointer whitespace-nowrap"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => void deleteCurrentWeekContent()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-red-700 text-white rounded-lg hover:bg-red-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  <span>{deleting ? 'Eliminando...' : 'Sí, eliminar semana'}</span>
+                </button>
+              </div>
+            </div>
           )}
-          <button
-            type="submit"
-            disabled={saving || uploadingSlot !== null}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Save className="w-4 h-4" />
-            <span>
-              {saving
-                ? 'Guardando...'
-                : `Guardar y publicar Módulo ${selectedModule} · Semana ${selectedWeek}`}
-            </span>
-          </button>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {currentDoc?.isPublished && (
+                <button
+                  type="button"
+                  disabled={saving || deleting || uploadingSlot !== null}
+                  onClick={() => void persistClass(false)}
+                  className="px-4 py-2.5 text-xs font-medium border border-epm-border text-epm-muted hover:text-epm-ink rounded-lg cursor-pointer whitespace-nowrap"
+                >
+                  Ocultar clase (volver a Próximamente)
+                </button>
+              )}
+              {currentDoc && !confirmDeleteWeek && (
+                <button
+                  type="button"
+                  disabled={saving || deleting || uploadingSlot !== null}
+                  onClick={() => setConfirmDeleteWeek(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Eliminar contenido de la semana</span>
+                </button>
+              )}
+              {!currentDoc && (
+                <span className="text-xs text-epm-muted">
+                  Al publicar, esta clase quedará disponible según el avance del alumno.
+                </span>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving || deleting || uploadingSlot !== null}
+              className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-medium rounded-lg disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 ${
+                !hasAnyContent && currentDoc
+                  ? 'bg-red-700 text-white hover:bg-red-800'
+                  : 'bg-epm-accent text-white hover:bg-epm-accent-hover'
+              }`}
+            >
+              {saving || deleting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : !hasAnyContent && currentDoc ? (
+                <Trash2 className="w-4 h-4" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>
+                {saving
+                  ? 'Guardando...'
+                  : deleting
+                    ? 'Eliminando...'
+                    : !hasAnyContent && currentDoc
+                      ? 'Guardar cambios y eliminar de alumnos'
+                      : `Guardar y publicar Módulo ${selectedModule} · Semana ${selectedWeek}`}
+              </span>
+            </button>
+          </div>
         </div>
       </form>
     </div>

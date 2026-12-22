@@ -1,12 +1,13 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { auth, db, storage } from './firebase';
 import { OnlineFileChunk, OnlineFileMeta } from '../types';
 
@@ -289,3 +290,63 @@ export async function resolveOnlineFileUrl(
   resolvedCache.set(url, resolved);
   return resolved;
 }
+
+export async function deleteOnlineClassFile(rawUrl?: string): Promise<void> {
+  const url = (rawUrl || '').trim();
+  if (!url) return;
+
+  const cached = resolvedCache.get(url);
+  if (cached) {
+    if (cached.isObjectUrl) {
+      try {
+        URL.revokeObjectURL(cached.objectUrl);
+      } catch {
+        // ignore
+      }
+    }
+    resolvedCache.delete(url);
+  }
+
+  if (isEpmFileRef(url)) {
+    const fileId = extractEpmFileId(url);
+    if (!fileId) return;
+    try {
+      const metaRef = doc(db, 'online_files', fileId);
+      const metaSnap = await getDoc(metaRef);
+      if (!metaSnap.exists()) return;
+
+      // Delete chunk subcollection documents BEFORE meta doc (required by Firestore security rules)
+      const chunksSnap = await getDocs(collection(db, 'online_files', fileId, 'chunks'));
+      const chunkDocs = chunksSnap.docs;
+      for (let i = 0; i < chunkDocs.length; i += 20) {
+        const batch = writeBatch(db);
+        for (const d of chunkDocs.slice(i, i + 20)) {
+          batch.delete(d.ref);
+        }
+        await batch.commit();
+      }
+
+      await deleteDoc(metaRef);
+    } catch {
+      // Best-effort cleanup so removing content from class is never blocked by an orphan file error
+    }
+    return;
+  }
+
+  // Best-effort cleanup for Firebase Storage URLs
+  if (url.includes('firebasestorage.googleapis.com')) {
+    try {
+      await deleteObject(ref(storage, url));
+    } catch {
+      // Ignore if external URL or Storage object already removed
+    }
+  }
+}
+
+export async function deleteOnlineClassFilesBatch(urls: (string | undefined)[]): Promise<void> {
+  const unique = Array.from(new Set(urls.map((u) => (u || '').trim()).filter(Boolean)));
+  for (const url of unique) {
+    await deleteOnlineClassFile(url);
+  }
+}
+
