@@ -53,6 +53,10 @@ export interface InstitutionSlide {
   title: string;
   caption: string;
   location: string;
+  mode?: 'online_course';
+  summaryLine?: string;
+  highlights?: { value: string; label: string }[];
+  imagePositionClass?: string;
 }
 
 export const INSTITUTION_SLIDES: InstitutionSlide[] = [

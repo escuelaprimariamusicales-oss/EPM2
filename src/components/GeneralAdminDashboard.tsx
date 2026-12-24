@@ -24,6 +24,7 @@ import {
   Save,
   Sparkles,
   Trash2,
+  UserPlus,
   Users,
   X,
   MapPin,
@@ -86,6 +87,14 @@ import {
   timestampToDateStr,
 } from '../lib/scheduleUtils';
 import { exportFundDistributionPdf } from '../lib/pdfExport';
+import {
+  DEFAULT_ONLINE_COPY,
+  DEFAULT_ONLINE_COURSE_SLIDES,
+  extractOnlineLandingState,
+  getDefaultSlideImageToken,
+  resolveCourseSlideImage,
+} from '../lib/onlineCourseSlides';
+import { InternalPreEnrollmentModal } from './InternalPreEnrollmentModal';
 import { NoticeBell } from './NoticeBell';
 import { ScheduleGrid } from './ScheduleGrid';
 import { SlideImageAdjustModal } from './SlideImageAdjustModal';
@@ -118,6 +127,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   const [invites, setInvites] = useState<InvitationCode[]>([]);
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [preEnrollments, setPreEnrollments] = useState<PreEnrollment[]>([]);
+  const [preEnrollModalOpen, setPreEnrollModalOpen] = useState(false);
   const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([]);
   const [dailyIncome, setDailyIncome] = useState<DailyIncome[]>([]);
   const [branchAttendance, setBranchAttendance] = useState<BranchAttendance[]>([]);
@@ -158,10 +168,9 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
   const [partnerDrafts, setPartnerDrafts] = useState<Record<string, string>>({});
 
   // Editar Web (Public Landing Config)
-  const [webForm, setWebForm] = useState<SiteLandingConfig>(DEFAULT_SITE_CONFIG);
+  const [webForm, setWebForm] = useState<SiteLandingConfig>(() => extractOnlineLandingState(null));
   const [hasCustomWebConfig, setHasCustomWebConfig] = useState(false);
   const [confirmResetWeb, setConfirmResetWeb] = useState(false);
-  const [expandedOfferEditorIdx, setExpandedOfferEditorIdx] = useState<number | null>(null);
   const [slideCropDraft, setSlideCropDraft] = useState<{
     index: number;
     imageSrc: string;
@@ -331,26 +340,10 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
           if (snap.exists()) {
             const data = snap.data() as Partial<SiteLandingConfig>;
             setHasCustomWebConfig(true);
-            setWebForm({
-              ...DEFAULT_SITE_CONFIG,
-              ...data,
-              holidayTheme: data.holidayTheme || 'default',
-              heroStats:
-                Array.isArray(data.heroStats) && data.heroStats.length === 3
-                  ? data.heroStats
-                  : DEFAULT_SITE_CONFIG.heroStats,
-              slides:
-                Array.isArray(data.slides) && data.slides.length > 0
-                  ? data.slides
-                  : DEFAULT_SITE_CONFIG.slides,
-              academicOffers:
-                Array.isArray(data.academicOffers) && data.academicOffers.length > 0
-                  ? data.academicOffers
-                  : undefined,
-            });
+            setWebForm(extractOnlineLandingState(data));
           } else {
             setHasCustomWebConfig(false);
-            setWebForm({ ...DEFAULT_SITE_CONFIG, holidayTheme: 'default', academicOffers: undefined });
+            setWebForm(extractOnlineLandingState(null));
           }
         },
         (e) => handleFirestoreError(e, OperationType.GET, 'site_config/landing')
@@ -1055,101 +1048,62 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const activeStudyPlansAsOffers: AcademicOfferItem[] = useMemo(
-    () =>
-      studyPlans
-        .filter((p) => p.isActive)
-        .map((p) => ({
-          id: p.id,
-          instrument: p.instrument,
-          title: p.title,
-          level: p.level,
-          ageRange: p.ageRange,
-          description: p.description,
-          modules: Array.isArray(p.modules) ? p.modules : [],
-        })),
-    [studyPlans]
-  );
-
-  const editableAcademicOffers: AcademicOfferItem[] = useMemo(() => {
-    if (Array.isArray(webForm.academicOffers) && webForm.academicOffers.length > 0) {
-      return webForm.academicOffers;
-    }
-    return activeStudyPlansAsOffers.length > 0
-      ? activeStudyPlansAsOffers
-      : DEFAULT_ACADEMIC_OFFERS;
-  }, [webForm.academicOffers, activeStudyPlansAsOffers]);
-
-  const updateWebOffers = (updater: (prev: AcademicOfferItem[]) => AcademicOfferItem[]) => {
-    setWebForm((prev) => {
-      const base =
-        Array.isArray(prev.academicOffers) && prev.academicOffers.length > 0
-          ? prev.academicOffers
-          : activeStudyPlansAsOffers.length > 0
-            ? activeStudyPlansAsOffers
-            : DEFAULT_ACADEMIC_OFFERS;
-      return {
-        ...prev,
-        academicOffers: updater(base),
-      };
-    });
-  };
-
   const buildValidSiteConfigPayload = (overrideThemeId?: SalvadoranThemeId) => {
     const cleanSlides: InstitutionSlide[] = webForm.slides
       .slice(0, 8)
-      .map((s, idx) => ({
-        id: sanitizeId(s.id || `slide_${idx + 1}_${Date.now()}`),
-        title: (s.title || `Instalación ${idx + 1}`).trim().slice(0, 100),
-        location: (s.location || 'Sede EPM').trim().slice(0, 80),
-        caption: (s.caption || '').trim().slice(0, 260),
-        imageUrl: (s.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl).trim().slice(0, 140000),
-      }))
+      .map((s, idx) => {
+        const cleanHighlights = Array.isArray(s.highlights)
+          ? s.highlights
+              .slice(0, 4)
+              .map((h) => ({
+                value: (h.value || '').trim().slice(0, 40),
+                label: (h.label || '').trim().slice(0, 60),
+              }))
+              .filter((h) => h.value.length > 0 || h.label.length > 0)
+          : [];
+        const slideObj: InstitutionSlide = {
+          id: sanitizeId(s.id || `slide_online_${idx + 1}_${Date.now()}`),
+          mode: 'online_course',
+          title: (s.title || `Diapositiva ${idx + 1}`).trim().slice(0, 120),
+          location: (s.location || '').trim().slice(0, 80),
+          caption: (s.caption || '').trim().slice(0, 320),
+          imageUrl: (s.imageUrl || DEFAULT_ONLINE_COURSE_SLIDES[0].imageUrl)
+            .trim()
+            .slice(0, 140000),
+          imagePositionClass: (s.imagePositionClass || 'object-center').trim().slice(0, 80),
+          ...(s.summaryLine && s.summaryLine.trim()
+            ? { summaryLine: s.summaryLine.trim().slice(0, 140) }
+            : {}),
+          ...(cleanHighlights.length > 0 ? { highlights: cleanHighlights } : {}),
+        };
+        return slideObj;
+      })
       .filter((s) => s.title.length >= 2);
 
     if (cleanSlides.length === 0) {
-      return { error: 'Debes mantener al menos 1 fotografía en el carrusel de instalaciones.' };
-    }
-
-    const cleanStats = [0, 1, 2].map((i) => ({
-      value: (webForm.heroStats[i]?.value || DEFAULT_SITE_CONFIG.heroStats[i].value)
-        .trim()
-        .slice(0, 24),
-      label: (webForm.heroStats[i]?.label || DEFAULT_SITE_CONFIG.heroStats[i].label)
-        .trim()
-        .slice(0, 60),
-    }));
-
-    const cleanOffers: AcademicOfferItem[] = editableAcademicOffers
-      .slice(0, 12)
-      .map((o, idx) => ({
-        id: sanitizeId(o.id || `offer_${idx + 1}_${Date.now()}`),
-        instrument: (o.instrument || 'Piano').trim().slice(0, 80) || 'Piano',
-        title: (o.title || `Programa Musical ${idx + 1}`).trim().slice(0, 120),
-        level: (['Iniciación', 'Básico', 'Intermedio', 'Avanzado'].includes(o.level)
-          ? o.level
-          : 'Básico') as AcademicOfferItem['level'],
-        ageRange: (o.ageRange || '6 a 12 años').trim().slice(0, 40) || '6 a 12 años',
-        description: (o.description || '').trim().slice(0, 600),
-        modules: (Array.isArray(o.modules) ? o.modules : [])
-          .slice(0, 20)
-          .filter((m) => m.title.trim().length > 0 || m.objective.trim().length > 0)
-          .map((m, mIdx) => ({
-            title: (m.title || `Módulo ${mIdx + 1}`).trim().slice(0, 120),
-            objective: (m.objective || '').trim().slice(0, 250),
-            repertoire: (m.repertoire || '').trim().slice(0, 150),
-          })),
-      }))
-      .filter((o) => o.title.length >= 2);
-
-    if (cleanOffers.length === 0) {
-      return { error: 'Debes mantener al menos 1 tarjeta de programa en Oferta académica.' };
+      return { error: 'Debes mantener al menos 1 diapositiva en la web pública.' };
     }
 
     const ensureMin2 = (val: string | undefined, fallback: string, maxLen: number) => {
       const cleaned = (val || '').trim().slice(0, maxLen);
       return cleaned.length >= 2 ? cleaned : fallback;
     };
+
+    const cleanStats = [0, 1, 2].map((i) => ({
+      value: (webForm.heroStats?.[i]?.value || DEFAULT_SITE_CONFIG.heroStats[i].value)
+        .trim()
+        .slice(0, 24),
+      label: (webForm.heroStats?.[i]?.label || DEFAULT_SITE_CONFIG.heroStats[i].label)
+        .trim()
+        .slice(0, 60),
+    }));
+
+    const existingOffers =
+      Array.isArray(webForm.academicOffers) && webForm.academicOffers.length > 0
+        ? webForm.academicOffers
+            .slice(0, 12)
+            .filter((o) => (o.title || '').trim().length >= 2)
+        : undefined;
 
     const payload = {
       id: 'landing',
@@ -1170,29 +1124,39 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         (webForm.navPreEnrollLabel || DEFAULT_SITE_CONFIG.navPreEnrollLabel)
           .trim()
           .slice(0, 40) || DEFAULT_SITE_CONFIG.navPreEnrollLabel,
-      heroEyebrow: webForm.heroEyebrow.trim().slice(0, 140),
-      heroTitle: ensureMin2(webForm.heroTitle, DEFAULT_SITE_CONFIG.heroTitle, 200),
-      heroSubtitle: webForm.heroSubtitle.trim().slice(0, 600),
+      heroEyebrow: (webForm.heroEyebrow ?? DEFAULT_ONLINE_COPY.heroEyebrow).trim().slice(0, 140),
+      heroTitle: ensureMin2(webForm.heroTitle, DEFAULT_ONLINE_COPY.heroTitle, 200),
+      heroSubtitle: (webForm.heroSubtitle ?? DEFAULT_ONLINE_COPY.heroSubtitle)
+        .trim()
+        .slice(0, 600),
       heroPrimaryCta:
-        (webForm.heroPrimaryCta || DEFAULT_SITE_CONFIG.heroPrimaryCta).trim().slice(0, 60) ||
-        DEFAULT_SITE_CONFIG.heroPrimaryCta,
+        (webForm.heroPrimaryCta || DEFAULT_ONLINE_COPY.heroPrimaryCta).trim().slice(0, 60) ||
+        DEFAULT_ONLINE_COPY.heroPrimaryCta,
       heroSecondaryCta:
         (webForm.heroSecondaryCta || DEFAULT_SITE_CONFIG.heroSecondaryCta)
           .trim()
           .slice(0, 60) || DEFAULT_SITE_CONFIG.heroSecondaryCta,
       heroStats: cleanStats,
       slides: cleanSlides,
-      offerEyebrow: webForm.offerEyebrow.trim().slice(0, 80),
-      offerTitle: ensureMin2(webForm.offerTitle, DEFAULT_SITE_CONFIG.offerTitle, 120),
-      offerDescription: webForm.offerDescription.trim().slice(0, 400),
-      academicOffers: cleanOffers,
-      branchesEyebrow: webForm.branchesEyebrow.trim().slice(0, 80),
+      offerEyebrow: (webForm.offerEyebrow || DEFAULT_SITE_CONFIG.offerEyebrow).trim().slice(0, 80),
+      offerTitle: ensureMin2(webForm.offerTitle, DEFAULT_ONLINE_COPY.offerTitle, 120),
+      offerDescription: (webForm.offerDescription ?? DEFAULT_ONLINE_COPY.offerDescription)
+        .trim()
+        .slice(0, 400),
+      ...(existingOffers && existingOffers.length > 0 ? { academicOffers: existingOffers } : {}),
+      branchesEyebrow: (webForm.branchesEyebrow || DEFAULT_SITE_CONFIG.branchesEyebrow)
+        .trim()
+        .slice(0, 80),
       branchesTitle: ensureMin2(webForm.branchesTitle, DEFAULT_SITE_CONFIG.branchesTitle, 120),
-      branchesDescription: webForm.branchesDescription.trim().slice(0, 400),
-      branchScheduleLabel: webForm.branchScheduleLabel.trim().slice(0, 120),
-      preEnrollEyebrow: webForm.preEnrollEyebrow.trim().slice(0, 80),
+      branchesDescription: (webForm.branchesDescription || DEFAULT_SITE_CONFIG.branchesDescription)
+        .trim()
+        .slice(0, 400),
+      branchScheduleLabel: (webForm.branchScheduleLabel || DEFAULT_SITE_CONFIG.branchScheduleLabel)
+        .trim()
+        .slice(0, 120),
+      preEnrollEyebrow: (webForm.preEnrollEyebrow || '').trim().slice(0, 80),
       preEnrollTitle: ensureMin2(webForm.preEnrollTitle, DEFAULT_SITE_CONFIG.preEnrollTitle, 120),
-      preEnrollDescription: webForm.preEnrollDescription.trim().slice(0, 400),
+      preEnrollDescription: (webForm.preEnrollDescription || '').trim().slice(0, 400),
       preEnrollButtonText:
         (webForm.preEnrollButtonText || DEFAULT_SITE_CONFIG.preEnrollButtonText)
           .trim()
@@ -1207,7 +1171,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
         DEFAULT_SITE_CONFIG.afternoonShiftLabel,
         80
       ),
-      footerText: webForm.footerText.trim().slice(0, 160),
+      footerText: (webForm.footerText || DEFAULT_SITE_CONFIG.footerText).trim().slice(0, 160),
       holidayTheme: (overrideThemeId ?? webForm.holidayTheme ?? 'default') as SalvadoranThemeId,
     };
 
@@ -1283,7 +1247,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     try {
       await deleteDoc(doc(db, 'site_config', 'landing'));
       applySalvadoranThemeToDocument('default');
-      setWebForm({ ...DEFAULT_SITE_CONFIG, holidayTheme: 'default' });
+      setWebForm(extractOnlineLandingState(null));
       setHasCustomWebConfig(false);
       setConfirmResetWeb(false);
       setFeedback('La página web pública y la paleta institucional fueron restauradas.');
@@ -3021,10 +2985,23 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               </form>
 
               <div className="lg:col-span-7 min-w-0 bg-white border border-epm-border rounded-xl overflow-hidden">
-                <div className="px-4 sm:px-6 py-4 border-b border-epm-border">
-                  <h2 className="text-base font-semibold">
-                    Preinscripciones de visitantes ({preEnrollments.length})
-                  </h2>
+                <div className="px-4 sm:px-6 py-4 border-b border-epm-border flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-semibold">
+                      Preinscripciones ({preEnrollments.length})
+                    </h2>
+                    <p className="text-xs text-epm-muted mt-0.5">
+                      Incluye inscripciones online y preinscripciones presenciales internas.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreEnrollModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Nueva preinscripción</span>
+                  </button>
                 </div>
                 {preEnrollments.length === 0 ? (
                   <div className="p-6 text-sm text-epm-muted">
@@ -4106,12 +4083,12 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
               <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base font-serif font-semibold">
-                    Editor de la Página Web Inicial (pública)
+                    Editor de la Página Web Pública
                   </h2>
                   <p className="text-xs text-epm-muted mt-0.5">
-                    Personaliza todos los textos, logo, galería de instalaciones, oferta académica y formulario visibles antes de iniciar sesión.{' '}
+                    Personaliza la ambientación global, logo, nombre, diapositivas a pantalla completa, textos de Inscripción Online y la sección de preinscripción interna.{' '}
                     <span className="font-medium text-epm-ink">
-                      Estado: {hasCustomWebConfig ? 'Configuración personalizada publicada' : 'Textos originales institucionales'}
+                      Estado: {hasCustomWebConfig ? 'Configuración personalizada publicada' : 'Textos e imágenes originales'}
                     </span>
                   </p>
                 </div>
@@ -4157,17 +4134,17 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                 </div>
               </div>
 
-              {/* Section 0: Paleta de Colores y Festividades de El Salvador */}
+              {/* Ambientación Global: Paleta de Colores y Festividades de El Salvador */}
               <HolidayThemePanel
                 activeThemeId={webForm.holidayTheme || 'default'}
                 busy={busy}
                 onApplyTheme={handleApplyHolidayTheme}
               />
 
-              {/* Section 1: Header & Brand */}
+              {/* 1. Marca, Logo y Botón / Modal de Inscripción Online */}
               <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
                 <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
-                  1. Encabezado, Marca y Menú Superior
+                  1. Marca, Logo y Botón de Inscripción Online
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -4182,15 +4159,18 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Texto del botón de acceso</label>
+                    <label className="block text-xs font-medium mb-1">
+                      Texto del botón principal en las diapositivas
+                    </label>
                     <input
                       type="text"
                       required
                       maxLength={60}
-                      value={webForm.loginButtonText}
+                      value={webForm.heroPrimaryCta}
                       onChange={(e) =>
-                        setWebForm((p) => ({ ...p, loginButtonText: e.target.value }))
+                        setWebForm((p) => ({ ...p, heroPrimaryCta: e.target.value }))
                       }
+                      placeholder={DEFAULT_ONLINE_COPY.heroPrimaryCta}
                       className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
@@ -4201,7 +4181,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   <img
                     src={webForm.logoUrl || DEFAULT_SITE_CONFIG.logoUrl}
                     alt="Vista previa logo"
-                    className="w-14 h-14 object-contain bg-white border border-epm-border rounded-lg p-1.5 shrink-0"
+                    className="w-14 h-14 object-contain bg-[#1a1614] border border-epm-border rounded-lg p-1.5 shrink-0"
                     referrerPolicy="no-referrer"
                   />
                   <div className="w-full sm:w-auto sm:flex-1 min-w-0 space-y-2">
@@ -4227,6 +4207,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           onChange={(e) => {
                             const f = e.target.files?.[0];
                             if (f) void handleUploadSiteLogo(f);
+                            e.target.value = '';
                           }}
                         />
                       </label>
@@ -4243,189 +4224,109 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                   </div>
                 </div>
 
-                {/* Top Menu Labels */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* Modal de Inscripción Online e Indicación Wompi */}
+                <div className="pt-4 border-t border-epm-border space-y-4">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Enlace 1 (Oferta)</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={40}
-                      value={webForm.navOfferLabel}
-                      onChange={(e) =>
-                        setWebForm((p) => ({ ...p, navOfferLabel: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
-                    />
+                    <h4 className="text-sm font-semibold text-epm-ink">
+                      Ventana de Inscripción Online y Aviso de Pago (Wompi)
+                    </h4>
+                    <p className="text-xs text-epm-muted mt-0.5">
+                      Estos textos aparecen al presionar el botón principal de la web pública.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        Etiqueta superior del formulario
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={140}
+                        value={webForm.heroEyebrow}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, heroEyebrow: e.target.value }))
+                        }
+                        placeholder={DEFAULT_ONLINE_COPY.heroEyebrow}
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        Título del formulario
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={200}
+                        value={webForm.heroTitle}
+                        onChange={(e) =>
+                          setWebForm((p) => ({ ...p, heroTitle: e.target.value }))
+                        }
+                        placeholder={DEFAULT_ONLINE_COPY.heroTitle}
+                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Enlace 2 (Galería)</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={40}
-                      value={webForm.navFacilitiesLabel}
-                      onChange={(e) =>
-                        setWebForm((p) => ({ ...p, navFacilitiesLabel: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Enlace 3 (Sucursales)</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={40}
-                      value={webForm.navBranchesLabel}
-                      onChange={(e) =>
-                        setWebForm((p) => ({ ...p, navBranchesLabel: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Enlace 4 (Preinscripción)</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={40}
-                      value={webForm.navPreEnrollLabel}
-                      onChange={(e) =>
-                        setWebForm((p) => ({ ...p, navPreEnrollLabel: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 2: Hero & Metrics */}
-              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
-                <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
-                  2. Portada Principal (Inicio) y Métricas Destacadas
-                </h3>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Etiqueta superior (subtítulo corto)</label>
-                    <input
-                      type="text"
-                      maxLength={140}
-                      value={webForm.heroEyebrow}
-                      onChange={(e) => setWebForm((p) => ({ ...p, heroEyebrow: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Título principal de portada</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={200}
-                      value={webForm.heroTitle}
-                      onChange={(e) => setWebForm((p) => ({ ...p, heroTitle: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Descripción de bienvenida</label>
+                    <label className="block text-xs font-medium mb-1">
+                      Descripción del formulario
+                    </label>
                     <textarea
-                      rows={3}
+                      rows={2}
                       maxLength={600}
                       value={webForm.heroSubtitle}
-                      onChange={(e) => setWebForm((p) => ({ ...p, heroSubtitle: e.target.value }))}
+                      onChange={(e) =>
+                        setWebForm((p) => ({ ...p, heroSubtitle: e.target.value }))
+                      }
+                      placeholder={DEFAULT_ONLINE_COPY.heroSubtitle}
                       className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-medium mb-1">Botón primario (Preinscripción)</label>
+                      <label className="block text-xs font-medium mb-1">
+                        Título de indicación de pago (Wompi)
+                      </label>
                       <input
                         type="text"
                         required
-                        maxLength={60}
-                        value={webForm.heroPrimaryCta}
+                        maxLength={120}
+                        value={webForm.offerTitle}
                         onChange={(e) =>
-                          setWebForm((p) => ({ ...p, heroPrimaryCta: e.target.value }))
+                          setWebForm((p) => ({ ...p, offerTitle: e.target.value }))
                         }
+                        placeholder={DEFAULT_ONLINE_COPY.offerTitle}
                         className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">Botón secundario (Oferta)</label>
+                      <label className="block text-xs font-medium mb-1">
+                        Texto de indicación de pago (Wompi)
+                      </label>
                       <input
                         type="text"
-                        required
-                        maxLength={60}
-                        value={webForm.heroSecondaryCta}
+                        maxLength={400}
+                        value={webForm.offerDescription}
                         onChange={(e) =>
-                          setWebForm((p) => ({ ...p, heroSecondaryCta: e.target.value }))
+                          setWebForm((p) => ({ ...p, offerDescription: e.target.value }))
                         }
+                        placeholder={DEFAULT_ONLINE_COPY.offerDescription}
                         className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                       />
                     </div>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium mb-2">3 Bloques de Métricas en Portada</p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {[0, 1, 2].map((idx) => (
-                      <div
-                        key={idx}
-                        className="bg-epm-canvas border border-epm-border rounded-lg p-3 space-y-2"
-                      >
-                        <input
-                          type="text"
-                          required
-                          maxLength={24}
-                          value={webForm.heroStats[idx]?.value || ''}
-                          onChange={(e) =>
-                            setWebForm((p) => {
-                              const nextStats = [...p.heroStats];
-                              nextStats[idx] = {
-                                value: e.target.value,
-                                label: nextStats[idx]?.label || '',
-                              };
-                              return { ...p, heroStats: nextStats };
-                            })
-                          }
-                          placeholder="Dato (ej. 2, 30 min, L-V)"
-                          className="w-full px-2.5 py-1.5 text-sm font-serif font-semibold bg-white border border-epm-border rounded"
-                        />
-                        <input
-                          type="text"
-                          required
-                          maxLength={60}
-                          value={webForm.heroStats[idx]?.label || ''}
-                          onChange={(e) =>
-                            setWebForm((p) => {
-                              const nextStats = [...p.heroStats];
-                              nextStats[idx] = {
-                                value: nextStats[idx]?.value || '',
-                                label: e.target.value,
-                              };
-                              return { ...p, heroStats: nextStats };
-                            })
-                          }
-                          placeholder="Descripción corta"
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded"
-                        />
-                      </div>
-                    ))}
                   </div>
                 </div>
               </div>
 
-              {/* Section 3: Slideshow / Instalaciones */}
+              {/* 2. Diapositivas de la Web Pública (Curso Online de Teclado) */}
               <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-epm-border pb-3">
                   <div>
                     <h3 className="text-base font-serif font-semibold">
-                      3. Carrusel de Instalaciones y Fotografías ({webForm.slides.length}/8)
+                      2. Diapositivas de la Web Pública ({webForm.slides.length}/8)
                     </h3>
-                    <p className="text-xs text-epm-muted">
-                      Edita las fotografías, títulos y descripciones que rotan en la portada inicial.
+                    <p className="text-xs text-epm-muted mt-0.5">
+                      Edita las imágenes y textos que ven los visitantes en pantalla completa (adaptados para celular y computadora).
                     </p>
                   </div>
                   {webForm.slides.length < 8 && (
@@ -4437,819 +4338,507 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                           slides: [
                             ...p.slides,
                             {
-                              id: `slide_${Date.now()}`,
-                              title: 'Nueva aula o actividad',
-                              location: 'Sede EPM',
-                              caption: 'Descripción de la fotografía institucional.',
-                              imageUrl: DEFAULT_SITE_CONFIG.slides[0].imageUrl,
+                              id: `curso-online-${Date.now()}`,
+                              mode: 'online_course',
+                              imageUrl: DEFAULT_ONLINE_COURSE_SLIDES[0].imageUrl,
+                              imagePositionClass: 'object-center',
+                              location: 'Curso Online de Teclado',
+                              title: `Nueva diapositiva ${p.slides.length + 1}`,
+                              caption: 'Escribe aquí el mensaje principal para los visitantes.',
+                              summaryLine: '',
                             },
                           ],
                         }))
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Agregar fotografía
+                      Agregar diapositiva
                     </button>
                   )}
                 </div>
 
-                <div className="space-y-4">
-                  {webForm.slides.map((slide, idx) => (
-                    <div
-                      key={slide.id || idx}
-                      className="border border-epm-border bg-epm-canvas rounded-xl p-4 flex flex-col md:flex-row gap-4 items-start"
-                    >
-                      <div className="w-full md:w-48 shrink-0 space-y-2">
-                        <img
-                          src={slide.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl}
-                          alt={slide.title}
-                          className="w-full aspect-[16/10] object-cover rounded-lg border border-epm-border bg-white"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <label className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-epm-border rounded-lg hover:bg-epm-surface-soft cursor-pointer">
-                            <ImagePlus className="w-3.5 h-3.5 text-epm-accent shrink-0" />
-                            <span>Subir foto</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) handleUploadSlideImage(idx, f);
-                                e.target.value = '';
-                              }}
-                            />
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSlideCropDraft({
-                                index: idx,
-                                imageSrc: slide.imageUrl || DEFAULT_SITE_CONFIG.slides[0].imageUrl,
-                                title: slide.title || `Fotografía ${idx + 1}`,
-                              })
-                            }
-                            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-white border border-epm-border rounded-lg hover:bg-epm-surface-soft cursor-pointer"
-                            title="Ajustar encuadre en el cuadro"
-                          >
-                            <Crop className="w-3.5 h-3.5 text-epm-ink shrink-0" />
-                            <span>Ajustar</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex-1 w-full space-y-2.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="block text-[11px] font-medium mb-0.5">
-                              Título de la diapositiva
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              maxLength={100}
-                              value={slide.title}
-                              onChange={(e) =>
-                                setWebForm((p) => ({
-                                  ...p,
-                                  slides: p.slides.map((item, i) =>
-                                    i === idx ? { ...item, title: e.target.value } : item
-                                  ),
-                                }))
-                              }
-                              className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-medium mb-0.5">
-                              Ubicación / etiqueta
-                            </label>
-                            <input
-                              type="text"
-                              maxLength={80}
-                              value={slide.location}
-                              onChange={(e) =>
-                                setWebForm((p) => ({
-                                  ...p,
-                                  slides: p.slides.map((item, i) =>
-                                    i === idx ? { ...item, location: e.target.value } : item
-                                  ),
-                                }))
-                              }
-                              className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[11px] font-medium mb-0.5">
-                            Descripción breve
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={260}
-                            value={slide.caption}
-                            onChange={(e) =>
-                              setWebForm((p) => ({
-                                ...p,
-                                slides: p.slides.map((item, i) =>
-                                  i === idx ? { ...item, caption: e.target.value } : item
-                                ),
-                              }))
-                            }
-                            className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
-                          />
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input
-                            type="text"
-                            maxLength={140000}
-                            value={slide.imageUrl}
-                            onChange={(e) =>
-                              setWebForm((p) => ({
-                                ...p,
-                                slides: p.slides.map((item, i) =>
-                                  i === idx ? { ...item, imageUrl: e.target.value } : item
-                                ),
-                              }))
-                            }
-                            placeholder="Ruta o URL de la imagen"
-                            className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 text-[11px] font-mono bg-white border border-epm-border rounded-lg"
-                          />
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() =>
-                              setWebForm((p) => {
-                                const next = [...p.slides];
-                                [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-                                return { ...p, slides: next };
-                              })
-                            }
-                            className="p-1.5 bg-white border border-epm-border rounded-lg disabled:opacity-40 cursor-pointer"
-                            title="Subir orden"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === webForm.slides.length - 1}
-                            onClick={() =>
-                              setWebForm((p) => {
-                                const next = [...p.slides];
-                                [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
-                                return { ...p, slides: next };
-                              })
-                            }
-                            className="p-1.5 bg-white border border-epm-border rounded-lg disabled:opacity-40 cursor-pointer"
-                            title="Bajar orden"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          {webForm.slides.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setWebForm((p) => ({
-                                  ...p,
-                                  slides: p.slides.filter((_, i) => i !== idx),
-                                }))
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-epm-accent bg-white border border-epm-border rounded-lg hover:bg-red-50 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Quitar
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Section 4: Oferta Académica y Tarjetas de Programas */}
-              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-epm-border pb-3">
-                  <div>
-                    <h3 className="text-base font-serif font-semibold">
-                      4. Sección Oferta Académica y Programas ({editableAcademicOffers.length}/12)
-                    </h3>
-                    <p className="text-xs text-epm-muted">
-                      Edita el encabezado, las tarjetas de instrumentos/programas y los módulos de su plan de estudios visibles al visitante.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {activeStudyPlansAsOffers.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setWebForm((p) => ({
-                            ...p,
-                            academicOffers: activeStudyPlansAsOffers,
-                          }))
-                        }
-                        className="px-3 py-1.5 text-xs border border-epm-border bg-epm-canvas rounded-lg hover:bg-white cursor-pointer"
-                      >
-                        Sincronizar con Planes de estudio
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setWebForm((p) => ({
-                          ...p,
-                          academicOffers: DEFAULT_ACADEMIC_OFFERS,
-                        }))
-                      }
-                      className="px-3 py-1.5 text-xs border border-epm-border bg-epm-canvas rounded-lg hover:bg-white cursor-pointer"
-                    >
-                      Restaurar 4 tarjetas base
-                    </button>
-                    {editableAcademicOffers.length < 12 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const newIdx = editableAcademicOffers.length;
-                          updateWebOffers((prev) => [
-                            ...prev,
-                            {
-                              id: `offer_${Date.now()}`,
-                              instrument: 'Piano',
-                              title: 'Nuevo Programa Musical',
-                              level: 'Básico',
-                              ageRange: '6 a 12 años',
-                              description: 'Descripción general del programa y objetivos formativos.',
-                              modules: [
-                                {
-                                  title: 'Módulo inicial',
-                                  objective: 'Fundamentos técnicos y lectura musical.',
-                                  repertoire: 'Repertorio formativo',
-                                },
-                              ],
-                            },
-                          ]);
-                          setExpandedOfferEditorIdx(newIdx);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Agregar programa
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Etiqueta superior</label>
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={webForm.offerEyebrow}
-                      onChange={(e) => setWebForm((p) => ({ ...p, offerEyebrow: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Título de sección</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={120}
-                      value={webForm.offerTitle}
-                      onChange={(e) => setWebForm((p) => ({ ...p, offerTitle: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Descripción general</label>
-                    <input
-                      type="text"
-                      maxLength={400}
-                      value={webForm.offerDescription}
-                      onChange={(e) =>
-                        setWebForm((p) => ({ ...p, offerDescription: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                </div>
-
-                <datalist id="epm-instruments-datalist">
-                  {INSTRUMENTS_LIST.map((inst) => (
-                    <option key={inst} value={inst} />
-                  ))}
-                </datalist>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-epm-border">
-                  {editableAcademicOffers.map((offer, idx) => {
-                    const modulesExpanded = expandedOfferEditorIdx === idx;
+                <div className="space-y-5">
+                  {webForm.slides.map((slide, idx) => {
+                    const resolvedPreview = resolveCourseSlideImage(slide.imageUrl);
+                    const defaultToken = getDefaultSlideImageToken(slide.id);
+                    const highlights = Array.isArray(slide.highlights) ? slide.highlights : [];
                     return (
                       <div
-                        key={offer.id || idx}
-                        className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-3 min-w-0"
+                        key={slide.id || idx}
+                        className="border border-epm-border rounded-xl bg-epm-canvas/60 p-4 sm:p-5 space-y-4"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-epm-border">
-                          <span className="text-xs font-semibold text-epm-ink">
-                            Tarjeta {idx + 1} · {offer.instrument || 'Programa'}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-epm-border/80">
+                          <span className="text-xs font-mono font-semibold text-epm-ink uppercase tracking-wide">
+                            Diapositiva {String(idx + 1).padStart(2, '0')} de {String(webForm.slides.length).padStart(2, '0')}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               disabled={idx === 0}
                               onClick={() =>
-                                updateWebOffers((prev) => {
-                                  const next = [...prev];
+                                setWebForm((p) => {
+                                  const next = [...p.slides];
                                   [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-                                  return next;
+                                  return { ...p, slides: next };
                                 })
                               }
-                              className="p-1 bg-white border border-epm-border rounded disabled:opacity-40 cursor-pointer"
-                              title="Subir orden"
+                              title="Subir diapositiva"
+                              className="p-1.5 border border-epm-border bg-white rounded-lg disabled:opacity-40 hover:bg-epm-canvas cursor-pointer"
                             >
                               <ArrowUp className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
-                              disabled={idx === editableAcademicOffers.length - 1}
+                              disabled={idx === webForm.slides.length - 1}
                               onClick={() =>
-                                updateWebOffers((prev) => {
-                                  const next = [...prev];
+                                setWebForm((p) => {
+                                  const next = [...p.slides];
                                   [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
-                                  return next;
+                                  return { ...p, slides: next };
                                 })
                               }
-                              className="p-1 bg-white border border-epm-border rounded disabled:opacity-40 cursor-pointer"
-                              title="Bajar orden"
+                              title="Bajar diapositiva"
+                              className="p-1.5 border border-epm-border bg-white rounded-lg disabled:opacity-40 hover:bg-epm-canvas cursor-pointer"
                             >
                               <ArrowDown className="w-3.5 h-3.5" />
                             </button>
-                            {editableAcademicOffers.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  updateWebOffers((prev) => prev.filter((_, i) => i !== idx));
-                                  if (expandedOfferEditorIdx === idx) {
-                                    setExpandedOfferEditorIdx(null);
-                                  }
-                                }}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-epm-accent bg-white border border-epm-border rounded hover:bg-red-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                Quitar
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                          <div>
-                            <label className="block text-[11px] font-medium mb-0.5">
-                              Instrumento / Área
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              list="epm-instruments-datalist"
-                              maxLength={80}
-                              value={offer.instrument}
-                              onChange={(e) =>
-                                updateWebOffers((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx ? { ...item, instrument: e.target.value } : item
-                                  )
-                                )
-                              }
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-medium mb-0.5">Nivel</label>
-                            <select
-                              value={offer.level}
-                              onChange={(e) =>
-                                updateWebOffers((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx
-                                      ? {
-                                          ...item,
-                                          level: e.target.value as AcademicOfferItem['level'],
-                                        }
-                                      : item
-                                  )
-                                )
-                              }
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
-                            >
-                              <option value="Iniciación">Iniciación</option>
-                              <option value="Básico">Básico</option>
-                              <option value="Intermedio">Intermedio</option>
-                              <option value="Avanzado">Avanzado</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-medium mb-0.5">Edades</label>
-                            <input
-                              type="text"
-                              required
-                              maxLength={40}
-                              value={offer.ageRange}
-                              onChange={(e) =>
-                                updateWebOffers((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx ? { ...item, ageRange: e.target.value } : item
-                                  )
-                                )
-                              }
-                              placeholder="Ej. 6 a 12 años"
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[11px] font-medium mb-0.5">
-                            Título del programa
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            maxLength={120}
-                            value={offer.title}
-                            onChange={(e) =>
-                              updateWebOffers((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx ? { ...item, title: e.target.value } : item
-                                )
-                              )
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-epm-border rounded-lg"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-[11px] font-medium mb-0.5">
-                            Descripción de la tarjeta
-                          </label>
-                          <textarea
-                            rows={2}
-                            maxLength={600}
-                            value={offer.description}
-                            onChange={(e) =>
-                              updateWebOffers((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx ? { ...item, description: e.target.value } : item
-                                )
-                              )
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
-                          />
-                        </div>
-
-                        <div className="pt-2 border-t border-epm-border flex flex-wrap items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedOfferEditorIdx(modulesExpanded ? null : idx)
-                            }
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-epm-accent hover:underline cursor-pointer"
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            {modulesExpanded
-                              ? `Ocultar módulos (${offer.modules.length})`
-                              : `Editar módulos de "Ver plan de estudios" (${offer.modules.length})`}
-                          </button>
-                          <span className="text-[11px] text-epm-muted">
-                            Preinscribirse en {offer.instrument || '...'}
-                          </span>
-                        </div>
-
-                        {modulesExpanded && (
-                          <div className="pt-2 space-y-2 border-t border-epm-border">
-                            {offer.modules.map((mod, mIdx) => (
-                              <div
-                                key={mIdx}
-                                className="bg-white border border-epm-border rounded-lg p-2.5 space-y-1.5"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-mono text-epm-muted">
-                                    Módulo {mIdx + 1}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      updateWebOffers((prev) =>
-                                        prev.map((item, i) =>
-                                          i === idx
-                                            ? {
-                                                ...item,
-                                                modules: item.modules.filter((_, mi) => mi !== mIdx),
-                                              }
-                                            : item
-                                        )
-                                      )
-                                    }
-                                    className="text-red-700 hover:text-red-900 cursor-pointer"
-                                    title="Eliminar módulo"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                                <input
-                                  type="text"
-                                  maxLength={120}
-                                  value={mod.title}
-                                  onChange={(e) =>
-                                    updateWebOffers((prev) =>
-                                      prev.map((item, i) =>
-                                        i === idx
-                                          ? {
-                                              ...item,
-                                              modules: item.modules.map((m, mi) =>
-                                                mi === mIdx ? { ...m, title: e.target.value } : m
-                                              ),
-                                            }
-                                          : item
-                                      )
-                                    )
-                                  }
-                                  placeholder="Título del módulo"
-                                  className="w-full px-2 py-1 text-xs bg-epm-canvas border border-epm-border rounded"
-                                />
-                                <input
-                                  type="text"
-                                  maxLength={250}
-                                  value={mod.objective}
-                                  onChange={(e) =>
-                                    updateWebOffers((prev) =>
-                                      prev.map((item, i) =>
-                                        i === idx
-                                          ? {
-                                              ...item,
-                                              modules: item.modules.map((m, mi) =>
-                                                mi === mIdx
-                                                  ? { ...m, objective: e.target.value }
-                                                  : m
-                                              ),
-                                            }
-                                          : item
-                                      )
-                                    )
-                                  }
-                                  placeholder="Objetivo pedagógico"
-                                  className="w-full px-2 py-1 text-xs bg-epm-canvas border border-epm-border rounded"
-                                />
-                                <input
-                                  type="text"
-                                  maxLength={150}
-                                  value={mod.repertoire}
-                                  onChange={(e) =>
-                                    updateWebOffers((prev) =>
-                                      prev.map((item, i) =>
-                                        i === idx
-                                          ? {
-                                              ...item,
-                                              modules: item.modules.map((m, mi) =>
-                                                mi === mIdx
-                                                  ? { ...m, repertoire: e.target.value }
-                                                  : m
-                                              ),
-                                            }
-                                          : item
-                                      )
-                                    )
-                                  }
-                                  placeholder="Repertorio"
-                                  className="w-full px-2 py-1 text-xs bg-epm-canvas border border-epm-border rounded"
-                                />
-                              </div>
-                            ))}
-                            {offer.modules.length < 20 && (
+                            {webForm.slides.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() =>
-                                  updateWebOffers((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx
-                                        ? {
-                                            ...item,
-                                            modules: [
-                                              ...item.modules,
-                                              { title: '', objective: '', repertoire: '' },
-                                            ],
-                                          }
-                                        : item
-                                    )
-                                  )
+                                  setWebForm((p) => ({
+                                    ...p,
+                                    slides: p.slides.filter((_, i) => i !== idx),
+                                  }))
                                 }
-                                className="inline-flex items-center gap-1 text-xs font-medium text-epm-accent hover:underline cursor-pointer"
+                                title="Eliminar diapositiva"
+                                className="p-1.5 border border-red-200 bg-white text-red-700 rounded-lg hover:bg-red-50 cursor-pointer"
                               >
-                                <Plus className="w-3.5 h-3.5" />
-                                Agregar módulo
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             )}
                           </div>
-                        )}
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                          {/* Preview & Image controls */}
+                          <div className="lg:col-span-5 space-y-3">
+                            <div className="relative aspect-video rounded-xl overflow-hidden bg-[#14110F] border border-epm-border">
+                              <img
+                                src={resolvedPreview}
+                                alt={slide.title || `Diapositiva ${idx + 1}`}
+                                referrerPolicy="no-referrer"
+                                className={`w-full h-full object-cover ${slide.imagePositionClass || 'object-center'}`}
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-3.5">
+                                {slide.location && (
+                                  <p className="text-[10px] uppercase tracking-wider text-white/80 truncate">
+                                    {slide.location}
+                                  </p>
+                                )}
+                                <p className="text-sm font-serif font-semibold text-white leading-tight line-clamp-2">
+                                  {slide.title || `Diapositiva ${idx + 1}`}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer">
+                                <ImagePlus className="w-3.5 h-3.5" />
+                                Subir foto
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) handleUploadSlideImage(idx, f);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSlideCropDraft({
+                                    index: idx,
+                                    imageSrc: resolvedPreview,
+                                    title: slide.title || `Diapositiva ${idx + 1}`,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-epm-border bg-white text-epm-ink rounded-lg hover:bg-epm-canvas cursor-pointer"
+                              >
+                                <Crop className="w-3.5 h-3.5" />
+                                Ajustar
+                              </button>
+                              {defaultToken && slide.imageUrl !== defaultToken && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setWebForm((p) => ({
+                                      ...p,
+                                      slides: p.slides.map((s, i) =>
+                                        i === idx ? { ...s, imageUrl: defaultToken } : s
+                                      ),
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs border border-epm-border bg-white rounded-lg hover:bg-epm-canvas cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  Imagen original
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-medium text-epm-muted">
+                                Enlace de imagen (URL) o imagen integrada
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={140000}
+                                value={slide.imageUrl}
+                                onChange={(e) =>
+                                  setWebForm((p) => ({
+                                    ...p,
+                                    slides: p.slides.map((s, i) =>
+                                      i === idx ? { ...s, imageUrl: e.target.value } : s
+                                    ),
+                                  }))
+                                }
+                                placeholder="https://..."
+                                className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-medium text-epm-muted">
+                                Encuadre de la foto
+                              </label>
+                              <select
+                                value={slide.imagePositionClass || 'object-center'}
+                                onChange={(e) =>
+                                  setWebForm((p) => ({
+                                    ...p,
+                                    slides: p.slides.map((s, i) =>
+                                      i === idx ? { ...s, imagePositionClass: e.target.value } : s
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-3 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
+                              >
+                                <option value="object-center">Centrado</option>
+                                <option value="object-[78%_35%] md:object-center">Enfocar derecha en celular / centro en PC</option>
+                                <option value="object-[center_25%] md:object-[center_30%]">Enfocar parte superior (rostros)</option>
+                                <option value="object-top">Arriba</option>
+                                <option value="object-bottom">Abajo</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          {/* Texts & optional highlights */}
+                          <div className="lg:col-span-7 space-y-3.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs font-medium mb-1">
+                                  Etiqueta superior (pequeña)
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={80}
+                                  value={slide.location}
+                                  onChange={(e) =>
+                                    setWebForm((p) => ({
+                                      ...p,
+                                      slides: p.slides.map((s, i) =>
+                                        i === idx ? { ...s, location: e.target.value } : s
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="Ej. EPM ONLINE · Curso virtual"
+                                  className="w-full px-3 py-2 text-sm bg-white border border-epm-border rounded-lg"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-medium mb-1">
+                                  Línea resumen inferior (opcional)
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={140}
+                                  value={slide.summaryLine || ''}
+                                  onChange={(e) =>
+                                    setWebForm((p) => ({
+                                      ...p,
+                                      slides: p.slides.map((s, i) =>
+                                        i === idx ? { ...s, summaryLine: e.target.value } : s
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="Ej. 48 clases · 12 módulos · Calificación personalizada"
+                                  className="w-full px-3 py-2 text-sm bg-white border border-epm-border rounded-lg"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium mb-1">
+                                Título principal de la diapositiva
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                maxLength={120}
+                                value={slide.title}
+                                onChange={(e) =>
+                                  setWebForm((p) => ({
+                                    ...p,
+                                    slides: p.slides.map((s, i) =>
+                                      i === idx ? { ...s, title: e.target.value } : s
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-3 py-2 text-sm bg-white border border-epm-border rounded-lg"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium mb-1">
+                                Descripción principal
+                              </label>
+                              <textarea
+                                rows={3}
+                                maxLength={320}
+                                value={slide.caption}
+                                onChange={(e) =>
+                                  setWebForm((p) => ({
+                                    ...p,
+                                    slides: p.slides.map((s, i) =>
+                                      i === idx ? { ...s, caption: e.target.value } : s
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-3 py-2 text-sm bg-white border border-epm-border rounded-lg"
+                              />
+                            </div>
+
+                            {/* Optional highlights (e.g. 1 escala / 2 acordes / Solfeo) */}
+                            <div className="pt-2 border-t border-epm-border/70 space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="text-xs font-medium text-epm-ink">
+                                  Puntos destacados en columnas (opcional, máx. 4)
+                                </label>
+                                {highlights.length < 4 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setWebForm((p) => ({
+                                        ...p,
+                                        slides: p.slides.map((s, i) =>
+                                          i === idx
+                                            ? {
+                                                ...s,
+                                                highlights: [
+                                                  ...(Array.isArray(s.highlights)
+                                                    ? s.highlights
+                                                    : []),
+                                                  { value: '', label: '' },
+                                                ],
+                                              }
+                                            : s
+                                        ),
+                                      }))
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-epm-border bg-white rounded-lg hover:bg-epm-canvas cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                    Agregar punto
+                                  </button>
+                                )}
+                              </div>
+                              {highlights.length > 0 && (
+                                <div className="space-y-2">
+                                  {highlights.map((h, hIdx) => (
+                                    <div key={hIdx} className="grid grid-cols-12 gap-2 items-center">
+                                      <input
+                                        type="text"
+                                        maxLength={40}
+                                        value={h.value}
+                                        onChange={(e) =>
+                                          setWebForm((p) => ({
+                                            ...p,
+                                            slides: p.slides.map((s, i) =>
+                                              i === idx
+                                                ? {
+                                                    ...s,
+                                                    highlights: (s.highlights || []).map((item, j) =>
+                                                      j === hIdx
+                                                        ? { ...item, value: e.target.value }
+                                                        : item
+                                                    ),
+                                                  }
+                                                : s
+                                            ),
+                                          }))
+                                        }
+                                        placeholder="Ej. 1 escala"
+                                        className="col-span-5 px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
+                                      />
+                                      <input
+                                        type="text"
+                                        maxLength={60}
+                                        value={h.label}
+                                        onChange={(e) =>
+                                          setWebForm((p) => ({
+                                            ...p,
+                                            slides: p.slides.map((s, i) =>
+                                              i === idx
+                                                ? {
+                                                    ...s,
+                                                    highlights: (s.highlights || []).map((item, j) =>
+                                                      j === hIdx
+                                                        ? { ...item, label: e.target.value }
+                                                        : item
+                                                    ),
+                                                  }
+                                                : s
+                                            ),
+                                          }))
+                                        }
+                                        placeholder="Ej. técnica y digitación"
+                                        className="col-span-6 px-2.5 py-1.5 text-xs bg-white border border-epm-border rounded-lg"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setWebForm((p) => ({
+                                            ...p,
+                                            slides: p.slides.map((s, i) =>
+                                              i === idx
+                                                ? {
+                                                    ...s,
+                                                    highlights: (s.highlights || []).filter(
+                                                      (_, j) => j !== hIdx
+                                                    ),
+                                                  }
+                                                : s
+                                            ),
+                                          }))
+                                        }
+                                        aria-label="Eliminar punto destacado"
+                                        className="col-span-1 flex items-center justify-center p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Sections 5, 6, 7 */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                {/* Sucursales y Horarios */}
-                <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 min-w-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-epm-border pb-3">
-                    <h3 className="text-base font-serif font-semibold">
-                      5. Sección Sucursales y Horarios
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('sucursales')}
-                      className="text-xs text-epm-accent font-medium hover:underline cursor-pointer"
-                    >
-                      Editar sedes en Sucursales →
-                    </button>
-                  </div>
+              {/* 6. Sección Preinscripción (conservada para gestión interna presencial) */}
+              <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 min-w-0">
+                <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
+                  6. Sección Preinscripción
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium mb-1">Etiqueta superior</label>
                     <input
                       type="text"
                       maxLength={80}
-                      value={webForm.branchesEyebrow}
+                      value={webForm.preEnrollEyebrow}
                       onChange={(e) =>
-                        setWebForm((p) => ({ ...p, branchesEyebrow: e.target.value }))
+                        setWebForm((p) => ({ ...p, preEnrollEyebrow: e.target.value }))
                       }
                       className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Título de sección</label>
+                    <label className="block text-xs font-medium mb-1">Texto del botón</label>
                     <input
                       type="text"
                       required
-                      maxLength={120}
-                      value={webForm.branchesTitle}
+                      maxLength={60}
+                      value={webForm.preEnrollButtonText}
                       onChange={(e) =>
-                        setWebForm((p) => ({ ...p, branchesTitle: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Descripción general</label>
-                    <textarea
-                      rows={2}
-                      maxLength={400}
-                      value={webForm.branchesDescription}
-                      onChange={(e) =>
-                        setWebForm((p) => ({ ...p, branchesDescription: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">
-                      Horario mostrado en tarjetas de sucursal
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={120}
-                      value={webForm.branchScheduleLabel}
-                      onChange={(e) =>
-                        setWebForm((p) => ({ ...p, branchScheduleLabel: e.target.value }))
+                        setWebForm((p) => ({ ...p, preEnrollButtonText: e.target.value }))
                       }
                       className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                 </div>
-
-                {/* Preinscripción */}
-                <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 min-w-0">
-                  <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
-                    6. Sección Preinscripción
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Etiqueta superior</label>
-                      <input
-                        type="text"
-                        maxLength={80}
-                        value={webForm.preEnrollEyebrow}
-                        onChange={(e) =>
-                          setWebForm((p) => ({ ...p, preEnrollEyebrow: e.target.value }))
-                        }
-                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Texto del botón</label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={60}
-                        value={webForm.preEnrollButtonText}
-                        onChange={(e) =>
-                          setWebForm((p) => ({ ...p, preEnrollButtonText: e.target.value }))
-                        }
-                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                      />
-                    </div>
-                  </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Título del formulario</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={webForm.preEnrollTitle}
+                    onChange={(e) =>
+                      setWebForm((p) => ({ ...p, preEnrollTitle: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Instrucciones al visitante</label>
+                  <textarea
+                    rows={2}
+                    maxLength={400}
+                    value={webForm.preEnrollDescription}
+                    onChange={(e) =>
+                      setWebForm((p) => ({ ...p, preEnrollDescription: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Título del formulario</label>
+                    <label className="block text-xs font-medium mb-1">Etiqueta Turno Matutino</label>
                     <input
                       type="text"
                       required
-                      maxLength={120}
-                      value={webForm.preEnrollTitle}
+                      maxLength={80}
+                      value={webForm.morningShiftLabel}
                       onChange={(e) =>
-                        setWebForm((p) => ({ ...p, preEnrollTitle: e.target.value }))
+                        setWebForm((p) => ({ ...p, morningShiftLabel: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Instrucciones al visitante</label>
-                    <textarea
-                      rows={2}
-                      maxLength={400}
-                      value={webForm.preEnrollDescription}
+                    <label className="block text-xs font-medium mb-1">Etiqueta Turno Vespertino</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={webForm.afternoonShiftLabel}
                       onChange={(e) =>
-                        setWebForm((p) => ({ ...p, preEnrollDescription: e.target.value }))
+                        setWebForm((p) => ({ ...p, afternoonShiftLabel: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
+                      className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
                     />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Etiqueta Turno Matutino</label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={80}
-                        value={webForm.morningShiftLabel}
-                        onChange={(e) =>
-                          setWebForm((p) => ({ ...p, morningShiftLabel: e.target.value }))
-                        }
-                        className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Etiqueta Turno Vespertino</label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={80}
-                        value={webForm.afternoonShiftLabel}
-                        onChange={(e) =>
-                          setWebForm((p) => ({ ...p, afternoonShiftLabel: e.target.value }))
-                        }
-                        className="w-full px-3 py-2 text-xs bg-epm-canvas border border-epm-border rounded-lg"
-                      />
-                    </div>
                   </div>
                 </div>
 
-                {/* Pie de página */}
-                <div className="lg:col-span-2 bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-4 flex flex-col justify-between min-w-0">
-                  <div className="space-y-4">
-                    <h3 className="text-base font-serif font-semibold border-b border-epm-border pb-3">
-                      7. Pie de Página (Footer)
-                    </h3>
-                    <div>
-                      <label className="block text-xs font-medium mb-1">
-                        Texto institucional junto al año (© {new Date().getFullYear()})
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={160}
-                        value={webForm.footerText}
-                        onChange={(e) => setWebForm((p) => ({ ...p, footerText: e.target.value }))}
-                        className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
-                      />
-                    </div>
-                    <div className="bg-epm-canvas border border-epm-border rounded-lg p-3 text-xs text-epm-muted">
-                      Vista previa: © {new Date().getFullYear()} {webForm.footerText}
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-epm-border flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 cursor-pointer"
-                    >
-                      <Save className="w-4 h-4" />
-                      {busy ? 'Guardando...' : 'Publicar cambios en la Web'}
-                    </button>
-                  </div>
+                <div className="pt-4 border-t border-epm-border flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover disabled:opacity-60 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    {busy ? 'Guardando...' : 'Publicar cambios en la Web'}
+                  </button>
                 </div>
               </div>
             </form>
@@ -5309,6 +4898,20 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
             />
           </div>
         </div>
+      )}
+
+      {preEnrollModalOpen && (
+        <InternalPreEnrollmentModal
+          branches={branches}
+          morningShiftLabel={webForm.morningShiftLabel}
+          afternoonShiftLabel={webForm.afternoonShiftLabel}
+          onClose={() => setPreEnrollModalOpen(false)}
+          onCreated={(name, branchName, folio) => {
+            setFeedback(
+              `Preinscripción presencial registrada para ${name} en ${branchName} (folio ${folio}).`
+            );
+          }}
+        />
       )}
     </div>
   );

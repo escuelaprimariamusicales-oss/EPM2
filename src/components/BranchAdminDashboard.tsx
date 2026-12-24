@@ -19,6 +19,7 @@ import {
   Printer,
   Search,
   Upload,
+  UserPlus,
   Users,
   Video,
   Wallet,
@@ -77,6 +78,7 @@ import {
   makeCellKey,
   sanitizeId,
 } from '../lib/scheduleUtils';
+import { InternalPreEnrollmentModal } from './InternalPreEnrollmentModal';
 import { NoticeBell } from './NoticeBell';
 import { OnlineContactModal } from './OnlineContactModal';
 import { OnlineModulesAdmin } from './OnlineModulesAdmin';
@@ -126,6 +128,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [contactModalPre, setContactModalPre] = useState<PreEnrollment | null>(null);
+  const [preEnrollModalOpen, setPreEnrollModalOpen] = useState(false);
 
   // GPS + Selfie state
   const [gpsCoords, setGpsCoords] = useState<{
@@ -1493,13 +1496,25 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                           Nuevas familias interesadas en inscribirse en {profile.branchName}.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('expedientes')}
-                        className="px-3 py-1.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        Ir a expedientes
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {!isOnlineBranchAccount && (
+                          <button
+                            type="button"
+                            onClick={() => setPreEnrollModalOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>Preinscribir</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('expedientes')}
+                          className="px-3 py-1.5 text-xs font-medium border border-epm-border rounded-lg hover:bg-epm-canvas cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          Ir a expedientes
+                        </button>
+                      </div>
                     </div>
 
                     <div className="divide-y divide-epm-border text-xs">
@@ -2208,18 +2223,35 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                   </div>
 
                   {/* Preinscripciones pendientes */}
-                  {pendingPre.length > 0 && (
+                  {(pendingPre.length > 0 || !isOnlineBranchAccount) && (
                     <div className="bg-white border border-epm-border rounded-xl overflow-hidden">
-                      <div className="p-5 border-b border-epm-border">
-                        <h3 className="text-base font-serif font-semibold">
-                          Preinscripciones pendientes
-                        </h3>
-                        <p className="text-xs text-epm-muted mt-0.5">
-                          Cambia el estado a Inscrito para activar al alumno en la tabla superior.
-                        </p>
+                      <div className="p-5 border-b border-epm-border flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-base font-serif font-semibold">
+                            Preinscripciones pendientes
+                          </h3>
+                          <p className="text-xs text-epm-muted mt-0.5">
+                            Cambia el estado a Inscrito para activar al alumno en la tabla superior.
+                          </p>
+                        </div>
+                        {!isOnlineBranchAccount && (
+                          <button
+                            type="button"
+                            onClick={() => setPreEnrollModalOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>Nueva preinscripción</span>
+                          </button>
+                        )}
                       </div>
 
                       <div className="divide-y divide-epm-border text-xs">
+                        {pendingPre.length === 0 && (
+                          <p className="px-5 py-4 text-epm-muted">
+                            Aún no hay preinscripciones pendientes en {profile.branchName}. Usa «Nueva preinscripción» para registrar un alumno presencial.
+                          </p>
+                        )}
                         {pendingPre.map((pe) => (
                           <div
                             key={pe.id}
@@ -3100,6 +3132,30 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
           onMarkContacted={async (pre) => {
             await handlePreEnrollmentStatusChange(pre, 'contacted', false);
             setContactModalPre(null);
+          }}
+        />
+      )}
+
+      {preEnrollModalOpen && !isOnlineBranchAccount && (
+        <InternalPreEnrollmentModal
+          branches={[]}
+          lockedBranch={
+            branchInfo || {
+              id: profile.branchId,
+              name: profile.branchName,
+              codePrefix: sanitizeId(profile.branchId).slice(0, 12).toUpperCase() || 'EPM',
+              address: '',
+              phone: '',
+              adminName: profile.displayName,
+              adminUid: profile.uid,
+              isActive: true,
+            }
+          }
+          onClose={() => setPreEnrollModalOpen(false)}
+          onCreated={(name, branchName, folio) => {
+            setFeedback(
+              `Preinscripción presencial registrada para ${name} en ${branchName} (folio ${folio}).`
+            );
           }}
         />
       )}
