@@ -49,32 +49,54 @@ interface PublicLandingProps {
 
 const ONLINE_INSTRUMENTS = ['Teclado'] as const;
 
-const WOMPI_PAYMENT_URL =
+const WOMPI_ANNUAL_PAYMENT_URL =
   'https://pagos.wompi.sv/IntentoPago/Redirect?id=085f2269-7f45-41d9-8001-05cb8671f32b&esWidget=1';
+const WOMPI_MONTHLY_PAYMENT_URL =
+  'https://pagos.wompi.sv/IntentoPago/Redirect?id=e4b67a35-305d-4c07-8d0a-c9d9179faa64&esWidget=1';
 
-const WompiPayWidget: React.FC = () => {
-  const widgetRef = useRef<HTMLDivElement | null>(null);
-  const [fallbackVisible, setFallbackVisible] = useState(false);
+const MONTHLY_FEATURES = [
+  'Matrícula: $8',
+  'Colegiatura mensual: $8',
+  'Acceso mes a mes',
+  'Módulos desbloqueables paso a paso',
+  'Sin contratos a largo plazo',
+];
+
+const ANNUAL_FEATURES = [
+  'Matrícula: $5 (¡Ahorra!)',
+  'Colegiatura mensual: equivalente a $5/mes',
+  'Pago único de $65 (Tasa Cero disponible)',
+  'Acceso completo a los 12 módulos por 1 año',
+  'Acceso 24/7 permanente',
+];
+
+const WompiPaymentOptions: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const monthlyWidgetRef = useRef<HTMLDivElement | null>(null);
+  const annualWidgetRef = useRef<HTMLDivElement | null>(null);
+  const [monthlyFallback, setMonthlyFallback] = useState(false);
+  const [annualFallback, setAnnualFallback] = useState(false);
 
   useEffect(() => {
-    const el = widgetRef.current;
-    if (!el) return;
+    const container = containerRef.current;
+    if (!container) return;
 
-    // Remove any previously injected re-init script tags so Wompi scans the newly mounted modal div
+    // Remove previously injected re-init scripts so one shared script scans both widgets together
     const previousScripts = document.querySelectorAll('script[data-epm-wompi-reinit="true"]');
     previousScripts.forEach((node) => node.remove());
 
-    if (el.childElementCount === 0) {
-      const script = document.createElement('script');
-      script.src = 'https://pagos.wompi.sv/js/wompi.pagos.js';
-      script.async = true;
-      script.setAttribute('data-epm-wompi-reinit', 'true');
-      el.parentElement?.appendChild(script);
-    }
+    const script = document.createElement('script');
+    script.src = 'https://pagos.wompi.sv/js/wompi.pagos.js';
+    script.async = true;
+    script.setAttribute('data-epm-wompi-reinit', 'true');
+    container.appendChild(script);
 
     const timer = window.setTimeout(() => {
-      if (widgetRef.current && widgetRef.current.childElementCount === 0) {
-        setFallbackVisible(true);
+      if (monthlyWidgetRef.current && monthlyWidgetRef.current.childElementCount === 0) {
+        setMonthlyFallback(true);
+      }
+      if (annualWidgetRef.current && annualWidgetRef.current.childElementCount === 0) {
+        setAnnualFallback(true);
       }
     }, 2800);
 
@@ -84,24 +106,114 @@ const WompiPayWidget: React.FC = () => {
   }, []);
 
   return (
-    <div className="flex flex-col items-center sm:items-end gap-2">
-      <div
-        ref={widgetRef}
-        className="wompi_button_widget"
-        data-url-pago={WOMPI_PAYMENT_URL}
-        data-render="widget"
-      />
-      {fallbackVisible && (
-        <a
-          href={WOMPI_PAYMENT_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover transition-colors whitespace-nowrap"
-        >
-          <span>Ir a pagar con Wompi</span>
-          <ArrowRight className="w-4 h-4 shrink-0" />
-        </a>
-      )}
+    <div ref={containerRef} className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+      {/* Plan Mensual */}
+      <div className="order-2 md:order-1 flex flex-col justify-between bg-epm-canvas border border-epm-border rounded-2xl p-4 sm:p-5">
+        <div className="space-y-3">
+          <div className="pb-3 border-b border-epm-border">
+            <p className="text-xs font-semibold uppercase tracking-wider text-epm-muted">
+              Plan Mensual
+            </p>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-3xl font-serif font-semibold text-epm-ink tabular-nums">
+                $8
+              </span>
+              <span className="text-sm text-epm-muted">/ mes</span>
+            </div>
+            <p className="text-xs text-epm-muted mt-0.5">
+              Pago mensual flexible
+            </p>
+          </div>
+
+          <ul className="space-y-2 text-xs sm:text-[13px] text-epm-ink/90">
+            {MONTHLY_FEATURES.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-epm-muted shrink-0 mt-0.5" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="pt-4 mt-4 border-t border-epm-border flex flex-col items-center gap-2">
+          <div
+            ref={monthlyWidgetRef}
+            className="wompi_button_widget"
+            data-url-pago={WOMPI_MONTHLY_PAYMENT_URL}
+            data-render="widget"
+          />
+          {monthlyFallback && (
+            <a
+              href={WOMPI_MONTHLY_PAYMENT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-epm-ink text-white rounded-lg hover:bg-black transition-colors whitespace-nowrap"
+            >
+              <span>Pagar plan mensual</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Plan Anual - Pago Único (Opción recomendada / Más conveniente) */}
+      <div className="order-1 md:order-2 relative flex flex-col justify-between bg-white border-2 border-epm-accent rounded-2xl p-4 sm:p-5 shadow-md shadow-epm-accent/10">
+        <div className="space-y-3">
+          <div className="pb-3 border-b border-epm-accent/25">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-epm-accent">
+                Plan Anual
+              </p>
+              <span className="text-[10px] font-bold uppercase tracking-wider bg-epm-accent text-white px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                Más conveniente
+              </span>
+            </div>
+            <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-3xl font-serif font-semibold text-epm-ink tabular-nums">
+                $65
+              </span>
+              <span className="text-xs font-semibold text-epm-accent">
+                pago único
+              </span>
+            </div>
+            <p className="text-xs font-medium text-epm-ink/80 mt-0.5">
+              Tasa Cero / Facilidades de pago
+            </p>
+          </div>
+
+          <ul className="space-y-2 text-xs sm:text-[13px] text-epm-ink">
+            {ANNUAL_FEATURES.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-epm-accent shrink-0 mt-0.5" />
+                <span className="font-medium">{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="pt-4 mt-4 border-t border-epm-accent/25 flex flex-col items-center gap-2">
+          <p className="text-[11px] font-semibold text-epm-accent text-center">
+            Mejor opción · Un solo pago con Tasa Cero disponible
+          </p>
+          <div
+            ref={annualWidgetRef}
+            className="wompi_button_widget"
+            data-url-pago={WOMPI_ANNUAL_PAYMENT_URL}
+            data-render="widget"
+          />
+          {annualFallback && (
+            <a
+              href={WOMPI_ANNUAL_PAYMENT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover transition-colors whitespace-nowrap"
+            >
+              <span>Pagar plan anual ($65)</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </a>
+          )}
+        </div>
+      </div>
     </div>
   );
 };
@@ -746,7 +858,11 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
             }
           }}
         >
-          <div className="bg-white text-epm-ink border border-epm-border rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl">
+          <div
+            className={`bg-white text-epm-ink border border-epm-border rounded-t-2xl sm:rounded-2xl ${
+              onlineSubmitFolio ? 'max-w-3xl' : 'max-w-xl'
+            } w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 shadow-2xl`}
+          >
             {onlineSubmitFolio ? (
               <div className="space-y-5">
                 <div className="flex items-start justify-between gap-4 pb-4 border-b border-epm-border">
@@ -792,21 +908,17 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-4">
-                  <div className="text-center sm:text-left space-y-1">
+                <div className="space-y-3">
+                  <div className="space-y-0.5">
                     <p className="text-sm font-semibold text-epm-ink">
-                      {siteConfig.offerTitle || DEFAULT_ONLINE_COPY.offerTitle}
+                      Elige tu opción de pago en Wompi
                     </p>
-                    {siteConfig.offerDescription && (
-                      <p className="text-xs text-epm-muted leading-relaxed">
-                        {siteConfig.offerDescription}
-                      </p>
-                    )}
+                    <p className="text-xs text-epm-muted">
+                      Ahorra más eligiendo el <span className="font-semibold text-epm-ink">Plan Anual de un solo pago ($65)</span> con acceso completo y opción a Tasa Cero.
+                    </p>
                   </div>
 
-                  <div className="flex justify-center sm:justify-start">
-                    <WompiPayWidget />
-                  </div>
+                  <WompiPaymentOptions />
                 </div>
 
                 <p className="text-[11px] text-epm-muted leading-relaxed">
