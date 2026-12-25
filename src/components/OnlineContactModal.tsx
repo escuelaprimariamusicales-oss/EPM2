@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Copy, ExternalLink, MessageCircle, RotateCcw, X } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  MessageCircle,
+  Pencil,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import { PreEnrollment } from '../types';
 
 interface OnlineContactModalProps {
@@ -11,11 +20,17 @@ interface OnlineContactModalProps {
 
 const STORAGE_KEY = 'epm_online_payment_settings_v1';
 
+const DEFAULT_PROMO_TITLE = 'Condiciones incluidas en el mensaje de pago:';
+const DEFAULT_PROMO_TEXT =
+  'Precio regular antes ~$130.00~ · Promoción: *12 cuotas de $5.99* · Total anual *$71.88* · *Pago a plazos TASA CERO con el banco de su preferencia.*';
+
 interface PaymentDraftDefaults {
   paymentLink: string;
   debitPaymentLink: string;
   bankAccount1: string;
   bankAccount2: string;
+  promoTitle: string;
+  promoText: string;
 }
 
 function loadSavedDefaults(): PaymentDraftDefaults {
@@ -29,6 +44,14 @@ function loadSavedDefaults(): PaymentDraftDefaults {
           typeof parsed.debitPaymentLink === 'string' ? parsed.debitPaymentLink : '',
         bankAccount1: typeof parsed.bankAccount1 === 'string' ? parsed.bankAccount1 : '',
         bankAccount2: typeof parsed.bankAccount2 === 'string' ? parsed.bankAccount2 : '',
+        promoTitle:
+          typeof parsed.promoTitle === 'string' && parsed.promoTitle.trim()
+            ? parsed.promoTitle
+            : DEFAULT_PROMO_TITLE,
+        promoText:
+          typeof parsed.promoText === 'string' && parsed.promoText.trim()
+            ? parsed.promoText
+            : DEFAULT_PROMO_TEXT,
       };
     }
   } catch {
@@ -39,7 +62,30 @@ function loadSavedDefaults(): PaymentDraftDefaults {
     debitPaymentLink: '',
     bankAccount1: '',
     bankAccount2: '',
+    promoTitle: DEFAULT_PROMO_TITLE,
+    promoText: DEFAULT_PROMO_TEXT,
   };
+}
+
+function renderFormattedPromoText(text: string): React.ReactNode {
+  const parts = text.split(/(\*[^*\n]+\*|~[^~\n]+~)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <strong key={idx} className="text-epm-ink font-semibold">
+          {part.slice(1, -1)}
+        </strong>
+      );
+    }
+    if (part.startsWith('~') && part.endsWith('~') && part.length > 2) {
+      return (
+        <span key={idx} className="line-through tabular-nums">
+          {part.slice(1, -1)}
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
 }
 
 function buildDefaultMessage(
@@ -47,7 +93,8 @@ function buildDefaultMessage(
   paymentLink: string,
   debitPaymentLink: string,
   bankAccount1: string,
-  bankAccount2: string
+  bankAccount2: string,
+  promoText: string
 ): string {
   const cleanInstallmentLink = paymentLink.trim() || '[Coloca aquí el LINK DE PAGO a plazos]';
   const cleanDebitLink =
@@ -59,7 +106,7 @@ function buildDefaultMessage(
     `¡Hola ${pre.guardianName}! Le saludamos de Escuela Primaria Musical (Sucursal Virtual EPM ONLINE) para dar seguimiento a la inscripción de ${pre.studentName} en el programa de ${pre.instrument}.`,
     '',
     '*Promoción especial de inscripción anual:*',
-    'Precio regular antes ~$130.00~ · Promoción: *12 cuotas de $5.99* · Total anual *$71.88* · *Pago a plazos TASA CERO con el banco de su preferencia.*',
+    promoText.trim() || DEFAULT_PROMO_TEXT,
     '',
     `*LINK DE PAGO (Cuotas Tasa Cero):* ${cleanInstallmentLink}`,
     `*LINK DE PAGO DE CONTADO (Tarjeta de Débito):* ${cleanDebitLink}`,
@@ -97,6 +144,11 @@ export const OnlineContactModal: React.FC<OnlineContactModalProps> = ({
   const [debitPaymentLink, setDebitPaymentLink] = useState(initialDefaults.debitPaymentLink);
   const [bankAccount1, setBankAccount1] = useState(initialDefaults.bankAccount1);
   const [bankAccount2, setBankAccount2] = useState(initialDefaults.bankAccount2);
+  const [promoTitle, setPromoTitle] = useState(initialDefaults.promoTitle);
+  const [promoText, setPromoText] = useState(initialDefaults.promoText);
+  const [editingPromo, setEditingPromo] = useState(false);
+  const [promoTitleDraft, setPromoTitleDraft] = useState(initialDefaults.promoTitle);
+  const [promoTextDraft, setPromoTextDraft] = useState(initialDefaults.promoText);
 
   const [message, setMessage] = useState(() =>
     buildDefaultMessage(
@@ -104,7 +156,8 @@ export const OnlineContactModal: React.FC<OnlineContactModalProps> = ({
       initialDefaults.paymentLink,
       initialDefaults.debitPaymentLink,
       initialDefaults.bankAccount1,
-      initialDefaults.bankAccount2
+      initialDefaults.bankAccount2,
+      initialDefaults.promoText
     )
   );
   const [manuallyEdited, setManuallyEdited] = useState(false);
@@ -114,12 +167,19 @@ export const OnlineContactModal: React.FC<OnlineContactModalProps> = ({
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ paymentLink, debitPaymentLink, bankAccount1, bankAccount2 })
+        JSON.stringify({
+          paymentLink,
+          debitPaymentLink,
+          bankAccount1,
+          bankAccount2,
+          promoTitle,
+          promoText,
+        })
       );
     } catch {
       // Ignore storage write errors
     }
-  }, [paymentLink, debitPaymentLink, bankAccount1, bankAccount2]);
+  }, [paymentLink, debitPaymentLink, bankAccount1, bankAccount2, promoTitle, promoText]);
 
   useEffect(() => {
     if (!manuallyEdited) {
@@ -129,11 +189,39 @@ export const OnlineContactModal: React.FC<OnlineContactModalProps> = ({
           paymentLink,
           debitPaymentLink,
           bankAccount1,
-          bankAccount2
+          bankAccount2,
+          promoText
         )
       );
     }
-  }, [preEnrollment, paymentLink, debitPaymentLink, bankAccount1, bankAccount2, manuallyEdited]);
+  }, [
+    preEnrollment,
+    paymentLink,
+    debitPaymentLink,
+    bankAccount1,
+    bankAccount2,
+    promoText,
+    manuallyEdited,
+  ]);
+
+  const handleOpenPromoEditor = () => {
+    setPromoTitleDraft(promoTitle);
+    setPromoTextDraft(promoText);
+    setEditingPromo(true);
+  };
+
+  const handleSavePromo = () => {
+    const nextTitle = promoTitleDraft.trim() || DEFAULT_PROMO_TITLE;
+    const nextText = promoTextDraft.trim() || DEFAULT_PROMO_TEXT;
+    setPromoTitle(nextTitle);
+    setPromoText(nextText);
+    setEditingPromo(false);
+  };
+
+  const handleRestorePromo = () => {
+    setPromoTitleDraft(DEFAULT_PROMO_TITLE);
+    setPromoTextDraft(DEFAULT_PROMO_TEXT);
+  };
 
   const handleResetTemplate = () => {
     setManuallyEdited(false);
@@ -143,7 +231,8 @@ export const OnlineContactModal: React.FC<OnlineContactModalProps> = ({
         paymentLink,
         debitPaymentLink,
         bankAccount1,
-        bankAccount2
+        bankAccount2,
+        promoText
       )
     );
   };
@@ -194,17 +283,91 @@ export const OnlineContactModal: React.FC<OnlineContactModalProps> = ({
           </button>
         </div>
 
-        {/* Commercial Summary Card */}
-        <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-1.5 text-xs">
-          <p className="font-semibold text-epm-ink">
-            Condiciones incluidas en el mensaje de pago:
-          </p>
-          <p className="text-epm-muted leading-relaxed">
-            Precio regular antes <span className="line-through tabular-nums">$130.00</span> · Promoción:{' '}
-            <strong className="text-epm-accent tabular-nums">12 cuotas de $5.99</strong> · Total anual{' '}
-            <strong className="text-epm-ink tabular-nums">$71.88</strong> ·{' '}
-            <strong className="text-epm-ink">Pago a plazos TASA CERO con el banco de su preferencia</strong>.
-          </p>
+        {/* Commercial Summary Card (editable by EPM ONLINE admin) */}
+        <div className="bg-epm-canvas border border-epm-border rounded-xl p-4 space-y-2.5 text-xs">
+          {editingPromo ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-epm-ink">
+                  Editar condiciones del mensaje de pago
+                </p>
+                <button
+                  type="button"
+                  onClick={handleRestorePromo}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-epm-accent hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Restaurar original
+                </button>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-epm-ink mb-1">
+                  Título del bloque
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={promoTitleDraft}
+                  onChange={(e) => setPromoTitleDraft(e.target.value)}
+                  placeholder={DEFAULT_PROMO_TITLE}
+                  className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg focus:outline-none focus:border-epm-accent"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-epm-ink mb-1">
+                  Texto de condiciones
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={600}
+                  value={promoTextDraft}
+                  onChange={(e) => setPromoTextDraft(e.target.value)}
+                  placeholder={DEFAULT_PROMO_TEXT}
+                  className="w-full px-3 py-2 text-xs bg-white border border-epm-border rounded-lg leading-relaxed focus:outline-none focus:border-epm-accent"
+                />
+                <p className="text-[11px] text-epm-muted mt-1">
+                  Puedes usar <span className="font-mono">*negrita*</span> y{' '}
+                  <span className="font-mono">~tachado~</span>. Se guarda automáticamente en este equipo y se refleja en el mensaje.
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPromo(false)}
+                  className="px-3 py-1.5 text-xs font-medium border border-epm-border bg-white text-epm-ink rounded-lg hover:bg-epm-canvas cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSavePromo}
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold bg-epm-accent text-white rounded-lg hover:bg-epm-accent-hover cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  Guardar cambios
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-semibold text-epm-ink leading-snug">
+                  {promoTitle}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleOpenPromoEditor}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-epm-border bg-white text-epm-ink rounded-lg hover:bg-epm-canvas shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  Editar
+                </button>
+              </div>
+              <p className="text-epm-muted leading-relaxed whitespace-pre-line">
+                {renderFormattedPromoText(promoText)}
+              </p>
+            </>
+          )}
         </div>
 
         {/* Payment Links */}
