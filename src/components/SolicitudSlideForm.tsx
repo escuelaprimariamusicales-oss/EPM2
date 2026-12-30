@@ -286,13 +286,13 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
         src={bgImage}
         alt={`Slide ${currentSlide + 1}`}
         referrerPolicy="no-referrer"
-        className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
+        className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500 saturate-[1.35] contrast-[1.12] brightness-[1.06]"
       />
 
       {/* Measured contrast scrims */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/70 via-black/45 to-black/88" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/62 via-black/28 to-black/82" />
       {currentSlide === 2 && (
-        <div className="pointer-events-none absolute inset-0 bg-black/28" />
+        <div className="pointer-events-none absolute inset-0 bg-black/18" />
       )}
 
       {/* Top Story Progress Bars & Brand Header */}
