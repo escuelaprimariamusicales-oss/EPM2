@@ -142,16 +142,26 @@ const DAY_TO_JS_INDEX: Record<DayOfWeek, number> = {
   viernes: 5,
 };
 
+function formatSpanishDateLabel(date: Date): string {
+  const formatted = date.toLocaleDateString('es-SV', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
 /**
- * Returns the nearest upcoming calendar date (in Spanish) matching the chosen
- * weekday and hour slot. If today matches the weekday and the slot start time
- * has already passed, advances to the following week.
+ * Returns the nearest upcoming Date matching the chosen weekday and hour slot.
+ * If today matches the weekday and the slot start time has already passed,
+ * advances to the following week.
  */
-export function getNextClassStartDateLabel(
+export function getNextClassStartDate(
   day: DayOfWeek,
   hourSlot: string,
   now: Date = new Date()
-): string {
+): Date {
   const targetDow = DAY_TO_JS_INDEX[day];
   let daysAhead = (targetDow - now.getDay() + 7) % 7;
 
@@ -165,12 +175,38 @@ export function getNextClassStartDateLabel(
     }
   }
 
-  const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead);
-  const formatted = targetDate.toLocaleDateString('es-SV', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead);
+}
+
+export function getNextClassStartDateLabel(
+  day: DayOfWeek,
+  hourSlot: string,
+  now: Date = new Date()
+): string {
+  return formatSpanishDateLabel(getNextClassStartDate(day, hourSlot, now));
+}
+
+/**
+ * Returns the nearest upcoming 15th or 30th (28th/29th in February) strictly
+ * after the provided class start date.
+ */
+export function getNextPaymentDateLabel(startDate: Date): string {
+  const year = startDate.getFullYear();
+  const month = startDate.getMonth();
+  const dayOfMonth = startDate.getDate();
+
+  let target: Date;
+  if (dayOfMonth < 15) {
+    target = new Date(year, month, 15);
+  } else {
+    const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+    const secondCutoff = Math.min(30, lastDayOfMonth);
+    if (dayOfMonth < secondCutoff) {
+      target = new Date(year, month, secondCutoff);
+    } else {
+      target = new Date(year, month + 1, 15);
+    }
+  }
+
+  return formatSpanishDateLabel(target);
 }
