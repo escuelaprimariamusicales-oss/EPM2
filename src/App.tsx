@@ -16,6 +16,7 @@ import { GeneralAdminDashboard } from './components/GeneralAdminDashboard';
 import { BranchAdminDashboard } from './components/BranchAdminDashboard';
 import { PartnerDashboard } from './components/PartnerDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
+import { SolicitudPublicPage } from './components/SolicitudPublicPage';
 
 function AppShell() {
   const [authReady, setAuthReady] = useState(false);
@@ -169,6 +170,15 @@ function AppShell() {
     await signOut(auth);
     setProfile(null);
   };
+
+  const solicitudBranchId =
+    typeof window !== 'undefined'
+      ? (new URLSearchParams(window.location.search).get('solicitud') || '').trim()
+      : '';
+
+  if (solicitudBranchId) {
+    return <SolicitudPublicPage branchId={solicitudBranchId} logoUrl={siteLogoUrl} />;
+  }
 
   if (!authReady || (firebaseUser && profileLoading)) {
     return (

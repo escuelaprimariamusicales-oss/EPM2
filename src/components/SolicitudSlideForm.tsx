@@ -1,0 +1,592 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  CreditCard,
+  MapPin,
+  Music,
+} from 'lucide-react';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { SolicitudAvailableSlot, SolicitudForm } from '../types';
+import {
+  DEFAULT_SOLICITUD_WOMPI_URL,
+  formatHourSlotShort,
+  resolveSolicitudImage,
+} from '../lib/solicitudFormDefaults';
+import { sanitizeId } from '../lib/scheduleUtils';
+
+interface SolicitudSlideFormProps {
+  form: SolicitudForm;
+  mode: 'preview' | 'public';
+  activeSlide?: 0 | 1 | 2;
+  onSlideChange?: (slide: 0 | 1 | 2) => void;
+  logoUrl?: string;
+}
+
+const SolicitudWompiWidget: React.FC<{ url: string }> = ({ url }) => {
+  const widgetRef = useRef<HTMLDivElement | null>(null);
+  const [fallbackVisible, setFallbackVisible] = useState(false);
+
+  const safeUrl = (url || DEFAULT_SOLICITUD_WOMPI_URL).trim();
+
+  useEffect(() => {
+    const el = widgetRef.current;
+    if (!el) return;
+
+    const previousScripts = document.querySelectorAll('script[data-epm-solicitud-wompi="true"]');
+    previousScripts.forEach((node) => node.remove());
+
+    if (el.childElementCount === 0) {
+      const script = document.createElement('script');
+      script.src = 'https://pagos.wompi.sv/js/wompi.pagos.js';
+      script.async = true;
+      script.setAttribute('data-epm-solicitud-wompi', 'true');
+      el.parentElement?.appendChild(script);
+    }
+
+    const timer = window.setTimeout(() => {
+      if (widgetRef.current && widgetRef.current.childElementCount === 0) {
+        setFallbackVisible(true);
+      }
+    }, 2800);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [safeUrl]);
+
+  return (
+    <div className="flex flex-col items-center gap-2 w-full">
+      <div
+        ref={widgetRef}
+        className="wompi_button_widget"
+        data-url-pago={safeUrl}
+        data-render="widget"
+      />
+      {fallbackVisible && (
+        <a
+          href={safeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#2B5BFF] hover:bg-[#1E47E6] text-white rounded-xl transition-colors whitespace-nowrap shadow-lg"
+        >
+          <CreditCard className="w-4 h-4 shrink-0" />
+          <span>Pagar con Wompi</span>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+        </a>
+      )}
+    </div>
+  );
+};
+
+export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
+  form,
+  mode,
+  activeSlide,
+  onSlideChange,
+  logoUrl = '/assets/aistudio/LOGO_SIN_FONDO_2_f3ff042f.png',
+}) => {
+  const [internalSlide, setInternalSlide] = useState<0 | 1 | 2>(0);
+  const currentSlide = activeSlide ?? internalSlide;
+
+  const goToSlide = (next: 0 | 1 | 2) => {
+    if (onSlideChange) onSlideChange(next);
+    else setInternalSlide(next);
+  };
+
+  const instruments =
+    Array.isArray(form.slide1.instruments) && form.slide1.instruments.length > 0
+      ? form.slide1.instruments
+      : ['Guitarra', 'Teclado'];
+
+  const [selectedInstrument, setSelectedInstrument] = useState<string>(instruments[0] || 'Guitarra');
+  const [selectedSlot, setSelectedSlot] = useState<SolicitudAvailableSlot | null>(null);
+  const [studentName, setStudentName] = useState('');
+  const [studentAge, setStudentAge] = useState('');
+  const [phone, setPhone] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedFolio, setSubmittedFolio] = useState<string | null>(null);
+
+  const effectiveInstrument = instruments.includes(selectedInstrument)
+    ? selectedInstrument
+    : instruments[0];
+
+  const availableSlots = Array.isArray(form.slide2.availableSlots)
+    ? form.slide2.availableSlots.filter((s) => s.freeCount > 0)
+    : [];
+
+  const handleRegisterAndUnlockPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (mode === 'preview') {
+      goToSlide(2);
+      return;
+    }
+
+    const cleanName = studentName.trim();
+    if (cleanName.length < 2) {
+      setErrorMsg('Ingresa el nombre completo del alumno.');
+      return;
+    }
+
+    const parsedAge = Number(studentAge);
+    if (!Number.isFinite(parsedAge) || parsedAge < 3 || parsedAge > 99) {
+      setErrorMsg('Ingresa una edad válida entre 3 y 99 años.');
+      return;
+    }
+
+    const cleanPhoneRaw = phone.trim();
+    const safePhone = (cleanPhoneRaw.length >= 6 ? cleanPhoneRaw : 'Por confirmar').slice(0, 30);
+
+    const slotLabel = selectedSlot
+      ? `${selectedSlot.dayLabel} ${formatHourSlotShort(selectedSlot.hourSlot)}`
+      : 'Por confirmar';
+    const isAfternoon = selectedSlot
+      ? Number(selectedSlot.hourSlot.split(':')[0]) >= 12
+      : false;
+    const prefix = sanitizeId(form.branchId).slice(0, 8).toUpperCase() || 'EPM';
+    const folio = sanitizeId(`SOL_${prefix}_${Date.now()}`);
+    const composedNotes = `[SOLICITUD 9:16] Horario elegido: ${slotLabel}${
+      form.slide2.weekKey ? ` (${form.slide2.weekKey})` : ''
+    } · Pago inicial $24 ($16 quincenal / $32 mes)`;
+
+    setSubmitting(true);
+    try {
+      await setDoc(doc(db, 'pre_enrollments', folio), {
+        id: folio,
+        studentName: cleanName.slice(0, 100),
+        studentAge: parsedAge,
+        guardianName: (parsedAge >= 18 ? cleanName : 'Por confirmar').slice(0, 100),
+        email: '',
+        phone: safePhone,
+        branchId: form.branchId,
+        branchName: (form.branchName || 'Sucursal EPM').slice(0, 100),
+        branchAdminUid: (form.branchAdminUid || '').slice(0, 128),
+        instrument: effectiveInstrument.slice(0, 80),
+        preferredShift: isAfternoon ? 'afternoon' : 'morning',
+        notes: composedNotes.slice(0, 500),
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setSubmittedFolio(folio);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'No pudimos registrar tu solicitud. Intenta nuevamente.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const bgImage =
+    currentSlide === 0
+      ? resolveSolicitudImage(form.slide1.imageUrl, 1)
+      : currentSlide === 1
+        ? resolveSolicitudImage(form.slide2.imageUrl, 2)
+        : resolveSolicitudImage(form.slide3.imageUrl, 3);
+
+  return (
+    <div
+      className={`relative w-full aspect-[9/16] overflow-hidden bg-[#14110F] text-white flex flex-col justify-between shadow-2xl ${
+        mode === 'preview' ? 'rounded-[28px] border border-epm-border' : 'rounded-none sm:rounded-[28px] sm:border sm:border-white/15'
+      }`}
+    >
+      {/* Background Photo */}
+      <img
+        src={bgImage}
+        alt={`Slide ${currentSlide + 1}`}
+        referrerPolicy="no-referrer"
+        className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
+      />
+
+      {/* Measured contrast scrims */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/70 via-black/45 to-black/88" />
+      {currentSlide === 2 && (
+        <div className="pointer-events-none absolute inset-0 bg-black/28" />
+      )}
+
+      {/* Top Story Progress Bars & Brand Header */}
+      <div className="relative z-20 px-4 pt-3.5 pb-2 space-y-3 shrink-0">
+        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Pasos de inscripción">
+          {([0, 1, 2] as const).map((idx) => (
+            <button
+              key={idx}
+              type="button"
+              role="tab"
+              aria-selected={idx === currentSlide}
+              aria-label={`Ir al slide ${idx + 1}`}
+              onClick={() => goToSlide(idx)}
+              className="py-1 cursor-pointer focus-visible:outline-none"
+            >
+              <span
+                className={`block h-1 rounded-full transition-all duration-300 ${
+                  idx < currentSlide
+                    ? 'bg-white'
+                    : idx === currentSlide
+                      ? 'bg-epm-accent'
+                      : 'bg-white/30'
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src={logoUrl}
+              alt="Logo EPM"
+              referrerPolicy="no-referrer"
+              className="w-7 h-7 object-contain shrink-0"
+            />
+            <div className="min-w-0 leading-tight">
+              <p className="text-[11px] font-serif font-semibold text-white truncate">
+                Escuela Primaria Musical
+              </p>
+              <p className="text-[10px] text-white/75 truncate">
+                {form.branchName}
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-mono tabular-nums text-white/80 px-2 py-0.5 rounded-full bg-white/12 backdrop-blur-xs shrink-0">
+            {currentSlide + 1} / 3
+          </span>
+        </div>
+      </div>
+
+      {/* Slide Body */}
+      <div className="relative z-20 flex-1 min-h-0 px-4 sm:px-5 pb-4 pt-1 flex flex-col justify-end overflow-y-auto">
+        {currentSlide === 0 && (
+          <div className="space-y-4 my-auto pt-4">
+            <div className="space-y-1.5">
+              {form.slide1.eyebrow && (
+                <p className="text-[11px] font-medium uppercase tracking-widest text-white/80">
+                  {form.slide1.eyebrow}
+                </p>
+              )}
+              <h2 className="text-[28px] leading-[1.08] font-serif font-semibold text-white tracking-tight">
+                {form.slide1.title}
+              </h2>
+            </div>
+
+            {/* Instrument selection */}
+            <div className="grid grid-cols-1 gap-2.5">
+              {instruments.map((inst) => {
+                const selected = effectiveInstrument === inst;
+                return (
+                  <button
+                    key={inst}
+                    type="button"
+                    onClick={() => setSelectedInstrument(inst)}
+                    className={`w-full px-4 py-3.5 rounded-2xl border backdrop-blur-md flex items-center justify-between gap-3 transition-all cursor-pointer text-left ${
+                      selected
+                        ? 'bg-epm-accent/95 border-white/70 text-white shadow-lg shadow-black/30'
+                        : 'bg-black/45 border-white/25 text-white hover:bg-black/60'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          selected ? 'bg-white/20' : 'bg-white/12'
+                        }`}
+                      >
+                        <Music className="w-4 h-4 text-white" />
+                      </span>
+                      <span className="text-base font-semibold truncate">{inst}</span>
+                    </div>
+                    <span
+                      className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
+                        selected
+                          ? 'bg-white text-epm-accent border-white'
+                          : 'border-white/40 text-transparent'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Location Card */}
+            <div className="rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 p-3.5 flex items-start gap-2.5">
+              <MapPin className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75">
+                  {form.slide1.locationTitle || 'Ubicación'}
+                </p>
+                <p className="text-xs text-white/95 leading-snug mt-0.5">
+                  {form.slide1.locationText}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => goToSlide(1)}
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold rounded-xl bg-white text-[#181412] hover:bg-white/92 active:scale-[0.99] transition-all cursor-pointer shadow-lg"
+            >
+              <span>Ver horarios disponibles</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+          </div>
+        )}
+
+        {currentSlide === 1 && (
+          <div className="flex flex-col h-full min-h-0 pt-2 gap-3">
+            <div className="space-y-1 shrink-0">
+              {form.slide2.eyebrow && (
+                <p className="text-[11px] font-medium uppercase tracking-widest text-white/80">
+                  {form.slide2.eyebrow}
+                </p>
+              )}
+              <h2 className="text-[24px] leading-[1.1] font-serif font-semibold text-white tracking-tight">
+                {form.slide2.title}
+              </h2>
+              {form.slide2.subtitle && (
+                <p className="text-[11.5px] text-white/85 leading-snug">
+                  {form.slide2.subtitle}
+                </p>
+              )}
+            </div>
+
+            {/* Available Slots Table */}
+            <div className="flex-1 min-h-0 rounded-2xl bg-black/58 backdrop-blur-md border border-white/20 overflow-hidden flex flex-col">
+              <div className="grid grid-cols-12 px-3 py-2 bg-white/10 border-b border-white/15 text-[10px] font-semibold uppercase tracking-wider text-white/80 shrink-0">
+                <span className="col-span-4">Día</span>
+                <span className="col-span-6">Horario libre</span>
+                <span className="col-span-2 text-right">Cupos</span>
+              </div>
+              <div className="flex-1 overflow-y-auto divide-y divide-white/10">
+                {availableSlots.length === 0 ? (
+                  <div className="p-5 text-center text-xs text-white/80 space-y-1.5">
+                    <Calendar className="w-6 h-6 mx-auto text-white/50" />
+                    <p className="font-medium text-white">
+                      No hay espacios libres cargados todavía
+                    </p>
+                    <p className="text-[11px] text-white/70">
+                      Puedes continuar y confirmar tu horario con la sucursal.
+                    </p>
+                  </div>
+                ) : (
+                  availableSlots.map((slot) => {
+                    const isSelected =
+                      selectedSlot?.day === slot.day &&
+                      selectedSlot?.hourSlot === slot.hourSlot;
+                    return (
+                      <button
+                        key={`${slot.day}_${slot.hourSlot}`}
+                        type="button"
+                        onClick={() => setSelectedSlot(slot)}
+                        className={`w-full grid grid-cols-12 items-center px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-epm-accent text-white'
+                            : 'hover:bg-white/10 text-white/95'
+                        }`}
+                      >
+                        <span className="col-span-4 text-xs font-semibold truncate">
+                          {slot.dayLabel}
+                        </span>
+                        <span className="col-span-6 text-[11px] font-mono tabular-nums truncate">
+                          {formatHourSlotShort(slot.hourSlot)}
+                        </span>
+                        <span className="col-span-2 text-right text-[11px] font-semibold tabular-nums">
+                          {slot.freeCount}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {selectedSlot && (
+              <div className="px-3 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-300/40 text-[11px] text-emerald-50 flex items-center justify-between gap-2 shrink-0">
+                <span className="truncate">
+                  Seleccionado: <strong>{selectedSlot.dayLabel}</strong> · {formatHourSlotShort(selectedSlot.hourSlot)}
+                </span>
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
+              </div>
+            )}
+
+            <div className="grid grid-cols-5 gap-2 shrink-0 pt-0.5">
+              <button
+                type="button"
+                onClick={() => goToSlide(0)}
+                className="col-span-2 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium rounded-xl bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Atrás</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => goToSlide(2)}
+                className="col-span-3 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl bg-white text-[#181412] hover:bg-white/92 cursor-pointer"
+              >
+                <span>Siguiente</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {currentSlide === 2 && (
+          <div className="flex flex-col justify-between gap-2.5 pt-1 my-auto">
+            <div className="space-y-1">
+              {form.slide3.eyebrow && (
+                <p className="text-[10.5px] font-medium uppercase tracking-widest text-white/80">
+                  {form.slide3.eyebrow}
+                </p>
+              )}
+              <h2 className="text-[22px] leading-[1.1] font-serif font-semibold text-white tracking-tight">
+                {form.slide3.title}
+              </h2>
+            </div>
+
+            {/* Pricing Info Card */}
+            <div className="rounded-2xl bg-black/58 backdrop-blur-md border border-white/20 p-3 space-y-1 text-[11.5px] leading-snug">
+              <p className="text-white font-semibold">
+                {form.slide3.initialPaymentText}
+              </p>
+              <p className="text-white/90">
+                {form.slide3.monthlyDetailText}
+              </p>
+              <p className="text-amber-200 font-semibold text-xs">
+                {form.slide3.totalMonthlyText}
+              </p>
+            </div>
+
+            {/* Selection Pills Summary */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+              <button
+                type="button"
+                onClick={() => goToSlide(0)}
+                className="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
+              >
+                {effectiveInstrument}
+              </button>
+              <button
+                type="button"
+                onClick={() => goToSlide(1)}
+                className="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
+              >
+                {selectedSlot
+                  ? `${selectedSlot.dayLabel} · ${formatHourSlotShort(selectedSlot.hourSlot)}`
+                  : 'Elegir horario'}
+              </button>
+            </div>
+
+            {submittedFolio ? (
+              <div className="rounded-2xl bg-black/68 backdrop-blur-md border border-emerald-400/50 p-3.5 space-y-3 text-center">
+                <div className="flex items-center justify-center gap-2 text-emerald-300">
+                  <CheckCircle2 className="w-5 h-5 shrink-0" />
+                  <p className="text-sm font-semibold text-white">
+                    ¡Preinscripción registrada!
+                  </p>
+                </div>
+                <p className="text-[11px] text-white/85">
+                  Folio: <span className="font-mono font-semibold text-white">{submittedFolio}</span>
+                  <br />
+                  Ahora completa tu pago inicial de $24 con Wompi:
+                </p>
+                <SolicitudWompiWidget url={form.wompiUrl} />
+              </div>
+            ) : (
+              <form onSubmit={handleRegisterAndUnlockPayment} className="space-y-2.5">
+                {errorMsg && (
+                  <div className="bg-red-950/85 border border-red-400/50 text-red-50 rounded-xl px-3 py-2 text-[11px]">
+                    {errorMsg}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-12 gap-2">
+                  <div className="col-span-8">
+                    <label className="block text-[10.5px] font-medium text-white/90 mb-0.5">
+                      Nombre del alumno
+                    </label>
+                    <input
+                      type="text"
+                      required={mode === 'public'}
+                      value={studentName}
+                      onChange={(e) => setStudentName(e.target.value)}
+                      placeholder="Ej. Sofía López"
+                      className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white/95 text-[#181412] placeholder:text-[#78716C] border border-white/40 focus:outline-none focus:ring-2 focus:ring-epm-accent"
+                    />
+                  </div>
+                  <div className="col-span-4">
+                    <label className="block text-[10.5px] font-medium text-white/90 mb-0.5">
+                      Edad
+                    </label>
+                    <input
+                      type="number"
+                      required={mode === 'public'}
+                      min={3}
+                      max={99}
+                      value={studentAge}
+                      onChange={(e) => setStudentAge(e.target.value)}
+                      placeholder="Ej. 10"
+                      className="w-full min-h-[40px] px-2.5 py-2 text-xs rounded-xl bg-white/95 text-[#181412] placeholder:text-[#78716C] border border-white/40 tabular-nums focus:outline-none focus:ring-2 focus:ring-epm-accent"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10.5px] font-medium text-white/90 mb-0.5">
+                    Teléfono / WhatsApp (opcional)
+                  </label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Ej. 7123 4567"
+                    className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white/95 text-[#181412] placeholder:text-[#78716C] border border-white/40 tabular-nums focus:outline-none focus:ring-2 focus:ring-epm-accent"
+                  />
+                </div>
+
+                {form.slide3.noteText && (
+                  <p className="text-[10.5px] text-white/80 leading-snug">
+                    {form.slide3.noteText}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-5 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => goToSlide(1)}
+                    className="col-span-1 min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
+                    aria-label="Volver a horarios"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="col-span-4 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl bg-[#2B5BFF] hover:bg-[#1E47E6] disabled:opacity-60 text-white shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <CreditCard className="w-4 h-4 shrink-0" />
+                    <span>
+                      {submitting
+                        ? 'Registrando...'
+                        : mode === 'preview'
+                          ? 'Pagar con Wompi (Vista previa)'
+                          : 'Preinscribirme y pagar con Wompi'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -18,6 +18,7 @@ import {
   MessageCircle,
   Printer,
   Search,
+  Smartphone,
   Upload,
   UserPlus,
   Users,
@@ -83,6 +84,7 @@ import { NoticeBell } from './NoticeBell';
 import { OnlineContactModal } from './OnlineContactModal';
 import { OnlineModulesAdmin } from './OnlineModulesAdmin';
 import { OnlineStudentProgressPanel } from './OnlineStudentProgressPanel';
+import { BranchSolicitudesBuilder } from './BranchSolicitudesBuilder';
 import { ScheduleGrid } from './ScheduleGrid';
 
 interface BranchAdminDashboardProps {
@@ -94,6 +96,7 @@ type BranchTab =
   | 'resumen'
   | 'asistencia_gps'
   | 'horario'
+  | 'solicitudes'
   | 'modulos'
   | 'expedientes'
   | 'reportes'
@@ -1165,6 +1168,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
     { id: 'resumen', label: 'Resumen de Sucursal', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'asistencia_gps', label: 'Asistencia GPS + Selfie', icon: <Camera className="w-4 h-4" /> },
     { id: 'horario', label: 'Horario general', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'solicitudes', label: 'Solicitudes', icon: <Smartphone className="w-4 h-4" /> },
     ...(isOnlineBranchAccount
       ? [{ id: 'modulos' as BranchTab, label: 'Módulos de clases', icon: <Video className="w-4 h-4" /> }]
       : []),
@@ -3120,6 +3124,18 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB: Solicitudes (9:16 slide form builder) */}
+          {activeTab === 'solicitudes' && (
+            <BranchSolicitudesBuilder
+              branchId={profile.branchId}
+              branchName={branchInfo?.name || profile.branchName}
+              branchAdminUid={profile.uid}
+              slotConfig={slotConfig}
+              weekSchedule={weekSchedule}
+              weekKey={weekKey}
+            />
           )}
         </main>
       </div>

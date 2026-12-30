@@ -557,6 +557,51 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSolicitudForm(data) {
+      return data.keys().hasAll([
+          'branchId', 'branchName', 'branchAdminUid', 'isPublished', 'wompiUrl',
+          'slide1', 'slide2', 'slide3', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'branchId', 'branchName', 'branchAdminUid', 'isPublished', 'wompiUrl',
+          'slide1', 'slide2', 'slide3', 'updatedAt'
+        ]) &&
+        isValidId(data.branchId) &&
+        data.branchName is string && data.branchName.size() >= 2 && data.branchName.size() <= 100 &&
+        data.branchAdminUid is string && data.branchAdminUid.size() <= 128 &&
+        data.isPublished is bool &&
+        data.wompiUrl is string && data.wompiUrl.size() <= 500 &&
+        data.slide1 is map &&
+        data.slide1.keys().hasAll(['imageUrl', 'eyebrow', 'title', 'locationTitle', 'locationText', 'instruments']) &&
+        data.slide1.keys().hasOnly(['imageUrl', 'eyebrow', 'title', 'locationTitle', 'locationText', 'instruments']) &&
+        data.slide1.imageUrl is string && data.slide1.imageUrl.size() <= 150000 &&
+        data.slide1.eyebrow is string && data.slide1.eyebrow.size() <= 80 &&
+        data.slide1.title is string && data.slide1.title.size() <= 120 &&
+        data.slide1.locationTitle is string && data.slide1.locationTitle.size() <= 100 &&
+        data.slide1.locationText is string && data.slide1.locationText.size() <= 240 &&
+        data.slide1.instruments is list && data.slide1.instruments.size() >= 1 && data.slide1.instruments.size() <= 6 &&
+        data.slide2 is map &&
+        data.slide2.keys().hasAll(['imageUrl', 'eyebrow', 'title', 'subtitle', 'weekKey', 'availableSlots']) &&
+        data.slide2.keys().hasOnly(['imageUrl', 'eyebrow', 'title', 'subtitle', 'weekKey', 'availableSlots']) &&
+        data.slide2.imageUrl is string && data.slide2.imageUrl.size() <= 150000 &&
+        data.slide2.eyebrow is string && data.slide2.eyebrow.size() <= 80 &&
+        data.slide2.title is string && data.slide2.title.size() <= 120 &&
+        data.slide2.subtitle is string && data.slide2.subtitle.size() <= 240 &&
+        data.slide2.weekKey is string && data.slide2.weekKey.size() <= 20 &&
+        data.slide2.availableSlots is list && data.slide2.availableSlots.size() <= 40 &&
+        data.slide3 is map &&
+        data.slide3.keys().hasAll(['imageUrl', 'eyebrow', 'title', 'initialPaymentText', 'monthlyDetailText', 'totalMonthlyText', 'noteText']) &&
+        data.slide3.keys().hasOnly(['imageUrl', 'eyebrow', 'title', 'initialPaymentText', 'monthlyDetailText', 'totalMonthlyText', 'noteText']) &&
+        data.slide3.imageUrl is string && data.slide3.imageUrl.size() <= 150000 &&
+        data.slide3.eyebrow is string && data.slide3.eyebrow.size() <= 80 &&
+        data.slide3.title is string && data.slide3.title.size() <= 120 &&
+        data.slide3.initialPaymentText is string && data.slide3.initialPaymentText.size() <= 260 &&
+        data.slide3.monthlyDetailText is string && data.slide3.monthlyDetailText.size() <= 260 &&
+        data.slide3.totalMonthlyText is string && data.slide3.totalMonthlyText.size() <= 120 &&
+        data.slide3.noteText is string && data.slide3.noteText.size() <= 240 &&
+        data.updatedAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Collection Match Rules
     // ---------------------------------------------------------
@@ -1205,6 +1250,21 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if isSignedIn() && isEmailVerified() && isValidId(branchId) &&
         isValidOnlineModuleNotices(incoming()) &&
+        incoming().branchId == branchId &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/branches/$(branchId)) && (
+          isGeneralAdmin() || isBranchAdminOf(branchId)
+        );
+      allow delete: if isGeneralAdmin() && isValidId(branchId);
+    }
+
+    match /solicitud_forms/{branchId} {
+      allow get: if isValidId(branchId) && (
+        existing().isPublished == true || isGeneralAdmin() || isBranchAdminOf(branchId)
+      );
+      allow list: if false;
+      allow create, update: if isSignedIn() && isEmailVerified() && isValidId(branchId) &&
+        isValidSolicitudForm(incoming()) &&
         incoming().branchId == branchId &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/branches/$(branchId)) && (

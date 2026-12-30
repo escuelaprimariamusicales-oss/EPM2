@@ -511,6 +511,23 @@
         "evaluationSubmitted", "evaluationResponse", "evaluationAttachmentUrl", "evaluationGrade", "evaluationFeedback",
         "status", "submittedAtIso", "gradedAtIso", "createdAt", "updatedAt"
       ]
+    },
+    "SolicitudForm": {
+      "title": "SolicitudForm",
+      "description": "Formulario público 9:16 de 3 slides creado y publicado por el administrador de cada sucursal (sin datos personales de alumnos).",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "branchAdminUid": { "type": "string", "maxLength": 128 },
+        "isPublished": { "type": "boolean" },
+        "wompiUrl": { "type": "string", "maxLength": 500 },
+        "slide1": { "type": "object" },
+        "slide2": { "type": "object" },
+        "slide3": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "branchName", "branchAdminUid", "isPublished", "wompiUrl", "slide1", "slide2", "slide3", "updatedAt"]
     }
   },
   "firestore": {
@@ -537,6 +554,7 @@
     "/online_student_submissions/{submissionId}": { "schema": { "$ref": "#/entities/OnlineStudentSubmission" }, "description": "Entregas y calificaciones de alumnos de EPM ONLINE" },
     "/online_files/{fileId}": { "schema": { "$ref": "#/entities/OnlineFileMeta" }, "description": "Metadatos de archivos cargados para clases de EPM ONLINE" },
     "/online_files/{fileId}/chunks/{chunkId}": { "schema": { "$ref": "#/entities/OnlineFileChunk" }, "description": "Fragmentos de archivos cargados para clases de EPM ONLINE" },
-    "/online_module_notices/{branchId}": { "schema": { "$ref": "#/entities/OnlineModuleNotices" }, "description": "Subtítulos por módulo bajo «Contenido exclusivo próximamente» en EPM ONLINE" }
+    "/online_module_notices/{branchId}": { "schema": { "$ref": "#/entities/OnlineModuleNotices" }, "description": "Subtítulos por módulo bajo «Contenido exclusivo próximamente» en EPM ONLINE" },
+    "/solicitud_forms/{branchId}": { "schema": { "$ref": "#/entities/SolicitudForm" }, "description": "Formulario público 9:16 de solicitudes e inscripción electrónica por sucursal" }
   }
 }

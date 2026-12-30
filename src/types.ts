@@ -604,3 +604,51 @@ export const DEFAULT_SITE_CONFIG: SiteLandingConfig = {
   holidayTheme: 'default',
 };
 
+export interface SolicitudAvailableSlot {
+  day: DayOfWeek;
+  dayLabel: string;
+  hourSlot: HourSlot;
+  freeCount: number;
+}
+
+export interface SolicitudSlide1Config {
+  imageUrl: string;
+  eyebrow: string;
+  title: string;
+  locationTitle: string;
+  locationText: string;
+  instruments: string[];
+}
+
+export interface SolicitudSlide2Config {
+  imageUrl: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  weekKey: string;
+  availableSlots: SolicitudAvailableSlot[];
+}
+
+export interface SolicitudSlide3Config {
+  imageUrl: string;
+  eyebrow: string;
+  title: string;
+  initialPaymentText: string;
+  monthlyDetailText: string;
+  totalMonthlyText: string;
+  noteText: string;
+}
+
+export interface SolicitudForm {
+  branchId: string;
+  branchName: string;
+  branchAdminUid: string;
+  isPublished: boolean;
+  wompiUrl: string;
+  slide1: SolicitudSlide1Config;
+  slide2: SolicitudSlide2Config;
+  slide3: SolicitudSlide3Config;
+  updatedAt?: unknown;
+}
+
+
