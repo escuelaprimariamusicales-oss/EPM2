@@ -51,6 +51,7 @@ import {
   SalvadoranThemeId,
 } from '../lib/salvadoranThemes';
 import { HolidayThemePanel } from './HolidayThemePanel';
+import { applyPreEnrollmentSlotsToBatch } from '../lib/solicitudFormDefaults';
 import {
   AcademicOfferItem,
   AdminAgenda,
@@ -3040,16 +3041,16 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                   const alreadyExists = usersList.some(
                                     (u) => u.uid === studentDocId
                                   );
+                                  const branchAdminUid =
+                                    branches.find((b) => b.id === pe.branchId)?.adminUid ||
+                                    pe.branchAdminUid ||
+                                    '';
+                                  const batch = writeBatch(db);
+                                  batch.update(doc(db, 'pre_enrollments', pe.id), {
+                                    status: 'enrolled',
+                                    updatedAt: serverTimestamp(),
+                                  });
                                   if (!alreadyExists) {
-                                    const branchAdminUid =
-                                      branches.find((b) => b.id === pe.branchId)?.adminUid ||
-                                      pe.branchAdminUid ||
-                                      '';
-                                    const batch = writeBatch(db);
-                                    batch.update(doc(db, 'pre_enrollments', pe.id), {
-                                      status: 'enrolled',
-                                      updatedAt: serverTimestamp(),
-                                    });
                                     batch.set(doc(db, 'users', studentDocId), {
                                       uid: studentDocId,
                                       displayName: pe.studentName.trim().slice(0, 100),
@@ -3077,12 +3078,30 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       })${pe.notes ? ': ' + pe.notes : ''}`.slice(0, 1000),
                                       updatedAt: serverTimestamp(),
                                     });
-                                    await batch.commit();
-                                    setFeedback(
-                                      `${pe.studentName} fue inscrito y activado en ${pe.branchName}.`
-                                    );
-                                    return;
                                   }
+                                  const { assignedLabels, skippedLabels } =
+                                    await applyPreEnrollmentSlotsToBatch({
+                                      batch,
+                                      branchId: pe.branchId,
+                                      branchAdminUid,
+                                      studentUid: studentDocId,
+                                      studentName: pe.studentName,
+                                      instrument: pe.instrument || 'Piano',
+                                      notes: pe.notes,
+                                    });
+                                  await batch.commit();
+                                  const scheduleSummary =
+                                    assignedLabels.length > 0
+                                      ? ` Horario fijado: ${assignedLabels.join(' y ')}.`
+                                      : '';
+                                  const skippedSummary =
+                                    skippedLabels.length > 0
+                                      ? ` Cupo ocupado en: ${skippedLabels.join(' y ')}.`
+                                      : '';
+                                  setFeedback(
+                                    `${pe.studentName} fue inscrito y activado en ${pe.branchName}.${scheduleSummary}${skippedSummary}`
+                                  );
+                                  return;
                                 }
                                 await updateDoc(doc(db, 'pre_enrollments', pe.id), {
                                   status: nextStatus,

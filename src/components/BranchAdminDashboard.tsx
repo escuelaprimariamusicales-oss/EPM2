@@ -85,6 +85,7 @@ import { OnlineContactModal } from './OnlineContactModal';
 import { OnlineModulesAdmin } from './OnlineModulesAdmin';
 import { OnlineStudentProgressPanel } from './OnlineStudentProgressPanel';
 import { BranchSolicitudesBuilder } from './BranchSolicitudesBuilder';
+import { applyPreEnrollmentSlotsToBatch } from '../lib/solicitudFormDefaults';
 import { ScheduleGrid } from './ScheduleGrid';
 
 interface BranchAdminDashboardProps {
@@ -834,12 +835,12 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
       if (nextStatus === 'enrolled') {
         const studentDocId = sanitizeId(`STU_${pe.id}`);
         const alreadyExists = students.some((s) => s.uid === studentDocId);
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'pre_enrollments', pe.id), {
+          status: 'enrolled',
+          updatedAt: serverTimestamp(),
+        });
         if (!alreadyExists) {
-          const batch = writeBatch(db);
-          batch.update(doc(db, 'pre_enrollments', pe.id), {
-            status: 'enrolled',
-            updatedAt: serverTimestamp(),
-          });
           batch.set(doc(db, 'users', studentDocId), {
             uid: studentDocId,
             displayName: pe.studentName.trim().slice(0, 100),
@@ -867,19 +868,31 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             })${pe.notes ? ': ' + pe.notes : ''}`.slice(0, 1000),
             updatedAt: serverTimestamp(),
           });
-          await batch.commit();
-        } else {
-          await updateDoc(doc(db, 'pre_enrollments', pe.id), {
-            status: 'enrolled',
-            updatedAt: serverTimestamp(),
-          });
         }
+        const { assignedLabels, skippedLabels } = await applyPreEnrollmentSlotsToBatch({
+          batch,
+          branchId: profile.branchId,
+          branchAdminUid: profile.uid,
+          studentUid: studentDocId,
+          studentName: pe.studentName,
+          instrument: pe.instrument || 'Piano',
+          notes: pe.notes,
+        });
+        await batch.commit();
         setSelectedStudentUid(studentDocId);
         if (openStudentProfile) {
           setActiveTab('expedientes');
         }
+        const scheduleSummary =
+          assignedLabels.length > 0
+            ? ` Horario fijado permanentemente: ${assignedLabels.join(' y ')}.`
+            : '';
+        const skippedSummary =
+          skippedLabels.length > 0
+            ? ` Nota: no se pudo fijar ${skippedLabels.join(' y ')} porque ya no había cupo libre.`
+            : '';
         setFeedback(
-          `${pe.studentName} pasó a ser alumno activo en ${profile.branchName}. Selecciona "Realizar primer pago" en su perfil para registrar su colegiatura en USD.`
+          `${pe.studentName} pasó a ser alumno activo en ${profile.branchName}.${scheduleSummary}${skippedSummary} Selecciona "Realizar primer pago" en su perfil para registrar su colegiatura en USD.`
         );
         return;
       }
