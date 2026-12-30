@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Calendar,
@@ -8,6 +9,7 @@ import {
   CreditCard,
   MapPin,
   Music,
+  X,
 } from 'lucide-react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -107,7 +109,9 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
       : ['Guitarra', 'Teclado'];
 
   const [selectedInstrument, setSelectedInstrument] = useState<string>(instruments[0] || 'Guitarra');
-  const [selectedSlot, setSelectedSlot] = useState<SolicitudAvailableSlot | null>(null);
+  const [selectedSlots, setSelectedSlots] = useState<SolicitudAvailableSlot[]>([]);
+  const [slotWarning, setSlotWarning] = useState<string | null>(null);
+  const nextButtonRef = useRef<HTMLButtonElement | null>(null);
   const [studentName, setStudentName] = useState('');
   const [studentAge, setStudentAge] = useState('');
   const [phone, setPhone] = useState('');
@@ -122,6 +126,73 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
   const availableSlots = Array.isArray(form.slide2.availableSlots)
     ? form.slide2.availableSlots.filter((s) => s.freeCount > 0)
     : [];
+
+  const getEarliestSelectedSlot = (
+    slots: SolicitudAvailableSlot[]
+  ): { slot: SolicitudAvailableSlot; date: Date } | null => {
+    if (slots.length === 0) return null;
+    const toStartMinutes = (hourSlot: string) => {
+      const startPart = (hourSlot.split('-')[0] || '08:00').trim();
+      const [hStr, mStr] = startPart.split(':');
+      return Number(hStr || 8) * 60 + Number(mStr || 0);
+    };
+    let best = {
+      slot: slots[0],
+      date: getNextClassStartDate(slots[0].day, slots[0].hourSlot),
+      mins: toStartMinutes(slots[0].hourSlot),
+    };
+    for (let i = 1; i < slots.length; i += 1) {
+      const s = slots[i];
+      const d = getNextClassStartDate(s.day, s.hourSlot);
+      const m = toStartMinutes(s.hourSlot);
+      if (d.getTime() < best.date.getTime() || (d.getTime() === best.date.getTime() && m < best.mins)) {
+        best = { slot: s, date: d, mins: m };
+      }
+    }
+    return { slot: best.slot, date: best.date };
+  };
+
+  const earliestSelected = getEarliestSelectedSlot(selectedSlots);
+
+  const handleToggleSlot = (slot: SolicitudAvailableSlot) => {
+    const key = `${slot.day}_${slot.hourSlot}`;
+    const alreadySelected = selectedSlots.some((s) => `${s.day}_${s.hourSlot}` === key);
+
+    if (alreadySelected) {
+      setSelectedSlots((prev) => prev.filter((s) => `${s.day}_${s.hourSlot}` !== key));
+      setSlotWarning(null);
+      return;
+    }
+
+    if (selectedSlots.length >= 2) {
+      setSlotWarning('Solo puedes elegir un máximo de 2 horas por semana. Quita una para cambiarla.');
+      return;
+    }
+
+    const next = [...selectedSlots, slot];
+    setSelectedSlots(next);
+    setSlotWarning(null);
+
+    if (next.length === 1) {
+      window.requestAnimationFrame(() => {
+        nextButtonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        nextButtonRef.current?.focus({ preventScroll: true });
+      });
+    }
+  };
+
+  const handleNextFromSchedule = () => {
+    if (selectedSlots.length === 1 && availableSlots.length >= 2) {
+      setSlotWarning('Elije tu otra hora, cada alumno recibe 2 horas por semana');
+      return;
+    }
+    if (selectedSlots.length === 0 && mode === 'public' && availableSlots.length >= 2) {
+      setSlotWarning('Elige tus 2 horas por semana para continuar.');
+      return;
+    }
+    setSlotWarning(null);
+    goToSlide(2);
+  };
 
   const handleRegisterAndUnlockPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,18 +218,18 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
     const cleanPhoneRaw = phone.trim();
     const safePhone = (cleanPhoneRaw.length >= 6 ? cleanPhoneRaw : 'Por confirmar').slice(0, 30);
 
-    const slotLabel = selectedSlot
-      ? `${selectedSlot.dayLabel} ${formatHourSlotShort(selectedSlot.hourSlot)}`
-      : 'Por confirmar';
-    const nextStartDate = selectedSlot
-      ? getNextClassStartDate(selectedSlot.day, selectedSlot.hourSlot)
-      : null;
-    const nextStartLabel = selectedSlot
-      ? getNextClassStartDateLabel(selectedSlot.day, selectedSlot.hourSlot)
+    const slotLabel =
+      selectedSlots.length > 0
+        ? selectedSlots.map((s) => `${s.dayLabel} ${formatHourSlotShort(s.hourSlot)}`).join(' y ')
+        : 'Por confirmar';
+    const nextStartLabel = earliestSelected
+      ? getNextClassStartDateLabel(earliestSelected.slot.day, earliestSelected.slot.hourSlot)
       : '';
-    const nextPaymentLabel = nextStartDate ? getNextPaymentDateLabel(nextStartDate) : '';
-    const isAfternoon = selectedSlot
-      ? Number(selectedSlot.hourSlot.split(':')[0]) >= 12
+    const nextPaymentLabel = earliestSelected
+      ? getNextPaymentDateLabel(earliestSelected.date)
+      : '';
+    const isAfternoon = earliestSelected
+      ? Number(earliestSelected.slot.hourSlot.split(':')[0]) >= 12
       : false;
     const prefix = sanitizeId(form.branchId).slice(0, 8).toUpperCase() || 'EPM';
     const folio = sanitizeId(`SOL_${prefix}_${Date.now()}`);
@@ -371,10 +442,12 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
 
             {/* Available Slots Table */}
             <div className="flex-1 min-h-0 rounded-2xl bg-black/58 backdrop-blur-md border border-white/20 overflow-hidden flex flex-col">
-              <div className="grid grid-cols-12 px-3 py-2 bg-white/10 border-b border-white/15 text-[10px] font-semibold uppercase tracking-wider text-white/80 shrink-0">
+              <div className="grid grid-cols-12 px-3 py-2 bg-white/10 border-b border-white/15 text-[10px] font-semibold uppercase tracking-wider text-white/80 shrink-0 items-center">
                 <span className="col-span-4">Día</span>
-                <span className="col-span-6">Horario libre</span>
-                <span className="col-span-2 text-right">Cupos</span>
+                <span className="col-span-5">Horario libre</span>
+                <span className="col-span-3 text-right tabular-nums">
+                  {selectedSlots.length}/2 horas
+                </span>
               </div>
               <div className="flex-1 overflow-y-auto divide-y divide-white/10">
                 {availableSlots.length === 0 ? (
@@ -389,28 +462,31 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
                   </div>
                 ) : (
                   availableSlots.map((slot) => {
-                    const isSelected =
-                      selectedSlot?.day === slot.day &&
-                      selectedSlot?.hourSlot === slot.hourSlot;
+                    const key = `${slot.day}_${slot.hourSlot}`;
+                    const selectedIdx = selectedSlots.findIndex(
+                      (s) => `${s.day}_${s.hourSlot}` === key
+                    );
+                    const isSelected = selectedIdx !== -1;
                     return (
                       <button
-                        key={`${slot.day}_${slot.hourSlot}`}
+                        key={key}
                         type="button"
-                        onClick={() => setSelectedSlot(slot)}
+                        onClick={() => handleToggleSlot(slot)}
                         className={`w-full grid grid-cols-12 items-center px-3 py-2.5 text-left transition-colors cursor-pointer ${
                           isSelected
                             ? 'bg-epm-accent text-white'
                             : 'hover:bg-white/10 text-white/95'
                         }`}
                       >
-                        <span className="col-span-4 text-xs font-semibold truncate">
-                          {slot.dayLabel}
+                        <span className="col-span-4 text-xs font-semibold truncate flex items-center gap-1.5">
+                          {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          <span className="truncate">{slot.dayLabel}</span>
                         </span>
                         <span className="col-span-6 text-[11px] font-mono tabular-nums truncate">
                           {formatHourSlotShort(slot.hourSlot)}
                         </span>
                         <span className="col-span-2 text-right text-[11px] font-semibold tabular-nums">
-                          {slot.freeCount}
+                          {isSelected ? `#${selectedIdx + 1}` : slot.freeCount}
                         </span>
                       </button>
                     );
@@ -419,28 +495,57 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
               </div>
             </div>
 
-            {selectedSlot && (
-              <div className="px-3 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-300/40 text-[11px] text-emerald-50 flex items-center justify-between gap-2 shrink-0">
-                <span className="truncate">
-                  Seleccionado: <strong>{selectedSlot.dayLabel}</strong> · {formatHourSlotShort(selectedSlot.hourSlot)}
-                </span>
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
+            {slotWarning && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-xl bg-amber-500/25 border border-amber-300/60 text-[11px] font-medium text-amber-50 flex items-start gap-2 shrink-0 leading-snug"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-300 mt-0.5" />
+                <span>{slotWarning}</span>
+              </div>
+            )}
+
+            {selectedSlots.length > 0 && (
+              <div className="space-y-1 shrink-0">
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedSlots.map((slot, idx) => (
+                    <button
+                      key={`${slot.day}_${slot.hourSlot}`}
+                      type="button"
+                      onClick={() => handleToggleSlot(slot)}
+                      className="px-2.5 py-1 rounded-xl bg-emerald-500/25 border border-emerald-300/45 text-[10.5px] text-emerald-50 inline-flex items-center gap-1.5 cursor-pointer hover:bg-emerald-500/35"
+                    >
+                      <span className="truncate">
+                        <strong>{idx + 1}. {slot.dayLabel}</strong> · {formatHourSlotShort(slot.hourSlot)}
+                      </span>
+                      <X className="w-3 h-3 shrink-0 text-emerald-200" />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
             <div className="grid grid-cols-5 gap-2 shrink-0 pt-0.5">
               <button
                 type="button"
-                onClick={() => goToSlide(0)}
+                onClick={() => {
+                  setSlotWarning(null);
+                  goToSlide(0);
+                }}
                 className="col-span-2 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium rounded-xl bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Atrás</span>
               </button>
               <button
+                ref={nextButtonRef}
                 type="button"
-                onClick={() => goToSlide(2)}
-                className="col-span-3 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl bg-white text-[#181412] hover:bg-white/92 cursor-pointer"
+                onClick={handleNextFromSchedule}
+                className={`col-span-3 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl bg-white text-[#181412] hover:bg-white/92 cursor-pointer transition-all focus-visible:outline-none ${
+                  selectedSlots.length === 1
+                    ? 'ring-2 ring-amber-300 shadow-lg shadow-amber-400/25'
+                    : ''
+                }`}
               >
                 <span>Siguiente</span>
                 <ArrowRight className="w-4 h-4" />
@@ -487,23 +592,24 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
                 {form.slide3.totalMonthlyText}
               </p>
               <div className="pt-1.5 mt-1.5 border-t border-white/15 space-y-1">
-                {selectedSlot ? (
+                {earliestSelected ? (
                   <>
                     <p className="text-[11px] font-semibold text-emerald-300 leading-snug">
                       INICIO DE CLASES:{' '}
                       <span className="text-white">
-                        {getNextClassStartDateLabel(selectedSlot.day, selectedSlot.hourSlot)}
+                        {getNextClassStartDateLabel(
+                          earliestSelected.slot.day,
+                          earliestSelected.slot.hourSlot
+                        )}
                       </span>
                       <span className="text-emerald-200/90 font-normal">
-                        {' '}· {formatHourSlotShort(selectedSlot.hourSlot)}
+                        {' '}· {formatHourSlotShort(earliestSelected.slot.hourSlot)}
                       </span>
                     </p>
                     <p className="text-[11px] font-semibold text-amber-200 leading-snug">
                       Próximo pago:{' '}
                       <span className="text-white">
-                        {getNextPaymentDateLabel(
-                          getNextClassStartDate(selectedSlot.day, selectedSlot.hourSlot)
-                        )}
+                        {getNextPaymentDateLabel(earliestSelected.date)}
                       </span>
                     </p>
                   </>
@@ -539,15 +645,26 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
               >
                 {effectiveInstrument}
               </button>
-              <button
-                type="button"
-                onClick={() => goToSlide(1)}
-                className="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
-              >
-                {selectedSlot
-                  ? `${selectedSlot.dayLabel} · ${formatHourSlotShort(selectedSlot.hourSlot)}`
-                  : 'Elegir horario'}
-              </button>
+              {selectedSlots.length > 0 ? (
+                selectedSlots.map((slot) => (
+                  <button
+                    key={`${slot.day}_${slot.hourSlot}`}
+                    type="button"
+                    onClick={() => goToSlide(1)}
+                    className="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
+                  >
+                    {slot.dayLabel} · {formatHourSlotShort(slot.hourSlot)}
+                  </button>
+                ))
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => goToSlide(1)}
+                  className="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
+                >
+                  Elegir horario
+                </button>
+              )}
             </div>
 
             {submittedFolio ? (
