@@ -1,4 +1,5 @@
 import {
+  DayOfWeek,
   DAYS_OF_WEEK,
   HOUR_SLOTS,
   SlotConfig,
@@ -131,4 +132,45 @@ export function formatHourSlotShort(hourSlot: string): string {
     return `${h12}:${mStr || '00'} ${suffix}`;
   };
   return `${fmt(start)} – ${fmt(end)}`;
+}
+
+const DAY_TO_JS_INDEX: Record<DayOfWeek, number> = {
+  lunes: 1,
+  martes: 2,
+  miercoles: 3,
+  jueves: 4,
+  viernes: 5,
+};
+
+/**
+ * Returns the nearest upcoming calendar date (in Spanish) matching the chosen
+ * weekday and hour slot. If today matches the weekday and the slot start time
+ * has already passed, advances to the following week.
+ */
+export function getNextClassStartDateLabel(
+  day: DayOfWeek,
+  hourSlot: string,
+  now: Date = new Date()
+): string {
+  const targetDow = DAY_TO_JS_INDEX[day];
+  let daysAhead = (targetDow - now.getDay() + 7) % 7;
+
+  if (daysAhead === 0) {
+    const startPart = (hourSlot.split('-')[0] || '08:00').trim();
+    const [hStr, mStr] = startPart.split(':');
+    const slotMinutes = Number(hStr || 8) * 60 + Number(mStr || 0);
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    if (nowMinutes >= slotMinutes) {
+      daysAhead = 7;
+    }
+  }
+
+  const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead);
+  const formatted = targetDate.toLocaleDateString('es-SV', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }

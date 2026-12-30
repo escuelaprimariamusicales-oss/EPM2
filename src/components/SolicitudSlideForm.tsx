@@ -15,6 +15,7 @@ import { SolicitudAvailableSlot, SolicitudForm } from '../types';
 import {
   DEFAULT_SOLICITUD_WOMPI_URL,
   formatHourSlotShort,
+  getNextClassStartDateLabel,
   resolveSolicitudImage,
 } from '../lib/solicitudFormDefaults';
 import { sanitizeId } from '../lib/scheduleUtils';
@@ -147,13 +148,16 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
     const slotLabel = selectedSlot
       ? `${selectedSlot.dayLabel} ${formatHourSlotShort(selectedSlot.hourSlot)}`
       : 'Por confirmar';
+    const nextStartLabel = selectedSlot
+      ? getNextClassStartDateLabel(selectedSlot.day, selectedSlot.hourSlot)
+      : '';
     const isAfternoon = selectedSlot
       ? Number(selectedSlot.hourSlot.split(':')[0]) >= 12
       : false;
     const prefix = sanitizeId(form.branchId).slice(0, 8).toUpperCase() || 'EPM';
     const folio = sanitizeId(`SOL_${prefix}_${Date.now()}`);
     const composedNotes = `[SOLICITUD 9:16] Horario elegido: ${slotLabel}${
-      form.slide2.weekKey ? ` (${form.slide2.weekKey})` : ''
+      nextStartLabel ? ` · INICIO DE CLASES: ${nextStartLabel}` : ''
     } · Pago inicial $24 ($16 quincenal / $32 mes)`;
 
     setSubmitting(true);
@@ -463,6 +467,30 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
               <p className="text-amber-200 font-semibold text-xs">
                 {form.slide3.totalMonthlyText}
               </p>
+              <div className="pt-1.5 mt-1.5 border-t border-white/15">
+                {selectedSlot ? (
+                  <p className="text-[11px] font-semibold text-emerald-300 leading-snug">
+                    INICIO DE CLASES:{' '}
+                    <span className="text-white">
+                      {getNextClassStartDateLabel(selectedSlot.day, selectedSlot.hourSlot)}
+                    </span>
+                    <span className="text-emerald-200/90 font-normal">
+                      {' '}· {formatHourSlotShort(selectedSlot.hourSlot)}
+                    </span>
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => goToSlide(1)}
+                    className="text-left text-[11px] font-semibold text-emerald-300/90 hover:text-emerald-200 leading-snug cursor-pointer"
+                  >
+                    INICIO DE CLASES:{' '}
+                    <span className="underline font-normal text-white/85">
+                      elige tu horario en el Slide 2
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Selection Pills Summary */}
