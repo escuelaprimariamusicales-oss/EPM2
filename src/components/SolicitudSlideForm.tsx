@@ -459,12 +459,25 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
             {/* Pricing Info Card */}
             <div className="rounded-2xl bg-black/58 backdrop-blur-md border border-white/20 p-3 space-y-1 text-[11.5px] leading-snug">
               <p className="text-white font-semibold">
-                {form.slide3.initialPaymentText}
+                {(() => {
+                  const text = form.slide3.initialPaymentText || '';
+                  const match = text.match(/(Para iniciar cancelas\s*\$\d+(?:\.\d+)?)/i);
+                  if (!match || match.index === undefined) return text;
+                  const start = match.index;
+                  const end = start + match[1].length;
+                  return (
+                    <>
+                      {text.slice(0, start)}
+                      <span className="text-amber-200">{match[1]}</span>
+                      {text.slice(end)}
+                    </>
+                  );
+                })()}
               </p>
               <p className="text-white/90">
                 {form.slide3.monthlyDetailText}
               </p>
-              <p className="text-amber-200 font-semibold text-xs">
+              <p className="text-white font-semibold text-xs">
                 {form.slide3.totalMonthlyText}
               </p>
               <div className="pt-1.5 mt-1.5 border-t border-white/15">
