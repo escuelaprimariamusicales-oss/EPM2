@@ -112,6 +112,27 @@ type BranchTab =
   | 'reportes'
   | 'operacion';
 
+function buildBranchPreEnrollmentWhatsAppHref(pre: PreEnrollment, branchName: string): string {
+  let digits = (pre.phone || '').replace(/\D/g, '');
+  if (digits.length === 8) {
+    digits = `503${digits}`;
+  }
+  const slotMatch = (pre.notes || '').match(/Horario elegido:\s*([^·]+)/i);
+  const slotPart =
+    slotMatch && !slotMatch[1].toLowerCase().includes('por confirmar')
+      ? ` Horario elegido: ${slotMatch[1].trim()}.`
+      : '';
+  const greetingName =
+    pre.guardianName && pre.guardianName !== 'Por confirmar'
+      ? pre.guardianName
+      : pre.studentName;
+  const message = `¡Hola ${greetingName}! Le saludamos de Escuela Primaria Musical (${branchName}) para dar seguimiento a la preinscripción de ${pre.studentName} en ${pre.instrument}.${slotPart} ¿En qué le podemos ayudar para confirmar su horario e inscripción?`;
+  const encoded = encodeURIComponent(message);
+  return digits.length >= 8
+    ? `https://wa.me/${digits}?text=${encoded}`
+    : `https://wa.me/?text=${encoded}`;
+}
+
 export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
   profile,
   onSignOut,
@@ -1879,7 +1900,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                       {pendingPreEnrollments.slice(0, 6).map((pre) => {
                         const isContacted = pre.status === 'contacted';
                         return (
-                          <div key={pre.id} className="py-2.5 flex items-start justify-between gap-3">
+                          <div key={pre.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                             <div className="min-w-0">
                               <p className="font-semibold text-epm-ink truncate">
                                 {pre.studentName}
@@ -1888,8 +1909,8 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                 {pre.instrument} · Tutor: {pre.guardianName} · Tel: {pre.phone}
                               </p>
                             </div>
-                            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                              {isOnlineBranchAccount && (
+                            <div className="flex flex-wrap items-center sm:justify-end gap-1.5 shrink-0">
+                              {isOnlineBranchAccount ? (
                                 <button
                                   type="button"
                                   disabled={busy}
@@ -1907,6 +1928,32 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                   )}
                                   <span>{isContacted ? 'CONTACTADO' : 'CONTACTAR'}</span>
                                 </button>
+                              ) : (
+                                <a
+                                  href={buildBranchPreEnrollmentWhatsAppHref(
+                                    pre,
+                                    branchInfo?.name || profile.branchName
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() => {
+                                    if (!isContacted && !busy) {
+                                      void handlePreEnrollmentStatusChange(pre, 'contacted', false);
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                    isContacted
+                                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200'
+                                      : 'bg-[#15803D] text-white hover:bg-[#166534]'
+                                  }`}
+                                >
+                                  {isContacted ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  ) : (
+                                    <MessageCircle className="w-3 h-3" />
+                                  )}
+                                  <span>{isContacted ? 'Contactado' : 'Contactar por WhatsApp'}</span>
+                                </a>
                               )}
                               <button
                                 type="button"
@@ -2630,7 +2677,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
-                              {isOnlineBranchAccount && (
+                              {isOnlineBranchAccount ? (
                                 <button
                                   type="button"
                                   disabled={busy}
@@ -2648,6 +2695,36 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                                   )}
                                   <span>{pe.status === 'contacted' ? 'CONTACTADO' : 'CONTACTAR'}</span>
                                 </button>
+                              ) : (
+                                <a
+                                  href={buildBranchPreEnrollmentWhatsAppHref(
+                                    pe,
+                                    branchInfo?.name || profile.branchName
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() => {
+                                    if (pe.status === 'pending' && !busy) {
+                                      void handlePreEnrollmentStatusChange(pe, 'contacted', false);
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                    pe.status === 'contacted'
+                                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200'
+                                      : 'bg-[#15803D] text-white hover:bg-[#166534]'
+                                  }`}
+                                >
+                                  {pe.status === 'contacted' ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  ) : (
+                                    <MessageCircle className="w-3 h-3" />
+                                  )}
+                                  <span>
+                                    {pe.status === 'contacted'
+                                      ? 'Contactado'
+                                      : 'Contactar por WhatsApp'}
+                                  </span>
+                                </a>
                               )}
                               <select
                                 value={pe.status}
