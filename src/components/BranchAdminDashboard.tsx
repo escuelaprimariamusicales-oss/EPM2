@@ -19,6 +19,7 @@ import {
   Printer,
   Search,
   Smartphone,
+  Trash2,
   Upload,
   UserPlus,
   Users,
@@ -31,7 +32,9 @@ import {
   collection,
   deleteField,
   doc,
+  DocumentReference,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -171,6 +174,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
   const [quickPayAmount, setQuickPayAmount] = useState('0');
   const [quickPayDate, setQuickPayDate] = useState(() => getTodayDateStr());
   const [quickPayConcept, setQuickPayConcept] = useState('');
+  const [confirmDeleteStudentUid, setConfirmDeleteStudentUid] = useState<string | null>(null);
 
   // Mark student attendance form
   const [attDate, setAttDate] = useState(() => getTodayDateStr());
@@ -839,6 +843,226 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
       setFeedback(`Perfil y expediente actualizados para ${cleanName}.`);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${student.uid}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteStudentCascade = async (student: UserProfile) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const nameLower = student.displayName.trim().toLowerCase();
+
+      // 1. Free permanent schedule slots in slot_configs/{branchId}
+      let nextSlotConfig: SlotConfig | null = null;
+      let freedPermanentCount = 0;
+      const slotConfigRef = doc(db, 'slot_configs', profile.branchId);
+      const slotSnap = await getDoc(slotConfigRef);
+      if (slotSnap.exists()) {
+        const cfg = slotSnap.data() as SlotConfig;
+        const updatedSlots: SlotConfig['slots'] = { ...(cfg.slots || {}) };
+        let changedSlots = false;
+
+        for (const [cellKey, cell] of Object.entries(updatedSlots)) {
+          let nextP1 = cell.permanent1 || null;
+          let nextP2 = cell.permanent2 || null;
+          let cellChanged = false;
+          if (nextP1?.studentUid === student.uid) {
+            nextP1 = null;
+            freedPermanentCount += 1;
+            cellChanged = true;
+          }
+          if (nextP2?.studentUid === student.uid) {
+            nextP2 = null;
+            freedPermanentCount += 1;
+            cellChanged = true;
+          }
+          if (cellChanged) {
+            updatedSlots[cellKey] = {
+              ...cell,
+              permanent1: nextP1,
+              permanent2: nextP2,
+            };
+            changedSlots = true;
+          }
+        }
+
+        if (changedSlots) {
+          nextSlotConfig = {
+            branchId: profile.branchId,
+            branchAdminUid: cfg.branchAdminUid || profile.uid,
+            slots: updatedSlots,
+          };
+          await setDoc(slotConfigRef, {
+            ...nextSlotConfig,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          nextSlotConfig = cfg;
+        }
+      }
+
+      // 2. Collect all student-linked records safely using authorized branch queries
+      const refsToDelete: DocumentReference[] = [];
+      const affectedWeekKeys = new Set<string>([getWeekKey(), weekKey]);
+      let deletedPaymentsCount = 0;
+
+      const [
+        bookingsSnap,
+        incomeSnap,
+        attendanceSnap,
+        reportsSnap,
+        invitesSnap,
+        preEnrollSnap,
+        submissionsSnap,
+      ] = await Promise.all([
+        getDocs(
+          query(collection(db, 'slot_bookings'), where('branchAdminUid', '==', profile.uid))
+        ),
+        getDocs(
+          query(collection(db, 'daily_income'), where('branchAdminUid', '==', profile.uid))
+        ),
+        getDocs(
+          query(collection(db, 'student_attendance'), where('branchAdminUid', '==', profile.uid))
+        ),
+        getDocs(
+          query(collection(db, 'monthly_reports'), where('branchAdminUid', '==', profile.uid))
+        ),
+        getDocs(
+          query(collection(db, 'invitation_codes'), where('branchAdminUid', '==', profile.uid))
+        ),
+        getDocs(
+          query(collection(db, 'pre_enrollments'), where('branchAdminUid', '==', profile.uid))
+        ),
+        isOnlineBranchAccount
+          ? getDocs(
+              query(
+                collection(db, 'online_student_submissions'),
+                where('branchId', '==', profile.branchId)
+              )
+            )
+          : Promise.resolve(null),
+      ]);
+
+      bookingsSnap.forEach((d) => {
+        const data = d.data() as { studentUid?: string; weekKey?: string };
+        if (data.studentUid === student.uid) {
+          refsToDelete.push(d.ref);
+          if (data.weekKey && data.weekKey !== 'PERMANENT') {
+            affectedWeekKeys.add(data.weekKey);
+          }
+        }
+      });
+
+      incomeSnap.forEach((d) => {
+        const inc = d.data() as DailyIncome;
+        const matchedByUid = inc.studentUid === student.uid;
+        const matchedLegacy =
+          !inc.studentUid &&
+          (inc.category === 'tuition' || inc.category === 'enrollment') &&
+          nameLower.length >= 3 &&
+          (inc.concept || '').toLowerCase().includes(nameLower);
+        if (matchedByUid || matchedLegacy) {
+          refsToDelete.push(d.ref);
+          deletedPaymentsCount += 1;
+        }
+      });
+
+      attendanceSnap.forEach((d) => {
+        const data = d.data() as StudentAttendance;
+        if (data.studentUid === student.uid) refsToDelete.push(d.ref);
+      });
+
+      reportsSnap.forEach((d) => {
+        const data = d.data() as MonthlyReport;
+        if (data.studentUid === student.uid) refsToDelete.push(d.ref);
+      });
+
+      invitesSnap.forEach((d) => {
+        const data = d.data() as InvitationCode;
+        if (
+          data.role === 'student' &&
+          (data.usedByUid === student.uid ||
+            (student.invitationCode && data.code === student.invitationCode))
+        ) {
+          refsToDelete.push(d.ref);
+        }
+      });
+
+      preEnrollSnap.forEach((d) => {
+        const pe = d.data() as PreEnrollment;
+        if (student.uid === sanitizeId(`STU_${pe.id}`)) {
+          refsToDelete.push(d.ref);
+        }
+      });
+
+      if (submissionsSnap) {
+        submissionsSnap.forEach((d) => {
+          const data = d.data() as OnlineStudentSubmission;
+          if (data.studentUid === student.uid) refsToDelete.push(d.ref);
+        });
+      }
+
+      // 3. Free any weekly bookings in week_schedules/{branchId}_{wk}
+      let freedWeeklyCount = 0;
+      for (const wk of affectedWeekKeys) {
+        const wsRef = doc(db, 'week_schedules', `${profile.branchId}_${wk}`);
+        const wsSnap = await getDoc(wsRef);
+        if (!wsSnap.exists()) continue;
+        const ws = wsSnap.data() as WeekSchedule;
+        const patch: Record<string, unknown> = {};
+        let foundInWeek = false;
+        for (const [bKey, entry] of Object.entries(ws.bookings || {})) {
+          if (entry?.studentUid === student.uid) {
+            patch[`bookings.${bKey}`] = deleteField();
+            foundInWeek = true;
+            freedWeeklyCount += 1;
+          }
+        }
+        if (foundInWeek) {
+          patch.updatedAt = serverTimestamp();
+          await updateDoc(wsRef, patch);
+        }
+      }
+
+      // 4. Delete student_progress, private/info, and finally users/{uid}
+      refsToDelete.push(doc(db, 'student_progress', student.uid));
+      refsToDelete.push(doc(db, 'users', student.uid, 'private', 'info'));
+      refsToDelete.push(doc(db, 'users', student.uid));
+
+      // Commit deletions in safe chunks (users/{uid} is last so private/info rule check always passes)
+      const CHUNK_SIZE = 380;
+      for (let i = 0; i < refsToDelete.length; i += CHUNK_SIZE) {
+        const chunk = refsToDelete.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        chunk.forEach((ref) => batch.delete(ref));
+        await batch.commit();
+      }
+
+      // 5. Sync public Solicitudes form availability immediately
+      void syncSolicitudAvailableSlots(profile.branchId, nextSlotConfig);
+
+      setConfirmDeleteStudentUid(null);
+      setStudentPrivateMap((prev) => {
+        const next = { ...prev };
+        delete next[student.uid];
+        return next;
+      });
+      const remaining = students.filter((s) => s.uid !== student.uid);
+      setSelectedStudentUid(remaining[0]?.uid || '');
+
+      const totalFreed = freedPermanentCount + freedWeeklyCount;
+      setFeedback(
+        `Alumno "${student.displayName}" eliminado definitivamente (${deletedPaymentsCount} pago${
+          deletedPaymentsCount === 1 ? '' : 's'
+        } borrado${deletedPaymentsCount === 1 ? '' : 's'} · ${totalFreed} horario${
+          totalFreed === 1 ? '' : 's'
+        } liberado${totalFreed === 1 ? '' : 's'}).`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `users/${student.uid}`);
     } finally {
       setBusy(false);
     }
@@ -2367,53 +2591,96 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                   ) : (
                     <div className="bg-white border border-epm-border rounded-xl p-4 sm:p-6 space-y-6">
                       {/* Profile Header + Photo Upload */}
-                      <div className="flex items-start gap-3 sm:gap-4 pb-5 border-b border-epm-border">
-                        <div className="shrink-0 space-y-2 text-center">
-                          {selectedStudent.photoDataUrl ? (
-                            <img
-                              src={selectedStudent.photoDataUrl}
-                              alt={selectedStudent.displayName}
-                              className="w-20 h-20 rounded-xl object-cover border border-epm-border"
-                              referrerPolicy="no-referrer"
-                            />
-                          ) : (
-                            <div className="w-20 h-20 rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center font-serif text-xl font-semibold text-epm-muted">
-                              {selectedStudent.displayName
-                                .split(' ')
-                                .slice(0, 2)
-                                .map((n) => n[0]?.toUpperCase() || '')
-                                .join('')}
+                      <div className="space-y-4 pb-5 border-b border-epm-border">
+                        <div className="flex items-start gap-3 sm:gap-4">
+                          <div className="shrink-0 space-y-2 text-center">
+                            {selectedStudent.photoDataUrl ? (
+                              <img
+                                src={selectedStudent.photoDataUrl}
+                                alt={selectedStudent.displayName}
+                                className="w-20 h-20 rounded-xl object-cover border border-epm-border"
+                                referrerPolicy="no-referrer"
+                              />
+                            ) : (
+                              <div className="w-20 h-20 rounded-xl bg-epm-canvas border border-epm-border flex items-center justify-center font-serif text-xl font-semibold text-epm-muted">
+                                {selectedStudent.displayName
+                                  .split(' ')
+                                  .slice(0, 2)
+                                  .map((n) => n[0]?.toUpperCase() || '')
+                                  .join('')}
+                              </div>
+                            )}
+                            <label className="inline-flex items-center justify-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-epm-border bg-epm-canvas rounded-lg hover:bg-white cursor-pointer w-full">
+                              <Camera className="w-3 h-3" />
+                              <span>{selectedStudent.photoDataUrl ? 'Cambiar' : 'Agregar foto'}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => void handleStudentPhotoUpload(e)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-[11px] font-mono uppercase tracking-wider text-epm-muted pt-0.5">
+                                Perfil del alumno
+                              </p>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setConfirmDeleteStudentUid(selectedStudent.uid)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                                title="Eliminar alumno y todos sus registros"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Eliminar</span>
+                              </button>
                             </div>
-                          )}
-                          <label className="inline-flex items-center justify-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-epm-border bg-epm-canvas rounded-lg hover:bg-white cursor-pointer w-full">
-                            <Camera className="w-3 h-3" />
-                            <span>{selectedStudent.photoDataUrl ? 'Cambiar' : 'Agregar foto'}</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => void handleStudentPhotoUpload(e)}
-                              className="hidden"
-                            />
-                          </label>
+                            <h2 className="text-xl font-serif font-semibold text-epm-ink truncate">
+                              {selectedStudent.displayName}
+                            </h2>
+                            <p className="text-xs text-epm-muted">
+                              {selectedStudent.instrument} ·{' '}
+                              {selectedStudent.active ? 'Alumno activo' : 'Inactivo'}
+                            </p>
+                            <p className="text-xs font-mono text-epm-ink">
+                              {selectedStudent.invitationCode
+                                ? `Vinculado · ${selectedStudent.invitationCode}`
+                                : 'Sin código vinculado'}
+                            </p>
+                          </div>
                         </div>
 
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p className="text-[11px] font-mono uppercase tracking-wider text-epm-muted">
-                            Perfil del alumno
-                          </p>
-                          <h2 className="text-xl font-serif font-semibold text-epm-ink truncate">
-                            {selectedStudent.displayName}
-                          </h2>
-                          <p className="text-xs text-epm-muted">
-                            {selectedStudent.instrument} ·{' '}
-                            {selectedStudent.active ? 'Alumno activo' : 'Inactivo'}
-                          </p>
-                          <p className="text-xs font-mono text-epm-ink">
-                            {selectedStudent.invitationCode
-                              ? `Vinculado · ${selectedStudent.invitationCode}`
-                              : 'Sin código vinculado'}
-                          </p>
-                        </div>
+                        {confirmDeleteStudentUid === selectedStudent.uid && (
+                          <div className="rounded-xl bg-red-50 border border-red-200 p-3.5 space-y-2.5">
+                            <p className="text-xs text-red-900 leading-relaxed">
+                              ¿Eliminar definitivamente a{' '}
+                              <strong>{selectedStudent.displayName}</strong>? Se borrarán todos sus
+                              pagos, asistencias, reportes, preinscripciones y códigos, y se
+                              liberarán todas sus horas de clase fijadas.
+                            </p>
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setConfirmDeleteStudentUid(null)}
+                                className="px-3 py-1.5 text-xs font-medium bg-white border border-epm-border rounded-lg text-epm-ink hover:bg-epm-canvas cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleDeleteStudentCascade(selectedStudent)}
+                                className="px-3 py-1.5 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg cursor-pointer disabled:opacity-60"
+                              >
+                                {busy ? 'Eliminando...' : 'Sí, eliminar alumno'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Estado de Solvencia y Alertas 15 / 30 */}

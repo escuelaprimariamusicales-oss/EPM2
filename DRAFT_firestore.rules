@@ -666,7 +666,10 @@ service cloud.firestore {
             existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
           )
         );
-      allow delete: if isGeneralAdmin() && isValidId(codeId);
+      allow delete: if isValidId(codeId) && (
+        isGeneralAdmin() ||
+        (isBranchAdminOf(existing().branchId) && existing().role == 'student')
+      );
     }
 
     // 3. Users & Private PII
@@ -729,7 +732,10 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'instrument', 'photoDataUrl', 'updatedAt'])
           )
         );
-      allow delete: if isGeneralAdmin() && isValidId(userId) && existing().role != 'general_admin';
+      allow delete: if isValidId(userId) && existing().role != 'general_admin' && (
+        isGeneralAdmin() ||
+        (isBranchAdminOf(existing().branchId) && existing().role == 'student')
+      );
 
       match /private/{docId} {
         allow get: if isSignedIn() && isValidId(userId) && docId == 'info' && (
@@ -746,7 +752,13 @@ service cloud.firestore {
             isGeneralAdmin() ||
             isBranchAdminOf(getAfter(/databases/$(database)/documents/users/$(userId)).data.branchId)
           );
-        allow delete: if isGeneralAdmin() && isValidId(userId) && docId == 'info';
+        allow delete: if isValidId(userId) && docId == 'info' && (
+          isGeneralAdmin() ||
+          (
+            isBranchAdminOf(get(/databases/$(database)/documents/users/$(userId)).data.branchId) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.role == 'student'
+          )
+        );
       }
     }
 
@@ -777,7 +789,9 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
           )
         );
-      allow delete: if isGeneralAdmin() && isValidId(enrollmentId);
+      allow delete: if isValidId(enrollmentId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
     }
 
     // 5. Study Plans
@@ -908,7 +922,9 @@ service cloud.firestore {
             incoming().status == 'cancelled'
           )
         );
-      allow delete: if isGeneralAdmin() && isValidId(bookingId);
+      allow delete: if isValidId(bookingId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
     }
 
     // 8. Branch Admin Attendance (GPS + Selfie)
@@ -955,7 +971,9 @@ service cloud.firestore {
           isGeneralAdmin() ||
           (isBranchAdminOf(existing().branchId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'hourSlot', 'updatedAt']))
         );
-      allow delete: if isGeneralAdmin() && isValidId(recordId);
+      allow delete: if isValidId(recordId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
     }
 
     // 10. Daily Income
@@ -977,7 +995,9 @@ service cloud.firestore {
         incoming().createdAt == request.time && (
           isGeneralAdmin() || isBranchAdminOf(incoming().branchId)
         );
-      allow delete: if isGeneralAdmin() && isValidId(incomeId);
+      allow delete: if isValidId(incomeId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
     }
 
     // 11. Daily Class Logs
@@ -1053,7 +1073,9 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           isGeneralAdmin() || isBranchAdminOf(incoming().branchId)
         );
-      allow delete: if isGeneralAdmin() && isValidId(studentUid);
+      allow delete: if isValidId(studentUid) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
     }
 
     // 14. Monthly Performance Reports
@@ -1087,7 +1109,9 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['technicalScore', 'rhythmReadingScore', 'attendanceRate', 'repertoireSummary', 'observations'])
           )
         );
-      allow delete: if isGeneralAdmin() && isValidId(reportId);
+      allow delete: if isValidId(reportId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
     }
 
     // 15. Public Landing Site Config
@@ -1194,7 +1218,9 @@ service cloud.firestore {
             incoming().status in ['in_progress', 'submitted']
           )
         );
-      allow delete: if isGeneralAdmin() && isValidId(submissionId);
+      allow delete: if isValidId(submissionId) && (
+        isGeneralAdmin() || isBranchAdminOf(existing().branchId)
+      );
     }
 
     // 18. EPM ONLINE Uploaded Class Files & Chunks
