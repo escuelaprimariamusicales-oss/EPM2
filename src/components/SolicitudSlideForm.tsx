@@ -607,14 +607,30 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
                   )}
                 </div>
 
+                {/* Dedicated Selection Counter */}
+                <div className="px-3 py-2 rounded-xl bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-between gap-2 shrink-0">
+                  <span className="text-[11px] text-white/90 font-medium">
+                    Horas seleccionadas por semana
+                  </span>
+                  <span
+                    className={`text-[11px] font-semibold tabular-nums px-2.5 py-0.5 rounded-full border shrink-0 ${
+                      selectedSlots.length === 2
+                        ? 'bg-emerald-500/30 text-emerald-100 border-emerald-300/50'
+                        : selectedSlots.length === 1
+                          ? 'bg-amber-500/30 text-amber-100 border-amber-300/50'
+                          : 'bg-white/12 text-white/85 border-white/20'
+                    }`}
+                  >
+                    {selectedSlots.length} de 2
+                  </span>
+                </div>
+
                 {/* Available Slots Table */}
                 <div className="flex-1 min-h-0 rounded-2xl bg-black/58 backdrop-blur-md border border-white/20 overflow-hidden flex flex-col">
                   <div className="grid grid-cols-12 px-3 py-2 bg-white/10 border-b border-white/15 text-[10px] font-semibold uppercase tracking-wider text-white/80 shrink-0 items-center">
                     <span className="col-span-4">Día</span>
-                    <span className="col-span-5">Horario libre</span>
-                    <span className="col-span-3 text-right tabular-nums">
-                      {selectedSlots.length}/2 horas
-                    </span>
+                    <span className="col-span-6">Horario libre</span>
+                    <span className="col-span-2 text-right">Cupos</span>
                   </div>
                   <div className="flex-1 overflow-y-auto divide-y divide-white/10">
                     {availableSlots.length === 0 ? (
