@@ -298,7 +298,12 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
     }
 
     const cleanPhoneRaw = phone.trim();
-    const safePhone = (cleanPhoneRaw.length >= 6 ? cleanPhoneRaw : 'Por confirmar').slice(0, 30);
+    const phoneDigits = cleanPhoneRaw.replace(/\D/g, '');
+    if (cleanPhoneRaw.length < 6 || phoneDigits.length < 6) {
+      setErrorMsg('Ingresa un número de teléfono o WhatsApp válido (mínimo 6 dígitos).');
+      return;
+    }
+    const safePhone = cleanPhoneRaw.slice(0, 30);
 
     const slotLabel =
       selectedSlots.length > 0
@@ -890,10 +895,13 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
 
                   <div>
                     <label className="block text-[10.5px] font-medium text-white/90 mb-0.5">
-                      Teléfono / WhatsApp (opcional)
+                      Teléfono / WhatsApp
                     </label>
                     <input
                       type="tel"
+                      required={mode === 'public'}
+                      minLength={6}
+                      maxLength={30}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="Ej. 7123 4567"
