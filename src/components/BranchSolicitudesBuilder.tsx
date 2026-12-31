@@ -16,11 +16,15 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { SlotConfig, SolicitudForm, WeekSchedule } from '../types';
 import {
   buildSolicitudShareUrl,
+  compressSolicitudPhotoToDataUrl,
   computeAvailableSlotsFromSchedule,
   createDefaultSolicitudForm,
   DEFAULT_SOLICITUD_WOMPI_URL,
   formatHourSlotShort,
+  MAX_SOLICITUD_LOCATION_PHOTO_LENGTH,
   resolveSolicitudImage,
+  SOLICITUD_LOCATION_PHOTO_HINTS,
+  SOLICITUD_LOCATION_PHOTO_LABELS,
 } from '../lib/solicitudFormDefaults';
 import { compressImageFileToDataUrl } from '../lib/scheduleUtils';
 import { SolicitudSlideForm } from './SolicitudSlideForm';
@@ -75,6 +79,10 @@ export const BranchSolicitudesBuilder: React.FC<BranchSolicitudesBuilderProps> =
             branchName: data.branchName || branchName,
             branchAdminUid: data.branchAdminUid || branchAdminUid,
             wompiUrl: data.wompiUrl || DEFAULT_SOLICITUD_WOMPI_URL,
+            slide1: {
+              ...data.slide1,
+              locationPhotos: [0, 1, 2].map((i) => data.slide1?.locationPhotos?.[i] || ''),
+            },
             slide2: {
               ...data.slide2,
               weekKey,
@@ -142,6 +150,46 @@ export const BranchSolicitudesBuilder: React.FC<BranchSolicitudesBuilderProps> =
     }
   };
 
+  const handleUploadLocationPhoto = async (slotIdx: 0 | 1 | 2, file: File) => {
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const dataUrl = await compressSolicitudPhotoToDataUrl(file, 720, 0.68);
+      setForm((prev) => {
+        const current = [0, 1, 2].map((i) => prev.slide1.locationPhotos?.[i] || '');
+        current[slotIdx] = dataUrl;
+        return {
+          ...prev,
+          slide1: {
+            ...prev.slide1,
+            locationPhotos: current,
+          },
+        };
+      });
+      const kb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+      const fmt = dataUrl.startsWith('data:image/webp') ? 'WebP' : 'JPEG';
+      setFeedback(
+        `Foto de ubicación #${slotIdx + 1} (${SOLICITUD_LOCATION_PHOTO_LABELS[slotIdx]}) comprimida en ${fmt} (~${kb} KB). Presiona "Publicar" para guardar.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo procesar la foto de ubicación.');
+    }
+  };
+
+  const handleUpdateLocationPhotoUrl = (slotIdx: 0 | 1 | 2, url: string) => {
+    setForm((prev) => {
+      const current = [0, 1, 2].map((i) => prev.slide1.locationPhotos?.[i] || '');
+      current[slotIdx] = url;
+      return {
+        ...prev,
+        slide1: {
+          ...prev.slide1,
+          locationPhotos: current,
+        },
+      };
+    });
+  };
+
   const handleSyncSlots = () => {
     setForm((prev) => ({
       ...prev,
@@ -172,6 +220,14 @@ export const BranchSolicitudesBuilder: React.FC<BranchSolicitudesBuilderProps> =
 
     const syncedSlots = liveFreeSlots.slice(0, 40);
 
+    const rawLocationPhotos = Array.isArray(form.slide1.locationPhotos)
+      ? form.slide1.locationPhotos
+      : [];
+    const cleanLocationPhotos = [0, 1, 2].map((i) =>
+      (rawLocationPhotos[i] || '').trim().slice(0, MAX_SOLICITUD_LOCATION_PHOTO_LENGTH)
+    );
+    const hasLocationPhotos = cleanLocationPhotos.some((p) => p.length > 0);
+
     const payload = {
       branchId,
       branchName: (branchName || form.branchName || 'Sucursal EPM').trim().slice(0, 100),
@@ -185,6 +241,7 @@ export const BranchSolicitudesBuilder: React.FC<BranchSolicitudesBuilderProps> =
         locationTitle: (form.slide1.locationTitle || 'Ubicación').trim().slice(0, 100),
         locationText: (form.slide1.locationText || '').trim().slice(0, 240),
         instruments: cleanInstruments,
+        ...(hasLocationPhotos ? { locationPhotos: cleanLocationPhotos } : {}),
       },
       slide2: {
         imageUrl: (form.slide2.imageUrl || 'builtin:solicitud_slide2').trim().slice(0, 148000),
@@ -559,6 +616,88 @@ export const BranchSolicitudesBuilder: React.FC<BranchSolicitudesBuilderProps> =
                     }
                     className="w-full px-3 py-2 text-sm bg-epm-canvas border border-epm-border rounded-lg"
                   />
+                </div>
+              </div>
+
+              {/* 3 Location Reference Photos */}
+              <div className="bg-epm-canvas border border-epm-border rounded-xl p-3.5 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold text-epm-ink">
+                    Fotos de referencia de ubicación (hasta 3)
+                  </p>
+                  <p className="text-[11px] text-epm-muted mt-0.5">
+                    Aparecen como miniaturas cuadradas dentro de la tarjeta de UBICACIÓN con efecto vívido. Se comprimen automáticamente en WebP/JPEG ligero.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {([0, 1, 2] as const).map((slotIdx) => {
+                    const photoVal = (form.slide1.locationPhotos?.[slotIdx] || '').trim();
+                    return (
+                      <div
+                        key={slotIdx}
+                        className="bg-white border border-epm-border rounded-xl p-2.5 space-y-2 flex flex-col"
+                      >
+                        <div className="flex items-center gap-2">
+                          {photoVal ? (
+                            <img
+                              src={photoVal}
+                              alt={SOLICITUD_LOCATION_PHOTO_LABELS[slotIdx]}
+                              referrerPolicy="no-referrer"
+                              className="w-12 h-12 rounded-lg object-cover border border-epm-border shrink-0 saturate-[1.35] contrast-[1.12] brightness-[1.06]"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-lg bg-epm-canvas border border-dashed border-epm-border flex items-center justify-center shrink-0 text-[10px] font-semibold text-epm-muted">
+                              #{slotIdx + 1}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-semibold text-epm-ink leading-tight truncate">
+                              {SOLICITUD_LOCATION_PHOTO_LABELS[slotIdx]}
+                            </p>
+                            <p className="text-[10px] text-epm-muted leading-tight mt-0.5">
+                              {SOLICITUD_LOCATION_PHOTO_HINTS[slotIdx]}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 mt-auto">
+                          <label className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium bg-epm-ink text-white rounded-lg hover:bg-black cursor-pointer">
+                            <ImagePlus className="w-3 h-3 shrink-0" />
+                            <span>{photoVal ? 'Cambiar' : 'Subir'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) void handleUploadLocationPhoto(slotIdx, f);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          {photoVal && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateLocationPhotoUrl(slotIdx, '')}
+                              aria-label={`Quitar foto ${slotIdx + 1}`}
+                              className="p-1.5 border border-red-200 text-red-700 rounded-lg hover:bg-red-50 cursor-pointer shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={photoVal.startsWith('data:') ? '' : photoVal}
+                          onChange={(e) => handleUpdateLocationPhotoUrl(slotIdx, e.target.value)}
+                          placeholder={photoVal.startsWith('data:') ? 'Imagen comprimida cargada' : 'O pega URL https://...'}
+                          className="w-full px-2 py-1 text-[10.5px] bg-epm-canvas border border-epm-border rounded-lg"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>

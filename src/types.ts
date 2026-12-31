@@ -618,6 +618,7 @@ export interface SolicitudSlide1Config {
   locationTitle: string;
   locationText: string;
   instruments: string[];
+  locationPhotos?: string[];
 }
 
 export interface SolicitudSlide2Config {

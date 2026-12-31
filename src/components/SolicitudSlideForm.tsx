@@ -4,8 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   MapPin,
   Music,
@@ -21,6 +24,7 @@ import {
   getNextClassStartDateLabel,
   getNextPaymentDateLabel,
   resolveSolicitudImage,
+  SOLICITUD_LOCATION_PHOTO_LABELS,
 } from '../lib/solicitudFormDefaults';
 import { sanitizeId } from '../lib/scheduleUtils';
 
@@ -148,6 +152,7 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
   const [studentName, setStudentName] = useState('');
   const [studentAge, setStudentAge] = useState('');
   const [phone, setPhone] = useState('');
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [completedEnrollment, setCompletedEnrollment] = useState<CompletedEnrollmentInfo | null>(
@@ -182,6 +187,37 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
   const availableSlots = Array.isArray(form.slide2.availableSlots)
     ? form.slide2.availableSlots.filter((s) => s.freeCount > 0)
     : [];
+
+  const locationPhotoItems = (Array.isArray(form.slide1.locationPhotos)
+    ? form.slide1.locationPhotos
+    : []
+  )
+    .map((src, idx) => ({
+      src: (src || '').trim(),
+      label: SOLICITUD_LOCATION_PHOTO_LABELS[idx] || `Foto ${idx + 1}`,
+    }))
+    .filter((item) => item.src.length > 0);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    if (locationPhotoItems.length === 0) {
+      setLightboxIndex(null);
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowLeft' && locationPhotoItems.length > 1) {
+        setLightboxIndex((prev) =>
+          prev === null ? 0 : (prev - 1 + locationPhotoItems.length) % locationPhotoItems.length
+        );
+      } else if (e.key === 'ArrowRight' && locationPhotoItems.length > 1) {
+        setLightboxIndex((prev) => (prev === null ? 0 : (prev + 1) % locationPhotoItems.length));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIndex, locationPhotoItems.length]);
 
   useEffect(() => {
     if (selectedSlots.length === 0) return;
@@ -519,20 +555,20 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
         ) : (
           <>
             {currentSlide === 0 && (
-              <div className="space-y-4 my-auto pt-4">
-                <div className="space-y-1.5">
+              <div className="space-y-2.5 sm:space-y-3 my-auto pt-1">
+                <div className="space-y-1">
                   {form.slide1.eyebrow && (
-                    <p className="text-[11px] font-medium uppercase tracking-widest text-white/80">
+                    <p className="text-[10.5px] font-medium uppercase tracking-widest text-white/80">
                       {form.slide1.eyebrow}
                     </p>
                   )}
-                  <h2 className="text-[28px] leading-[1.08] font-serif font-semibold text-white tracking-tight">
+                  <h2 className="text-[24px] sm:text-[27px] leading-[1.06] font-serif font-semibold text-white tracking-tight">
                     {form.slide1.title}
                   </h2>
                 </div>
 
                 {/* Instrument selection */}
-                <div className="grid grid-cols-1 gap-2.5">
+                <div className="grid grid-cols-1 gap-2">
                   {instruments.map((inst) => {
                     const selected = effectiveInstrument === inst;
                     return (
@@ -540,24 +576,24 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
                         key={inst}
                         type="button"
                         onClick={() => setSelectedInstrument(inst)}
-                        className={`w-full px-4 py-3.5 rounded-2xl border backdrop-blur-md flex items-center justify-between gap-3 transition-all cursor-pointer text-left ${
+                        className={`w-full px-3.5 py-2.5 sm:py-3 rounded-2xl border backdrop-blur-md flex items-center justify-between gap-3 transition-all cursor-pointer text-left ${
                           selected
                             ? 'bg-epm-accent/95 border-white/70 text-white shadow-lg shadow-black/30'
                             : 'bg-black/45 border-white/25 text-white hover:bg-black/60'
                         }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <span
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                               selected ? 'bg-white/20' : 'bg-white/12'
                             }`}
                           >
                             <Music className="w-4 h-4 text-white" />
                           </span>
-                          <span className="text-base font-semibold truncate">{inst}</span>
+                          <span className="text-[15px] font-semibold truncate">{inst}</span>
                         </div>
                         <span
-                          className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
+                          className={`w-5.5 h-5.5 rounded-full border flex items-center justify-center shrink-0 ${
                             selected
                               ? 'bg-white text-epm-accent border-white'
                               : 'border-white/40 text-transparent'
@@ -571,22 +607,70 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
                 </div>
 
                 {/* Location Card */}
-                <div className="rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 p-3.5 flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75">
-                      {form.slide1.locationTitle || 'Ubicación'}
-                    </p>
-                    <p className="text-xs text-white/95 leading-snug mt-0.5">
-                      {form.slide1.locationText}
-                    </p>
+                <div className="rounded-2xl bg-black/52 backdrop-blur-md border border-white/20 p-2.5 sm:p-3 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <MapPin className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75">
+                        {form.slide1.locationTitle || 'Ubicación'}
+                      </p>
+                      <p className="text-[11.5px] text-white/95 leading-snug mt-0.5">
+                        {form.slide1.locationText}
+                      </p>
+                    </div>
                   </div>
+
+                  {locationPhotoItems.length > 0 ? (
+                    <div className="space-y-1 pl-6">
+                      <div className="flex items-center gap-2">
+                        {locationPhotoItems.map((item, idx) => (
+                          <button
+                            key={`${idx}_${item.label}`}
+                            type="button"
+                            onClick={() => setLightboxIndex(idx)}
+                            aria-label={`Ampliar foto: ${item.label}`}
+                            className="w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-xl overflow-hidden border border-white/35 hover:border-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0 cursor-pointer transition-transform active:scale-95 bg-black/40"
+                          >
+                            <img
+                              src={item.src}
+                              alt={item.label}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover saturate-[1.35] contrast-[1.12] brightness-[1.06]"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-white/65 tracking-wide">
+                        Toca para ampliar
+                      </p>
+                    </div>
+                  ) : (
+                    mode === 'preview' && (
+                      <div className="space-y-1 pl-6">
+                        <div className="flex items-center gap-2">
+                          {[0, 1, 2].map((i) => (
+                            <div
+                              key={i}
+                              className="w-14 h-14 rounded-xl border border-dashed border-white/25 bg-white/6 flex items-center justify-center shrink-0"
+                            >
+                              <Camera className="w-4 h-4 text-white/40" />
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-white/55">
+                          Sube hasta 3 fotos en Slide 1 · Toca para ampliar
+                        </p>
+                      </div>
+                    )
+                  )}
                 </div>
 
                 <button
                   type="button"
                   onClick={() => goToSlide(1)}
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold rounded-xl bg-white text-[#181412] hover:bg-white/92 active:scale-[0.99] transition-all cursor-pointer shadow-lg"
+                  className="w-full min-h-[44px] sm:min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-white text-[#181412] hover:bg-white/92 active:scale-[0.99] transition-all cursor-pointer shadow-lg"
                 >
                   <span>Ver horarios disponibles</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
@@ -945,6 +1029,107 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
           </>
         )}
       </div>
+
+      {/* Location Photo Lightbox Viewer */}
+      {lightboxIndex !== null && locationPhotoItems[lightboxIndex] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Visor de fotos de ubicación"
+          onClick={() => setLightboxIndex(null)}
+          className="fixed inset-0 z-[100] bg-black/92 backdrop-blur-sm flex flex-col justify-between p-4 sm:p-6"
+        >
+          <div
+            className="flex items-center justify-between gap-3 max-w-2xl w-full mx-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-mono tabular-nums text-white/70">
+                {lightboxIndex + 1} / {locationPhotoItems.length}
+              </p>
+              <p className="text-sm font-semibold text-white truncate">
+                {locationPhotoItems[lightboxIndex].label}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              aria-label="Cerrar visor"
+              className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            className="relative flex-1 min-h-0 flex items-center justify-center my-4 max-w-3xl w-full mx-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {locationPhotoItems.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIndex(
+                    (lightboxIndex - 1 + locationPhotoItems.length) % locationPhotoItems.length
+                  )
+                }
+                aria-label="Foto anterior"
+                className="absolute left-1 sm:left-3 z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/30 text-white flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+
+            <img
+              src={locationPhotoItems[lightboxIndex].src}
+              alt={locationPhotoItems[lightboxIndex].label}
+              referrerPolicy="no-referrer"
+              className="max-h-[72dvh] max-w-full rounded-2xl object-contain shadow-2xl saturate-[1.35] contrast-[1.12] brightness-[1.06]"
+            />
+
+            {locationPhotoItems.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIndex((lightboxIndex + 1) % locationPhotoItems.length)
+                }
+                aria-label="Foto siguiente"
+                className="absolute right-1 sm:right-3 z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/30 text-white flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+
+          {locationPhotoItems.length > 1 && (
+            <div
+              className="flex items-center justify-center gap-2 max-w-md mx-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {locationPhotoItems.map((item, idx) => (
+                <button
+                  key={`${idx}_${item.label}`}
+                  type="button"
+                  onClick={() => setLightboxIndex(idx)}
+                  aria-label={`Ver ${item.label}`}
+                  className={`w-12 h-12 rounded-lg overflow-hidden border-2 cursor-pointer transition-opacity ${
+                    idx === lightboxIndex
+                      ? 'border-white opacity-100'
+                      : 'border-white/25 opacity-60 hover:opacity-90'
+                  }`}
+                >
+                  <img
+                    src={item.src}
+                    alt={item.label}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover saturate-[1.35] contrast-[1.12] brightness-[1.06]"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

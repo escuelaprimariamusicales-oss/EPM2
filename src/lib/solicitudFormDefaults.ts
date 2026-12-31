@@ -31,6 +31,85 @@ export const BUILTIN_SOLICITUD_IMAGES: Record<string, string> = {
   'builtin:solicitud_slide3': slideEnrollImg,
 };
 
+export const SOLICITUD_LOCATION_PHOTO_LABELS = [
+  'Fachada o entrada',
+  'Espacio de práctica',
+  'Referencia de la cuadra',
+] as const;
+
+export const SOLICITUD_LOCATION_PHOTO_HINTS = [
+  'Fachada o entrada de la plaza/local',
+  'Espacio de práctica o instrumentos',
+  'Vista de referencia de la cuadra',
+] as const;
+
+export const MAX_SOLICITUD_LOCATION_PHOTO_LENGTH = 108000;
+
+export async function compressSolicitudPhotoToDataUrl(
+  file: File | Blob,
+  maxSize = 720,
+  quality = 0.68
+): Promise<string> {
+  const encodeOnce = (
+    img: HTMLImageElement,
+    targetMax: number,
+    q: number,
+    mime: string
+  ): string => {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, targetMax / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('No se pudo inicializar el lienzo de compresión.');
+    }
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL(mime, q);
+  };
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const attempts: Array<[number, number]> = [
+            [maxSize, quality],
+            [640, 0.62],
+            [560, 0.56],
+            [480, 0.5],
+          ];
+          const preferredMimes = ['image/webp', 'image/jpeg'];
+          for (const [size, q] of attempts) {
+            for (const mime of preferredMimes) {
+              const out = encodeOnce(img, size, q, mime);
+              if (mime === 'image/webp' && !out.startsWith('data:image/webp')) {
+                continue;
+              }
+              if (out.length <= MAX_SOLICITUD_LOCATION_PHOTO_LENGTH) {
+                resolve(out);
+                return;
+              }
+            }
+          }
+          reject(
+            new Error('La imagen es demasiado pesada. Intenta con otra foto o pega un enlace URL.')
+          );
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error('Error al leer la imagen seleccionada.'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function resolveSolicitudImage(imageUrl?: string, fallbackSlide: 1 | 2 | 3 = 1): string {
   const clean = (imageUrl || '').trim();
   if (!clean) {
@@ -101,6 +180,7 @@ export function createDefaultSolicitudForm(
       locationText:
         'La Plaza Nueva Santiago Nonualco (en la cuadra entre Iglesia El Calvario y La Despensa Familiar)',
       instruments: ['Guitarra', 'Teclado'],
+      locationPhotos: ['', '', ''],
     },
     slide2: {
       imageUrl: 'builtin:solicitud_slide2',

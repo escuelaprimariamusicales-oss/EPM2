@@ -522,7 +522,16 @@
         "branchAdminUid": { "type": "string", "maxLength": 128 },
         "isPublished": { "type": "boolean" },
         "wompiUrl": { "type": "string", "maxLength": 500 },
-        "slide1": { "type": "object" },
+        "slide1": {
+          "type": "object",
+          "properties": {
+            "locationPhotos": {
+              "type": "array",
+              "maxItems": 3,
+              "items": { "type": "string", "maxLength": 110000 }
+            }
+          }
+        },
         "slide2": { "type": "object" },
         "slide3": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
