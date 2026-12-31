@@ -916,6 +916,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         reportsSnap,
         invitesSnap,
         preEnrollSnap,
+        progressSnap,
         submissionsSnap,
       ] = await Promise.all([
         getDocs(
@@ -935,6 +936,9 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         ),
         getDocs(
           query(collection(db, 'pre_enrollments'), where('branchAdminUid', '==', profile.uid))
+        ),
+        getDocs(
+          query(collection(db, 'student_progress'), where('branchAdminUid', '==', profile.uid))
         ),
         isOnlineBranchAccount
           ? getDocs(
@@ -998,6 +1002,12 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         }
       });
 
+      progressSnap.forEach((d) => {
+        if (d.id === student.uid) {
+          refsToDelete.push(d.ref);
+        }
+      });
+
       if (submissionsSnap) {
         submissionsSnap.forEach((d) => {
           const data = d.data() as OnlineStudentSubmission;
@@ -1009,7 +1019,15 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
       let freedWeeklyCount = 0;
       for (const wk of affectedWeekKeys) {
         const wsRef = doc(db, 'week_schedules', `${profile.branchId}_${wk}`);
-        const wsSnap = await getDoc(wsRef);
+        let wsSnap;
+        try {
+          wsSnap = await getDoc(wsRef);
+        } catch (wsErr) {
+          const code = (wsErr as { code?: string })?.code || '';
+          // Missing week_schedules docs trigger permission-denied because allow get reads existing().branchId
+          if (code === 'permission-denied') continue;
+          throw wsErr;
+        }
         if (!wsSnap.exists()) continue;
         const ws = wsSnap.data() as WeekSchedule;
         const patch: Record<string, unknown> = {};
@@ -1027,9 +1045,12 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         }
       }
 
-      // 4. Delete student_progress, private/info, and finally users/{uid}
-      refsToDelete.push(doc(db, 'student_progress', student.uid));
-      refsToDelete.push(doc(db, 'users', student.uid, 'private', 'info'));
+      // 4. Only queue private/info if it exists (allow get safely checks parent users/{uid} doc)
+      const privateRef = doc(db, 'users', student.uid, 'private', 'info');
+      const privateSnap = await getDoc(privateRef);
+      if (privateSnap.exists()) {
+        refsToDelete.push(privateRef);
+      }
       refsToDelete.push(doc(db, 'users', student.uid));
 
       // Commit deletions in safe chunks (users/{uid} is last so private/info rule check always passes)
@@ -1062,7 +1083,13 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         } liberado${totalFreed === 1 ? '' : 's'}).`
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `users/${student.uid}`);
+      const detail = err instanceof Error ? err.message : String(err);
+      console.error('Error deleting student cascade:', detail);
+      setErrorMsg(
+        detail.toLowerCase().includes('permission')
+          ? 'Permiso denegado al eliminar uno de los registros del alumno. Recarga la página e intenta nuevamente.'
+          : `No se pudo eliminar al alumno: ${detail}`
+      );
     } finally {
       setBusy(false);
     }
@@ -2661,11 +2688,19 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
                               pagos, asistencias, reportes, preinscripciones y códigos, y se
                               liberarán todas sus horas de clase fijadas.
                             </p>
+                            {errorMsg && (
+                              <p className="text-[11px] font-medium text-red-800 bg-white/80 border border-red-300 rounded-lg px-2.5 py-1.5">
+                                {errorMsg}
+                              </p>
+                            )}
                             <div className="flex flex-wrap items-center justify-end gap-2">
                               <button
                                 type="button"
                                 disabled={busy}
-                                onClick={() => setConfirmDeleteStudentUid(null)}
+                                onClick={() => {
+                                  setErrorMsg(null);
+                                  setConfirmDeleteStudentUid(null);
+                                }}
                                 className="px-3 py-1.5 text-xs font-medium bg-white border border-epm-border rounded-lg text-epm-ink hover:bg-epm-canvas cursor-pointer"
                               >
                                 Cancelar
