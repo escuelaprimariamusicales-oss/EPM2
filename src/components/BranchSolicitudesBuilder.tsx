@@ -77,11 +77,8 @@ export const BranchSolicitudesBuilder: React.FC<BranchSolicitudesBuilderProps> =
             wompiUrl: data.wompiUrl || DEFAULT_SOLICITUD_WOMPI_URL,
             slide2: {
               ...data.slide2,
-              weekKey: data.slide2?.weekKey || weekKey,
-              availableSlots:
-                Array.isArray(data.slide2?.availableSlots) && data.slide2.availableSlots.length > 0
-                  ? data.slide2.availableSlots
-                  : computeAvailableSlotsFromSchedule(slotConfig, weekSchedule),
+              weekKey,
+              availableSlots: computeAvailableSlotsFromSchedule(slotConfig, weekSchedule),
             },
           });
         } else {
@@ -107,6 +104,17 @@ export const BranchSolicitudesBuilder: React.FC<BranchSolicitudesBuilderProps> =
       active = false;
     };
   }, [branchId, branchName, branchAdminUid]);
+
+  useEffect(() => {
+    setForm((prev) => ({
+      ...prev,
+      slide2: {
+        ...prev.slide2,
+        weekKey,
+        availableSlots: liveFreeSlots,
+      },
+    }));
+  }, [liveFreeSlots, weekKey]);
 
   const handleUploadSlideImage = async (slideNum: 1 | 2 | 3, file: File) => {
     setErrorMsg(null);

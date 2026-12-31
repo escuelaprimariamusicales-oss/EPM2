@@ -51,7 +51,10 @@ import {
   SalvadoranThemeId,
 } from '../lib/salvadoranThemes';
 import { HolidayThemePanel } from './HolidayThemePanel';
-import { applyPreEnrollmentSlotsToBatch } from '../lib/solicitudFormDefaults';
+import {
+  applyPreEnrollmentSlotsToBatch,
+  syncSolicitudAvailableSlots,
+} from '../lib/solicitudFormDefaults';
 import {
   AcademicOfferItem,
   AdminAgenda,
@@ -3079,7 +3082,7 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       updatedAt: serverTimestamp(),
                                     });
                                   }
-                                  const { assignedLabels, skippedLabels } =
+                                  const { assignedLabels, skippedLabels, updatedSlotConfig } =
                                     await applyPreEnrollmentSlotsToBatch({
                                       batch,
                                       branchId: pe.branchId,
@@ -3090,6 +3093,12 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
                                       notes: pe.notes,
                                     });
                                   await batch.commit();
+                                  if (updatedSlotConfig) {
+                                    void syncSolicitudAvailableSlots(
+                                      pe.branchId,
+                                      updatedSlotConfig
+                                    );
+                                  }
                                   const scheduleSummary =
                                     assignedLabels.length > 0
                                       ? ` Horario fijado: ${assignedLabels.join(' y ')}.`

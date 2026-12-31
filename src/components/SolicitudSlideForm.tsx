@@ -36,6 +36,31 @@ interface CompletedEnrollmentInfo {
   folio: string;
   startDateLabel: string;
   hourLabel: string;
+  checkoutUrl: string;
+}
+
+function buildDirectWompiCheckoutUrl(rawUrl?: string): string {
+  const raw = (rawUrl || DEFAULT_SOLICITUD_WOMPI_URL).trim();
+  const attrMatch = raw.match(/data-url-pago=["']([^"']+)["']/i);
+  const candidate = attrMatch ? attrMatch[1].trim() : raw;
+  if (!/^https?:\/\//i.test(candidate)) return DEFAULT_SOLICITUD_WOMPI_URL;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.hostname.includes('wompi.sv') && parsed.searchParams.has('esWidget')) {
+      parsed.searchParams.delete('esWidget');
+    }
+    return parsed.toString();
+  } catch {
+    return candidate;
+  }
+}
+
+function isRunningInIframe(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
 }
 
 const getCompletionStorageKey = (branchId: string) =>
@@ -158,6 +183,18 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
     ? form.slide2.availableSlots.filter((s) => s.freeCount > 0)
     : [];
 
+  useEffect(() => {
+    if (selectedSlots.length === 0) return;
+    const validKeys = new Set(availableSlots.map((s) => `${s.day}_${s.hourSlot}`));
+    const filtered = selectedSlots.filter((s) => validKeys.has(`${s.day}_${s.hourSlot}`));
+    if (filtered.length !== selectedSlots.length) {
+      setSelectedSlots(filtered);
+      setSlotWarning(
+        'Uno de los horarios que habías elegido acaba de ocuparse. Por favor selecciona otro espacio libre.'
+      );
+    }
+  }, [availableSlots, selectedSlots]);
+
   const getEarliestSelectedSlot = (
     slots: SolicitudAvailableSlot[]
   ): { slot: SolicitudAvailableSlot; date: Date } | null => {
@@ -236,11 +273,14 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
       ? formatHourSlotShort(earliestSelected.slot.hourSlot)
       : '';
 
+    const checkoutUrl = buildDirectWompiCheckoutUrl(form.wompiUrl);
+
     if (mode === 'preview') {
       setCompletedEnrollment({
         folio: 'VISTA-PREVIA',
         startDateLabel: nextStartLabel,
         hourLabel: nextHourLabel,
+        checkoutUrl,
       });
       return;
     }
@@ -276,11 +316,6 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
       nextStartLabel ? ` · INICIO DE CLASES: ${nextStartLabel}` : ''
     }${nextPaymentLabel ? ` · Próximo pago: ${nextPaymentLabel}` : ''} · Pago inicial $24 ($16 quincenal / $32 mes)`;
 
-    const candidateUrl = (form.wompiUrl || DEFAULT_SOLICITUD_WOMPI_URL).trim();
-    const safeWompiUrl = /^https?:\/\//i.test(candidateUrl)
-      ? candidateUrl
-      : DEFAULT_SOLICITUD_WOMPI_URL;
-
     setSubmitting(true);
     try {
       await setDoc(doc(db, 'pre_enrollments', folio), {
@@ -305,11 +340,23 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
         folio,
         startDateLabel: nextStartLabel,
         hourLabel: nextHourLabel,
+        checkoutUrl,
       };
       saveStoredCompletion(form.branchId, completion);
       setCompletedEnrollment(completion);
       setSubmitting(false);
-      window.location.assign(safeWompiUrl);
+
+      if (!isRunningInIframe()) {
+        window.location.href = checkoutUrl;
+      } else {
+        try {
+          if (window.top && window.top !== window.self) {
+            window.top.location.href = checkoutUrl;
+          }
+        } catch {
+          // Cross-origin iframe blocks top navigation; user can tap the visible Wompi link below
+        }
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -425,11 +472,32 @@ export const SolicitudSlideForm: React.FC<SolicitudSlideFormProps> = ({
                 </p>
               )}
             </div>
-            <p className="text-[11px] text-white/75 leading-snug">
-              Folio: <span className="font-mono font-semibold text-white">{completedEnrollment.folio}</span>
-              <br />
-              Si deseas realizar una nueva inscripción, actualiza esta página.
-            </p>
+            <div className="space-y-2 pt-1">
+              <a
+                href={completedEnrollment.checkoutUrl || buildDirectWompiCheckoutUrl(form.wompiUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#2B5BFF] hover:bg-[#1E47E6] text-white shadow-lg transition-colors whitespace-nowrap"
+              >
+                <CreditCard className="w-4 h-4 shrink-0" />
+                <span>
+                  {mode === 'preview'
+                    ? 'Abrir pasarela Wompi (prueba)'
+                    : 'Ir a pagar con Wompi'}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </a>
+              <p className="text-[11px] text-white/75 leading-snug">
+                Folio:{' '}
+                <span className="font-mono font-semibold text-white">
+                  {completedEnrollment.folio}
+                </span>
+                <br />
+                {mode === 'preview'
+                  ? 'En vista previa no se guarda ni redirige automáticamente.'
+                  : 'Si deseas realizar una nueva inscripción, actualiza esta página.'}
+              </p>
+            </div>
             {mode === 'preview' && (
               <button
                 type="button"

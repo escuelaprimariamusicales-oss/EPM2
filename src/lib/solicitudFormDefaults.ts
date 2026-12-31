@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, WriteBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc, WriteBatch } from 'firebase/firestore';
 import {
   DayOfWeek,
   DAYS_OF_WEEK,
@@ -297,10 +297,14 @@ export async function applyPreEnrollmentSlotsToBatch(params: {
   studentName: string;
   instrument: string;
   notes?: string;
-}): Promise<{ assignedLabels: string[]; skippedLabels: string[] }> {
+}): Promise<{
+  assignedLabels: string[];
+  skippedLabels: string[];
+  updatedSlotConfig: SlotConfig | null;
+}> {
   const requestedSlots = parseRequestedSlotsFromNotes(params.notes);
   if (requestedSlots.length === 0) {
-    return { assignedLabels: [], skippedLabels: [] };
+    return { assignedLabels: [], skippedLabels: [], updatedSlotConfig: null };
   }
 
   const slotConfigRef = doc(db, 'slot_configs', params.branchId);
@@ -382,14 +386,88 @@ export async function applyPreEnrollmentSlotsToBatch(params: {
     assignedLabels.push(label);
   });
 
+  let nextSlotConfig: SlotConfig | null = null;
   if (changedConfig) {
-    params.batch.set(slotConfigRef, {
+    nextSlotConfig = {
       branchId: params.branchId,
       branchAdminUid: (base.branchAdminUid || params.branchAdminUid || '').slice(0, 128),
       slots: updatedSlots,
+    };
+    params.batch.set(slotConfigRef, {
+      ...nextSlotConfig,
       updatedAt: serverTimestamp(),
     });
   }
 
-  return { assignedLabels, skippedLabels };
+  return { assignedLabels, skippedLabels, updatedSlotConfig: nextSlotConfig };
+}
+
+/**
+ * Keeps solicitud_forms/{branchId}.slide2.availableSlots synchronized with the
+ * latest live slot_configs and current-week week_schedules. Skips writes when
+ * availability is unchanged to save Firestore quota. Zero student PII is written.
+ */
+export async function syncSolicitudAvailableSlots(
+  branchId: string,
+  slotConfigOverride?: SlotConfig | null,
+  weekScheduleOverride?: WeekSchedule | null
+): Promise<void> {
+  if (!branchId) return;
+  try {
+    const formRef = doc(db, 'solicitud_forms', branchId);
+    const formSnap = await getDoc(formRef);
+    if (!formSnap.exists()) return;
+
+    const currentWeekKey = getWeekKey();
+    const [slotSnap, weekSnap] = await Promise.all([
+      slotConfigOverride !== undefined
+        ? Promise.resolve(null)
+        : getDoc(doc(db, 'slot_configs', branchId)),
+      weekScheduleOverride !== undefined
+        ? Promise.resolve(null)
+        : getDoc(doc(db, 'week_schedules', `${branchId}_${currentWeekKey}`)),
+    ]);
+
+    const effectiveSlotConfig =
+      slotConfigOverride !== undefined
+        ? slotConfigOverride
+        : slotSnap && slotSnap.exists()
+          ? (slotSnap.data() as SlotConfig)
+          : null;
+    const effectiveWeekSchedule =
+      weekScheduleOverride !== undefined
+        ? weekScheduleOverride
+        : weekSnap && weekSnap.exists()
+          ? (weekSnap.data() as WeekSchedule)
+          : null;
+
+    const freshSlots = computeAvailableSlotsFromSchedule(
+      effectiveSlotConfig,
+      effectiveWeekSchedule
+    ).slice(0, 40);
+
+    const existingData = formSnap.data() as SolicitudForm;
+    const prevSlots = Array.isArray(existingData.slide2?.availableSlots)
+      ? existingData.slide2.availableSlots
+      : [];
+
+    const sameWeek = existingData.slide2?.weekKey === currentWeekKey;
+    const sameSlots =
+      prevSlots.length === freshSlots.length &&
+      prevSlots.every(
+        (p, i) =>
+          p.day === freshSlots[i].day &&
+          p.hourSlot === freshSlots[i].hourSlot &&
+          p.freeCount === freshSlots[i].freeCount
+      );
+    if (sameWeek && sameSlots) return;
+
+    await updateDoc(formRef, {
+      'slide2.weekKey': currentWeekKey.slice(0, 20),
+      'slide2.availableSlots': freshSlots,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn('No se pudieron sincronizar los horarios del formulario público:', err);
+  }
 }

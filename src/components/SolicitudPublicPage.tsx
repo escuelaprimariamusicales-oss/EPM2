@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { AlertCircle, Music } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { SolicitudForm } from '../types';
@@ -19,33 +19,33 @@ export const SolicitudPublicPage: React.FC<SolicitudPublicPageProps> = ({
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      setLoading(true);
-      setNotFound(false);
-      try {
-        const snap = await getDoc(doc(db, 'solicitud_forms', branchId));
-        if (!active) return;
+    setLoading(true);
+    setNotFound(false);
+    const unsubscribe = onSnapshot(
+      doc(db, 'solicitud_forms', branchId),
+      (snap) => {
         if (snap.exists()) {
           const data = snap.data() as SolicitudForm;
           if (data.isPublished) {
             setForm(data);
+            setNotFound(false);
           } else {
+            setForm(null);
             setNotFound(true);
           }
         } else {
+          setForm(null);
           setNotFound(true);
         }
-      } catch {
-        if (active) setNotFound(true);
-      } finally {
-        if (active) setLoading(false);
+        setLoading(false);
+      },
+      () => {
+        setForm(null);
+        setNotFound(true);
+        setLoading(false);
       }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
+    );
+    return () => unsubscribe();
   }, [branchId]);
 
   if (loading) {

@@ -85,7 +85,10 @@ import { OnlineContactModal } from './OnlineContactModal';
 import { OnlineModulesAdmin } from './OnlineModulesAdmin';
 import { OnlineStudentProgressPanel } from './OnlineStudentProgressPanel';
 import { BranchSolicitudesBuilder } from './BranchSolicitudesBuilder';
-import { applyPreEnrollmentSlotsToBatch } from '../lib/solicitudFormDefaults';
+import {
+  applyPreEnrollmentSlotsToBatch,
+  syncSolicitudAvailableSlots,
+} from '../lib/solicitudFormDefaults';
 import { ScheduleGrid } from './ScheduleGrid';
 
 interface BranchAdminDashboardProps {
@@ -374,6 +377,13 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
     return () => unsub();
   }, [profile.branchId, weekKey]);
 
+  // Keep published public Solicitudes form slots aligned with live branch schedule
+  useEffect(() => {
+    if (!slotConfig) return;
+    if (weekKey !== getWeekKey()) return;
+    void syncSolicitudAvailableSlots(profile.branchId, slotConfig, weekSchedule);
+  }, [profile.branchId, weekKey, slotConfig, weekSchedule]);
+
   // Load private info map for all branch students (for left table view)
   useEffect(() => {
     if (students.length === 0) {
@@ -606,12 +616,16 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
         enabledCount: count,
       },
     };
-    await setDoc(doc(db, 'slot_configs', profile.branchId), {
+    const nextConfig: SlotConfig = {
       branchId: profile.branchId,
       branchAdminUid: profile.uid,
       slots: updatedSlots,
+    };
+    await setDoc(doc(db, 'slot_configs', profile.branchId), {
+      ...nextConfig,
       updatedAt: serverTimestamp(),
     });
+    void syncSolicitudAvailableSlots(profile.branchId, nextConfig);
   };
 
   const handleAssignPermanent = async (
@@ -638,14 +652,17 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
       permanent2: slotIndex === 2 ? holder : existingCell.permanent2 || null,
     };
 
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'slot_configs', profile.branchId), {
+    const nextConfig: SlotConfig = {
       branchId: profile.branchId,
       branchAdminUid: profile.uid,
       slots: {
         ...base.slots,
         [cellKey]: updatedCell,
       },
+    };
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'slot_configs', profile.branchId), {
+      ...nextConfig,
       updatedAt: serverTimestamp(),
     });
 
@@ -670,6 +687,7 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
     }
 
     await batch.commit();
+    void syncSolicitudAvailableSlots(profile.branchId, nextConfig);
     setFeedback(
       student
         ? `Cupo permanente asignado a ${student.displayName} (${day} ${hour}).`
@@ -695,6 +713,9 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
       updatedAt: serverTimestamp(),
     });
     await batch.commit();
+    if (weekKey === getWeekKey()) {
+      void syncSolicitudAvailableSlots(profile.branchId, slotConfig);
+    }
     setFeedback('Reserva semanal liberada.');
   };
 
@@ -869,16 +890,20 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
             updatedAt: serverTimestamp(),
           });
         }
-        const { assignedLabels, skippedLabels } = await applyPreEnrollmentSlotsToBatch({
-          batch,
-          branchId: profile.branchId,
-          branchAdminUid: profile.uid,
-          studentUid: studentDocId,
-          studentName: pe.studentName,
-          instrument: pe.instrument || 'Piano',
-          notes: pe.notes,
-        });
+        const { assignedLabels, skippedLabels, updatedSlotConfig } =
+          await applyPreEnrollmentSlotsToBatch({
+            batch,
+            branchId: profile.branchId,
+            branchAdminUid: profile.uid,
+            studentUid: studentDocId,
+            studentName: pe.studentName,
+            instrument: pe.instrument || 'Piano',
+            notes: pe.notes,
+          });
         await batch.commit();
+        if (updatedSlotConfig) {
+          void syncSolicitudAvailableSlots(profile.branchId, updatedSlotConfig);
+        }
         setSelectedStudentUid(studentDocId);
         if (openStudentProfile) {
           setActiveTab('expedientes');
