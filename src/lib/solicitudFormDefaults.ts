@@ -13,8 +13,11 @@ import { db } from './firebase';
 import {
   createDefaultSlotConfig,
   getWeekKey,
+  LEGACY_HOUR_SLOT_MAP,
   makeBookingKey,
   makeCellKey,
+  normalizeSlotConfig,
+  normalizeWeekSchedule,
   sanitizeId,
 } from './scheduleUtils';
 
@@ -122,11 +125,13 @@ export function computeAvailableSlotsFromSchedule(
   slotConfig: SlotConfig | null,
   weekSchedule: WeekSchedule | null
 ): SolicitudAvailableSlot[] {
+  const normalizedConfig = slotConfig ? normalizeSlotConfig(slotConfig).config : null;
+  const normalizedWeek = weekSchedule ? normalizeWeekSchedule(weekSchedule).schedule : null;
   const result: SolicitudAvailableSlot[] = [];
 
   for (const day of DAYS_OF_WEEK) {
     for (const hourSlot of HOUR_SLOTS) {
-      const cell = slotConfig?.slots?.[makeCellKey(day.key, hourSlot)] || {
+      const cell = normalizedConfig?.slots?.[makeCellKey(day.key, hourSlot)] || {
         enabledCount: 2 as const,
         permanent1: null,
         permanent2: null,
@@ -138,7 +143,8 @@ export function computeAvailableSlotsFromSchedule(
       for (const slotIndex of [1, 2] as const) {
         if (slotIndex > enabledCount) continue;
         const permHolder = slotIndex === 1 ? cell.permanent1 : cell.permanent2;
-        const weeklyBooking = weekSchedule?.bookings?.[makeBookingKey(day.key, hourSlot, slotIndex)];
+        const weeklyBooking =
+          normalizedWeek?.bookings?.[makeBookingKey(day.key, hourSlot, slotIndex)];
         if (!permHolder && !weeklyBooking) {
           freeCount += 1;
         }
@@ -349,7 +355,8 @@ export function parseRequestedSlotsFromNotes(notes?: string): ParsedScheduleSlot
 
     const start24 = parseHourTokenTo24(timeMatch[1], timeMatch[2], timeMatch[3]);
     const end24 = parseHourTokenTo24(timeMatch[4], timeMatch[5], timeMatch[6]);
-    const candidate = `${start24}-${end24}` as HourSlot;
+    const rawCandidate = `${start24}-${end24}`;
+    const candidate = (LEGACY_HOUR_SLOT_MAP[rawCandidate] || rawCandidate) as HourSlot;
     if (!HOUR_SLOTS.includes(candidate)) continue;
 
     if (!results.some((r) => r.day === dayEntry.key && r.hourSlot === candidate)) {
@@ -389,9 +396,10 @@ export async function applyPreEnrollmentSlotsToBatch(params: {
 
   const slotConfigRef = doc(db, 'slot_configs', params.branchId);
   const snap = await getDoc(slotConfigRef);
-  const base: SlotConfig = snap.exists()
+  const rawBase: SlotConfig = snap.exists()
     ? (snap.data() as SlotConfig)
     : createDefaultSlotConfig(params.branchId, params.branchAdminUid);
+  const { config: base } = normalizeSlotConfig(rawBase);
 
   const updatedSlots: SlotConfig['slots'] = { ...(base.slots || {}) };
   const assignedLabels: string[] = [];

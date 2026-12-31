@@ -96,7 +96,7 @@ export const ScheduleGrid: React.FC<ScheduleGridProps> = ({
             Horario general · Lunes a Viernes (08:00 – 16:00)
           </h3>
           <p className="text-xs text-epm-muted mt-0.5">
-            2 cupos por sesión · 30 min libres entre sesiones · Almuerzo libre 12:00 – 13:30
+            7 horas por día (4 mañana · 3 tarde) · 2 cupos por hora · Descanso del personal 12:00 – 13:00
           </p>
         </div>
 

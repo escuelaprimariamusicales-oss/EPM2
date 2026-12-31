@@ -36,7 +36,14 @@ import {
   UserProfile,
   WeekSchedule,
 } from '../types';
-import { getWeekKey, isOnlineBranch, makeBookingKey, sanitizeId } from '../lib/scheduleUtils';
+import {
+  getWeekKey,
+  isOnlineBranch,
+  makeBookingKey,
+  normalizeSlotConfig,
+  normalizeWeekSchedule,
+  sanitizeId,
+} from '../lib/scheduleUtils';
 import { NoticeBell } from './NoticeBell';
 import { OnlineCustomerService } from './OnlineCustomerService';
 import { OnlineStudentClasses } from './OnlineStudentClasses';
@@ -83,7 +90,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     const unsub = onSnapshot(
       doc(db, 'slot_configs', profile.branchId),
       (snap) => {
-        setSlotConfig(snap.exists() ? (snap.data() as SlotConfig) : null);
+        setSlotConfig(
+          snap.exists() ? normalizeSlotConfig(snap.data() as SlotConfig).config : null
+        );
       },
       (err) => handleFirestoreError(err, OperationType.GET, `slot_configs/${profile.branchId}`)
     );
@@ -96,7 +105,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     const unsub = onSnapshot(
       doc(db, 'week_schedules', scheduleId),
       (snap) => {
-        setWeekSchedule(snap.exists() ? (snap.data() as WeekSchedule) : null);
+        setWeekSchedule(
+          snap.exists() ? normalizeWeekSchedule(snap.data() as WeekSchedule).schedule : null
+        );
       },
       (err) => handleFirestoreError(err, OperationType.GET, `week_schedules/${scheduleId}`)
     );

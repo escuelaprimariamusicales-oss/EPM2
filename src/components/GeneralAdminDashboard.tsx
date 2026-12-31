@@ -86,6 +86,8 @@ import {
   getTodayDateStr,
   getWeekKey,
   matchesPeriodFilter,
+  normalizeSlotConfig,
+  normalizeWeekSchedule,
   PeriodFilterMode,
   sanitizeId,
   timestampToDateStr,
@@ -360,13 +362,19 @@ export const GeneralAdminDashboard: React.FC<GeneralAdminDashboardProps> = ({
     if (!scheduleBranchId) return;
     const unsub1 = onSnapshot(
       doc(db, 'slot_configs', scheduleBranchId),
-      (snap) => setSlotConfig(snap.exists() ? (snap.data() as SlotConfig) : null),
+      (snap) =>
+        setSlotConfig(
+          snap.exists() ? normalizeSlotConfig(snap.data() as SlotConfig).config : null
+        ),
       (e) => handleFirestoreError(e, OperationType.GET, `slot_configs/${scheduleBranchId}`)
     );
     const sId = `${scheduleBranchId}_${weekKey}`;
     const unsub2 = onSnapshot(
       doc(db, 'week_schedules', sId),
-      (snap) => setWeekSchedule(snap.exists() ? (snap.data() as WeekSchedule) : null),
+      (snap) =>
+        setWeekSchedule(
+          snap.exists() ? normalizeWeekSchedule(snap.data() as WeekSchedule).schedule : null
+        ),
       (e) => handleFirestoreError(e, OperationType.GET, `week_schedules/${sId}`)
     );
     return () => {

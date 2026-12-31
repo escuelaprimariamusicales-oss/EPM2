@@ -6,9 +6,11 @@ export type DayOfWeek = 'lunes' | 'martes' | 'miercoles' | 'jueves' | 'viernes';
 
 export type HourSlot =
   | '08:00-09:00'
-  | '09:30-10:30'
+  | '09:00-10:00'
+  | '10:00-11:00'
   | '11:00-12:00'
-  | '13:30-14:30'
+  | '13:00-14:00'
+  | '14:00-15:00'
   | '15:00-16:00';
 
 export interface ScheduleRowMeta {
@@ -29,22 +31,23 @@ export const DAYS_OF_WEEK: { key: DayOfWeek; label: string; short: string }[] = 
 
 export const HOUR_SLOTS: HourSlot[] = [
   '08:00-09:00',
-  '09:30-10:30',
+  '09:00-10:00',
+  '10:00-11:00',
   '11:00-12:00',
-  '13:30-14:30',
+  '13:00-14:00',
+  '14:00-15:00',
   '15:00-16:00',
 ];
 
 export const SCHEDULE_TIMELINE: ScheduleRowMeta[] = [
   { id: 'c1', timeRange: '08:00 – 09:00', type: 'class', label: 'Sesión Matutina I', hourSlot: '08:00-09:00' },
-  { id: 'b1', timeRange: '09:00 – 09:30', type: 'break', label: 'Descanso entre sesiones (30 min)' },
-  { id: 'c2', timeRange: '09:30 – 10:30', type: 'class', label: 'Sesión Matutina II', hourSlot: '09:30-10:30' },
-  { id: 'b2', timeRange: '10:30 – 11:00', type: 'break', label: 'Descanso entre sesiones (30 min)' },
-  { id: 'c3', timeRange: '11:00 – 12:00', type: 'class', label: 'Sesión Matutina III', hourSlot: '11:00-12:00' },
-  { id: 'l1', timeRange: '12:00 – 13:30', type: 'lunch', label: 'Almuerzo Libre Institucional' },
-  { id: 'c4', timeRange: '13:30 – 14:30', type: 'class', label: 'Sesión Vespertina I', hourSlot: '13:30-14:30' },
-  { id: 'b3', timeRange: '14:30 – 15:00', type: 'break', label: 'Descanso entre sesiones (30 min)' },
-  { id: 'c5', timeRange: '15:00 – 16:00', type: 'class', label: 'Sesión Vespertina II', hourSlot: '15:00-16:00' },
+  { id: 'c2', timeRange: '09:00 – 10:00', type: 'class', label: 'Sesión Matutina II', hourSlot: '09:00-10:00' },
+  { id: 'c3', timeRange: '10:00 – 11:00', type: 'class', label: 'Sesión Matutina III', hourSlot: '10:00-11:00' },
+  { id: 'c4', timeRange: '11:00 – 12:00', type: 'class', label: 'Sesión Matutina IV', hourSlot: '11:00-12:00' },
+  { id: 'l1', timeRange: '12:00 – 13:00', type: 'lunch', label: 'Almuerzo / Descanso del personal' },
+  { id: 'c5', timeRange: '13:00 – 14:00', type: 'class', label: 'Sesión Vespertina I', hourSlot: '13:00-14:00' },
+  { id: 'c6', timeRange: '14:00 – 15:00', type: 'class', label: 'Sesión Vespertina II', hourSlot: '14:00-15:00' },
+  { id: 'c7', timeRange: '15:00 – 16:00', type: 'class', label: 'Sesión Vespertina III', hourSlot: '15:00-16:00' },
 ];
 
 export interface InstitutionSlide {

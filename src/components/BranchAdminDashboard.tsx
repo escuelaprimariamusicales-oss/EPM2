@@ -78,8 +78,11 @@ import {
   getTodayDateStr,
   getWeekKey,
   isOnlineBranch,
+  LEGACY_HOUR_SLOT_MAP,
   makeBookingKey,
   makeCellKey,
+  normalizeSlotConfig,
+  normalizeWeekSchedule,
   sanitizeId,
 } from '../lib/scheduleUtils';
 import { InternalPreEnrollmentModal } from './InternalPreEnrollmentModal';
@@ -152,6 +155,8 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
   const [cameraActive, setCameraActive] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const migratedSlotConfigBranchRef = useRef<string>('');
+  const migratedWeekScheduleIdsRef = useRef<Set<string>>(new Set());
 
   // Student Dossier & Academic Assignment
   const [selectedStudentUid, setSelectedStudentUid] = useState('');
@@ -330,7 +335,46 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
       ),
       onSnapshot(
         doc(db, 'slot_configs', profile.branchId),
-        (snap) => setSlotConfig(snap.exists() ? (snap.data() as SlotConfig) : null),
+        (snap) => {
+          if (!snap.exists()) {
+            setSlotConfig(null);
+            return;
+          }
+          const { config: normalized, migrated } = normalizeSlotConfig(snap.data() as SlotConfig);
+          setSlotConfig(normalized);
+          if (migrated && migratedSlotConfigBranchRef.current !== profile.branchId) {
+            migratedSlotConfigBranchRef.current = profile.branchId;
+            void (async () => {
+              try {
+                await setDoc(doc(db, 'slot_configs', profile.branchId), {
+                  branchId: normalized.branchId,
+                  branchAdminUid: normalized.branchAdminUid || profile.uid,
+                  slots: normalized.slots,
+                  updatedAt: serverTimestamp(),
+                });
+                const bookingsSnap = await getDocs(
+                  query(collection(db, 'slot_bookings'), where('branchAdminUid', '==', profile.uid))
+                );
+                const legacyUpdates: Promise<unknown>[] = [];
+                bookingsSnap.forEach((bDoc) => {
+                  const data = bDoc.data() as { hourSlot?: string };
+                  const mapped = data.hourSlot ? LEGACY_HOUR_SLOT_MAP[data.hourSlot] : undefined;
+                  if (mapped) {
+                    legacyUpdates.push(
+                      updateDoc(bDoc.ref, { hourSlot: mapped, updatedAt: serverTimestamp() })
+                    );
+                  }
+                });
+                if (legacyUpdates.length > 0) {
+                  await Promise.all(legacyUpdates);
+                }
+                void syncSolicitudAvailableSlots(profile.branchId, normalized);
+              } catch (migErr) {
+                console.warn('No se pudo persistir migración de horario:', migErr);
+              }
+            })();
+          }
+        },
         (e) => handleFirestoreError(e, OperationType.GET, `slot_configs/${profile.branchId}`)
       ),
     ];
@@ -375,7 +419,28 @@ export const BranchAdminDashboard: React.FC<BranchAdminDashboardProps> = ({
     const sId = `${profile.branchId}_${weekKey}`;
     const unsub = onSnapshot(
       doc(db, 'week_schedules', sId),
-      (snap) => setWeekSchedule(snap.exists() ? (snap.data() as WeekSchedule) : null),
+      (snap) => {
+        if (!snap.exists()) {
+          setWeekSchedule(null);
+          return;
+        }
+        const { schedule: normalizedWs, migrated } = normalizeWeekSchedule(
+          snap.data() as WeekSchedule
+        );
+        setWeekSchedule(normalizedWs);
+        if (migrated && !migratedWeekScheduleIdsRef.current.has(sId)) {
+          migratedWeekScheduleIdsRef.current.add(sId);
+          void setDoc(doc(db, 'week_schedules', sId), {
+            id: normalizedWs.id,
+            branchId: normalizedWs.branchId,
+            weekKey: normalizedWs.weekKey,
+            bookings: normalizedWs.bookings,
+            updatedAt: serverTimestamp(),
+          }).catch((migErr) => {
+            console.warn('No se pudo persistir migración semanal:', migErr);
+          });
+        }
+      },
       (e) => handleFirestoreError(e, OperationType.GET, `week_schedules/${sId}`)
     );
     return () => unsub();

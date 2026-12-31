@@ -185,7 +185,7 @@
         "branchAdminUid": { "type": "string", "maxLength": 128 },
         "weekKey": { "type": "string", "minLength": 6, "maxLength": 20 },
         "dayOfWeek": { "type": "string", "enum": ["lunes", "martes", "miercoles", "jueves", "viernes"] },
-        "hourSlot": { "type": "string", "enum": ["08:00-09:00", "09:30-10:30", "11:00-12:00", "13:30-14:30", "15:00-16:00"] },
+        "hourSlot": { "type": "string", "enum": ["08:00-09:00", "09:00-10:00", "10:00-11:00", "11:00-12:00", "13:00-14:00", "14:00-15:00", "15:00-16:00"] },
         "slotIndex": { "type": "number" },
         "isPermanent": { "type": "boolean" },
         "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },

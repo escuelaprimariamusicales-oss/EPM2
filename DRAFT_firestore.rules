@@ -234,7 +234,7 @@ service cloud.firestore {
         data.branchAdminUid is string && data.branchAdminUid.size() <= 128 &&
         data.weekKey is string && data.weekKey.size() >= 6 && data.weekKey.size() <= 20 &&
         data.dayOfWeek in ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'] &&
-        data.hourSlot in ['08:00-09:00', '09:30-10:30', '11:00-12:00', '13:30-14:30', '15:00-16:00'] &&
+        data.hourSlot in ['08:00-09:00', '09:00-10:00', '10:00-11:00', '11:00-12:00', '13:00-14:00', '14:00-15:00', '15:00-16:00'] &&
         data.slotIndex is number && (data.slotIndex == 1 || data.slotIndex == 2) &&
         data.isPermanent is bool &&
         isValidId(data.studentUid) &&

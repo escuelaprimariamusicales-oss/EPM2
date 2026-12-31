@@ -33,6 +33,8 @@ import {
   getWeekKey,
   makeBookingKey,
   makeCellKey,
+  normalizeSlotConfig,
+  normalizeWeekSchedule,
 } from '../lib/scheduleUtils';
 import { ScheduleGrid } from './ScheduleGrid';
 import { NoticeBell } from './NoticeBell';
@@ -159,7 +161,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
       ),
       onSnapshot(
         doc(db, 'slot_configs', profile.branchId),
-        (snap) => setSlotConfig(snap.exists() ? (snap.data() as SlotConfig) : null),
+        (snap) =>
+          setSlotConfig(
+            snap.exists() ? normalizeSlotConfig(snap.data() as SlotConfig).config : null
+          ),
         (e) => handleFirestoreError(e, OperationType.GET, `slot_configs/${profile.branchId}`)
       ),
     ];
@@ -170,7 +175,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({ profile, onS
     const sId = `${profile.branchId}_${weekKey}`;
     const unsub = onSnapshot(
       doc(db, 'week_schedules', sId),
-      (snap) => setWeekSchedule(snap.exists() ? (snap.data() as WeekSchedule) : null),
+      (snap) =>
+        setWeekSchedule(
+          snap.exists() ? normalizeWeekSchedule(snap.data() as WeekSchedule).schedule : null
+        ),
       (e) => handleFirestoreError(e, OperationType.GET, `week_schedules/${sId}`)
     );
     return () => unsub();

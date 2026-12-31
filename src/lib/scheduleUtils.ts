@@ -5,9 +5,12 @@ import {
   HourSlot,
   HOUR_SLOTS,
   PaymentSchedule,
+  PermanentSlotHolder,
   SlotCellConfig,
   SlotConfig,
   UserProfile,
+  WeekBookingEntry,
+  WeekSchedule,
 } from '../types';
 
 export function getTodayDateStr(): string {
@@ -144,6 +147,204 @@ export function createDefaultSlotConfig(branchId: string, branchAdminUid: string
     branchAdminUid,
     slots,
     updatedAt: null,
+  };
+}
+
+export const LEGACY_HOUR_SLOT_MAP: Record<string, HourSlot> = {
+  '09:30-10:30': '09:00-10:00',
+  '13:30-14:30': '13:00-14:00',
+};
+
+const MORNING_SLOTS: HourSlot[] = ['08:00-09:00', '09:00-10:00', '10:00-11:00', '11:00-12:00'];
+const AFTERNOON_SLOTS: HourSlot[] = ['13:00-14:00', '14:00-15:00', '15:00-16:00'];
+
+function getCandidateHoursForMigration(targetHour: HourSlot): HourSlot[] {
+  const sameShift = MORNING_SLOTS.includes(targetHour) ? MORNING_SLOTS : AFTERNOON_SLOTS;
+  const otherShift = MORNING_SLOTS.includes(targetHour) ? AFTERNOON_SLOTS : MORNING_SLOTS;
+  return [
+    targetHour,
+    ...sameShift.filter((h) => h !== targetHour),
+    ...otherShift,
+  ];
+}
+
+/**
+ * Reorganizes any legacy 30-min-break schedule slots (09:30-10:30, 13:30-14:30)
+ * into the new continuous 7-hour daily schedule (08:00-12:00, 13:00-16:00)
+ * without dropping or overwriting a single assigned permanent student.
+ */
+export function normalizeSlotConfig(raw: SlotConfig): { config: SlotConfig; migrated: boolean } {
+  const rawSlots = raw.slots || {};
+  const nextSlots: Record<string, SlotCellConfig> = {};
+  let migrated = false;
+
+  // 1. Seed all 5x7 valid cells, copying any existing non-legacy data verbatim
+  for (const d of DAYS_OF_WEEK) {
+    for (const h of HOUR_SLOTS) {
+      const key = makeCellKey(d.key, h);
+      const existing = rawSlots[key];
+      if (existing) {
+        nextSlots[key] = {
+          enabledCount: existing.enabledCount ?? 2,
+          permanent1: existing.permanent1 || null,
+          permanent2: existing.permanent2 || null,
+        };
+      } else {
+        nextSlots[key] = {
+          enabledCount: 2,
+          permanent1: null,
+          permanent2: null,
+        };
+      }
+    }
+  }
+
+  // 2. Migrate any legacy keys safely without overwriting existing holders
+  const validHourSet = new Set<string>(HOUR_SLOTS);
+  const validDaySet = new Set<string>(DAYS_OF_WEEK.map((d) => d.key));
+
+  const placeHolder = (day: DayOfWeek, preferredHour: HourSlot, holder: PermanentSlotHolder) => {
+    const candidates = getCandidateHoursForMigration(preferredHour);
+    // Skip duplicate placement if student already occupies preferred cell
+    const prefKey = makeCellKey(day, preferredHour);
+    const prefCell = nextSlots[prefKey];
+    if (
+      prefCell?.permanent1?.studentUid === holder.studentUid ||
+      prefCell?.permanent2?.studentUid === holder.studentUid
+    ) {
+      return;
+    }
+
+    for (const h of candidates) {
+      const cKey = makeCellKey(day, h);
+      const cell = nextSlots[cKey];
+      if (!cell) continue;
+      if (!cell.permanent1) {
+        nextSlots[cKey] = {
+          ...cell,
+          enabledCount: cell.enabledCount < 1 ? 1 : cell.enabledCount,
+          permanent1: holder,
+        };
+        return;
+      }
+      if (!cell.permanent2) {
+        nextSlots[cKey] = {
+          ...cell,
+          enabledCount: cell.enabledCount < 2 ? 2 : cell.enabledCount,
+          permanent2: holder,
+        };
+        return;
+      }
+    }
+  };
+
+  for (const [key, cell] of Object.entries(rawSlots)) {
+    const [dayStr, hourStr] = key.split('__');
+    if (!dayStr || !hourStr) continue;
+    if (validHourSet.has(hourStr) && validDaySet.has(dayStr)) continue;
+
+    migrated = true;
+    if (!validDaySet.has(dayStr)) continue;
+    const day = dayStr as DayOfWeek;
+    const targetHour = LEGACY_HOUR_SLOT_MAP[hourStr];
+    if (!targetHour) continue;
+
+    const targetKey = makeCellKey(day, targetHour);
+    const targetExisted = Boolean(rawSlots[targetKey]);
+    if (!targetExisted && typeof cell?.enabledCount === 'number') {
+      nextSlots[targetKey] = {
+        ...nextSlots[targetKey],
+        enabledCount: cell.enabledCount,
+      };
+    }
+
+    if (cell?.permanent1) placeHolder(day, targetHour, cell.permanent1);
+    if (cell?.permanent2) placeHolder(day, targetHour, cell.permanent2);
+  }
+
+  return {
+    config: {
+      branchId: raw.branchId,
+      branchAdminUid: raw.branchAdminUid,
+      slots: nextSlots,
+      ...(raw.updatedAt !== undefined ? { updatedAt: raw.updatedAt } : {}),
+    },
+    migrated,
+  };
+}
+
+/**
+ * Reorganizes any legacy 30-min-break weekly bookings (09:30-10:30, 13:30-14:30)
+ * into the new 7-hour daily schedule without losing any booked student.
+ */
+export function normalizeWeekSchedule(
+  raw: WeekSchedule
+): { schedule: WeekSchedule; migrated: boolean } {
+  const rawBookings = raw.bookings || {};
+  const nextBookings: Record<string, WeekBookingEntry> = {};
+  const validHourSet = new Set<string>(HOUR_SLOTS);
+  const validDaySet = new Set<string>(DAYS_OF_WEEK.map((d) => d.key));
+  const legacyEntries: Array<{
+    day: DayOfWeek;
+    targetHour: HourSlot;
+    slotIndex: 1 | 2;
+    entry: WeekBookingEntry;
+  }> = [];
+  let migrated = false;
+
+  // 1. Copy valid entries first
+  for (const [key, entry] of Object.entries(rawBookings)) {
+    if (!entry) continue;
+    const [dayStr, hourStr, idxStr] = key.split('__');
+    const slotIndex: 1 | 2 = idxStr === '2' ? 2 : 1;
+    if (validDaySet.has(dayStr) && validHourSet.has(hourStr)) {
+      nextBookings[key] = entry;
+      continue;
+    }
+
+    migrated = true;
+    const targetHour = LEGACY_HOUR_SLOT_MAP[hourStr];
+    if (validDaySet.has(dayStr) && targetHour) {
+      legacyEntries.push({
+        day: dayStr as DayOfWeek,
+        targetHour,
+        slotIndex,
+        entry,
+      });
+    }
+  }
+
+  // 2. Move legacy entries into target hour (or nearest free spot same day if occupied)
+  for (const item of legacyEntries) {
+    const preferredKey = makeBookingKey(item.day, item.targetHour, item.slotIndex);
+    if (!nextBookings[preferredKey]) {
+      nextBookings[preferredKey] = item.entry;
+      continue;
+    }
+    const candidates = getCandidateHoursForMigration(item.targetHour);
+    let placed = false;
+    for (const h of candidates) {
+      for (const idx of [1, 2] as const) {
+        const bKey = makeBookingKey(item.day, h, idx);
+        if (!nextBookings[bKey]) {
+          nextBookings[bKey] = item.entry;
+          placed = true;
+          break;
+        }
+      }
+      if (placed) break;
+    }
+  }
+
+  return {
+    schedule: {
+      id: raw.id,
+      branchId: raw.branchId,
+      weekKey: raw.weekKey,
+      bookings: nextBookings,
+      ...(raw.updatedAt !== undefined ? { updatedAt: raw.updatedAt } : {}),
+    },
+    migrated,
   };
 }
 
